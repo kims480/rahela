@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.env
+uploads/
+.next/
+build/
+.dart_tool/
+.flutter-plugins*
+*.iml
+.idea/

@@ -1,0 +1,118 @@
+/* Demo data for the pilot corridor (Muscat · Barka · Sohar). All names are fictional. */
+import { Company, PrismaClient, ShipmentStatus as S, User, Vehicle } from '@prisma/client';
+import { priceQuote } from '../src/common/pricing';
+
+const prisma = new PrismaClient();
+const day = 86_400_000;
+const at = (days: number, hour = 8) => { const d = new Date(Date.now() + days * day); d.setHours(hour, 0, 0, 0); return d; };
+
+async function main() {
+  await prisma.$transaction([
+    prisma.auditLog.deleteMany(), prisma.payout.deleteMany(), prisma.invoice.deleteMany(),
+    prisma.proofOfDelivery.deleteMany(), prisma.shipmentEvent.deleteMany(), prisma.quote.deleteMany(),
+    prisma.shipment.deleteMany(), prisma.document.deleteMany(), prisma.vehicle.deleteMany(),
+    prisma.otpCode.deleteMany(), prisma.user.deleteMany(), prisma.company.deleteMany(),
+  ]);
+
+  await prisma.user.create({ data: { phone: '+96890000001', name: 'Huda Al Rawahi', role: 'DISPATCHER' } });
+  await prisma.user.create({ data: { phone: '+96890000002', name: 'Platform Admin', role: 'ADMIN' } });
+
+  const shippers = await Promise.all([
+    ['Al Noor Building Materials', 'Barka', '+96890000010', 'Ahmed Al Hinai'],
+    ['Gulf Pipe Trading', 'Sohar', '+96890000011', 'Rashid Al Kindi'],
+    ['Majan Blocks', 'Muscat', '+96890000012', 'Salim Al Amri'],
+  ].map(([name, city, phone, person], i) => prisma.company.create({ data: {
+    type: 'SHIPPER', name, city, crNumber: `1${i}23456`, status: 'APPROVED', creditLimit: 2000,
+    users: { create: { phone, name: person, role: 'SHIPPER' } },
+  } })));
+
+  const carrierDefs = [
+    { name: 'Al Hajar Transport', city: 'Barka', rating: 4.8, drivers: [['+96890000020', 'Saif Al Balushi'], ['+96890000021', 'Imran Khan']],
+      vehicles: [['FLATBED_12M', '4521 MA', 25], ['FLATBED_12M', '7710 MA', 25], ['RIGID_7T', '3302 BR', 7]], insuranceDays: 200 },
+    { name: 'Batinah Haulage', city: 'Sohar', rating: 4.6, drivers: [['+96890000022', 'Yousuf Al Maqbali']],
+      vehicles: [['TRAILER', '9001 SH', 30], ['FLATBED_12M', '9002 SH', 25]], insuranceDays: 120 },
+    { name: 'Sur Line Carriers', city: 'Muscat', rating: 4.5, drivers: [['+96890000023', 'Ravi Menon']],
+      vehicles: [['RIGID_7T', '5150 MS', 7]], insuranceDays: 25 },
+  ] as const;
+  const carriers: (Company & { users: User[]; vehicles: Vehicle[] })[] = [];
+  for (const [i, c] of carrierDefs.entries()) {
+    const co = await prisma.company.create({ data: {
+      type: 'CARRIER', name: c.name, city: c.city, crNumber: `2${i}23456`, rating: c.rating, status: 'APPROVED',
+      users: { create: [{ phone: `+9689000003${i}`, name: `${c.name} Admin`, role: 'CARRIER_ADMIN' },
+        ...c.drivers.map(([phone, name]) => ({ phone, name, role: 'DRIVER' as const }))] },
+      vehicles: { create: c.vehicles.map(([truckType, plate, capacityT]) => ({ truckType, plate, capacityT })) },
+      documents: { create: [
+        { kind: 'CR', status: 'APPROVED', number: `2${i}23456` },
+        { kind: 'INSURANCE', status: 'APPROVED', expiresAt: at(c.insuranceDays) },
+        { kind: 'NAQL_CARD', status: 'APPROVED', expiresAt: at(300) },
+      ] },
+    }, include: { users: true, vehicles: true } });
+    carriers.push(co);
+  }
+  // One applicant waiting for verification.
+  await prisma.company.create({ data: { type: 'CARRIER', name: 'Nizwa Flatbeds', city: 'Nizwa', status: 'PENDING',
+    documents: { create: [{ kind: 'CR' }, { kind: 'INSURANCE', expiresAt: at(180) }, { kind: 'NAQL_CARD' }] } } });
+
+  const dispatcher = (await prisma.user.findUnique({ where: { phone: '+96890000001' } }))!;
+  const routes = [
+    ['Barka Industrial Area, Plot 214', 'Barka', 'Sohar Industrial Estate, Gate 3', 'Sohar', 168, 'STEEL', 18, 'FLATBED_12M', 220],
+    ['Sohar Industrial Estate, Unit 12', 'Sohar', 'Ghala Industrial Area', 'Muscat', 220, 'PIPES', 22, 'TRAILER', 240],
+    ['Barka Industrial Area, Plot 90', 'Barka', 'Nizwa Industrial Area', 'Nizwa', 190, 'BUILDING_MATERIALS', 15, 'FLATBED_12M', 175],
+    ['Ghala Industrial Area', 'Muscat', 'Barka Industrial Area', 'Barka', 75, 'PALLETISED', 6, 'RIGID_7T', 95],
+  ] as const;
+
+  let ref = 1001;
+  const mk = async (r: (typeof routes)[number], shipperIdx: number, status: S, dayOffset: number) => {
+    const [pa, pc, da, dc, km, cargo, w, truck, cost] = r;
+    const carrier = carriers.find((c) => c.vehicles.some((v) => v.truckType === truck))!;
+    const vehicle = carrier.vehicles.find((v) => v.truckType === truck)!;
+    const driver = carrier.users.find((u) => u.role === 'DRIVER')!;
+    const shipperUser = await prisma.user.findFirst({ where: { companyId: shippers[shipperIdx].id } });
+    const order: S[] = ['REQUESTED', 'QUOTED', 'BOOKED', 'ASSIGNED', 'AT_PICKUP', 'LOADED', 'IN_TRANSIT', 'AT_DROPOFF', 'DELIVERED'];
+    const reached = order.slice(0, order.indexOf(status) + 1);
+    const pickupAt = at(dayOffset, 7);
+    const p = priceQuote(cost, 0.12);
+    const s = await prisma.shipment.create({ data: {
+      ref: `WSL-${ref++}`, status, shipperId: shippers[shipperIdx].id, pickupAddress: pa, pickupCity: pc,
+      dropAddress: da, dropCity: dc, distanceKm: km, cargoType: cargo, weightT: w, truckType: truck, pickupAt,
+      contactName: shipperUser!.name, contactPhone: shipperUser!.phone, createdAt: new Date(pickupAt.getTime() - 2 * day),
+      dispatcherId: reached.includes('QUOTED') ? dispatcher.id : null,
+      carrierId: reached.includes('BOOKED') ? carrier.id : null,
+      driverId: reached.includes('ASSIGNED') ? driver.id : null,
+      vehicleId: reached.includes('ASSIGNED') ? vehicle.id : null,
+    } });
+    const eventTimes: Record<string, Date> = {
+      REQUESTED: new Date(pickupAt.getTime() - 2 * day), QUOTED: new Date(pickupAt.getTime() - 2 * day + 1800_000),
+      BOOKED: new Date(pickupAt.getTime() - 1.5 * day), ASSIGNED: new Date(pickupAt.getTime() - day),
+      AT_PICKUP: new Date(pickupAt.getTime() + 18 * 60_000), LOADED: new Date(pickupAt.getTime() + 65 * 60_000),
+      IN_TRANSIT: new Date(pickupAt.getTime() + 80 * 60_000), AT_DROPOFF: new Date(pickupAt.getTime() + 4 * 3600_000),
+      DELIVERED: new Date(pickupAt.getTime() + 4.5 * 3600_000),
+    };
+    for (const st of reached) await prisma.shipmentEvent.create({ data: { shipmentId: s.id, status: st, at: eventTimes[st] } });
+    if (reached.includes('QUOTED')) {
+      await prisma.quote.create({ data: { shipmentId: s.id, carrierId: carrier.id, carrierCost: p.carrierCost, takeRate: p.takeRate,
+        price: p.price, vat: p.vat, total: p.total, arrivalFrom: pickupAt, arrivalTo: new Date(pickupAt.getTime() + 2 * 3600_000),
+        validUntil: new Date(Date.now() + 8 * 3600_000), status: reached.includes('BOOKED') ? 'ACCEPTED' : 'SENT' } });
+    }
+    if (status === 'DELIVERED') {
+      await prisma.proofOfDelivery.create({ data: { shipmentId: s.id, receivedBy: 'Store keeper', signedAt: eventTimes.DELIVERED } });
+      await prisma.invoice.create({ data: { number: `INV-2026-${String(ref).padStart(5, '0')}`, shipmentId: s.id, subtotal: p.price, vat: p.vat, total: p.total,
+        dueDate: new Date(eventTimes.DELIVERED.getTime() + 7 * day), status: dayOffset < -7 ? 'PAID' : 'ISSUED', issuedAt: eventTimes.DELIVERED } });
+      await prisma.payout.create({ data: { shipmentId: s.id, carrierId: carrier.id, amount: p.carrierCost,
+        scheduledOn: new Date(eventTimes.DELIVERED.getTime() + 7 * day), status: dayOffset < -7 ? 'PAID' : 'SCHEDULED' } });
+    }
+  };
+
+  // History this month, live jobs today, and a queue for the dispatcher.
+  for (let i = 0; i < 8; i++) await mk(routes[i % 4], i % 3, 'DELIVERED', -1 - i);
+  await mk(routes[0], 0, 'IN_TRANSIT', 0);
+  await mk(routes[1], 1, 'ASSIGNED', 1);
+  await mk(routes[2], 2, 'BOOKED', 2);
+  await mk(routes[0], 0, 'QUOTED', 2);
+  await mk(routes[3], 2, 'REQUESTED', 2);
+  await mk(routes[1], 1, 'REQUESTED', 3);
+  console.log('Seeded demo data. Log in with OTP 123456:');
+  console.log('  Dispatcher +96890000001 · Shipper +96890000010 · Driver +96890000020');
+}
+
+main().finally(() => prisma.$disconnect());

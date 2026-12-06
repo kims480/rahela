@@ -1,0 +1,279 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum CompanyType {
+  SHIPPER
+  CARRIER
+}
+
+enum Role {
+  SHIPPER
+  DRIVER
+  CARRIER_ADMIN
+  DISPATCHER
+  ADMIN
+}
+
+enum VerificationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  SUSPENDED
+}
+
+enum TruckType {
+  RIGID_7T
+  FLATBED_12M
+  TRAILER
+}
+
+enum CargoType {
+  STEEL
+  BUILDING_MATERIALS
+  PIPES
+  PALLETISED
+  OTHER
+}
+
+enum ShipmentStatus {
+  REQUESTED
+  QUOTED
+  BOOKED
+  ASSIGNED
+  AT_PICKUP
+  LOADED
+  IN_TRANSIT
+  AT_DROPOFF
+  DELIVERED
+  CANCELLED
+}
+
+enum QuoteStatus {
+  SENT
+  ACCEPTED
+  DECLINED
+  EXPIRED
+}
+
+enum InvoiceStatus {
+  ISSUED
+  PAID
+  OVERDUE
+  VOID
+}
+
+enum PayoutStatus {
+  SCHEDULED
+  PAID
+  ON_HOLD
+}
+
+model Company {
+  id           String             @id @default(cuid())
+  type         CompanyType
+  name         String
+  crNumber     String?            @unique
+  city         String?
+  status       VerificationStatus @default(PENDING)
+  rating       Decimal?           @db.Decimal(2, 1)
+  creditLimit  Decimal            @default(0) @db.Decimal(12, 3)
+  createdAt    DateTime           @default(now())
+  users        User[]
+  vehicles     Vehicle[]
+  documents    Document[]
+  shipments    Shipment[]         @relation("ShipperShipments")
+  carrierJobs  Shipment[]         @relation("CarrierShipments")
+  quotes       Quote[]
+  payouts      Payout[]
+}
+
+model User {
+  id         String    @id @default(cuid())
+  phone      String    @unique
+  name       String
+  role       Role
+  language   String    @default("en")
+  companyId  String?
+  company    Company?  @relation(fields: [companyId], references: [id])
+  active     Boolean   @default(true)
+  createdAt  DateTime  @default(now())
+  driverJobs Shipment[] @relation("DriverShipments")
+  dispatched Shipment[] @relation("DispatcherShipments")
+  events     ShipmentEvent[]
+  documents  Document[]
+}
+
+model OtpCode {
+  id        String   @id @default(cuid())
+  phone     String
+  codeHash  String
+  expiresAt DateTime
+  attempts  Int      @default(0)
+  createdAt DateTime @default(now())
+
+  @@index([phone])
+}
+
+model Vehicle {
+  id         String    @id @default(cuid())
+  carrierId  String
+  carrier    Company   @relation(fields: [carrierId], references: [id])
+  truckType  TruckType
+  plate      String    @unique
+  capacityT  Decimal   @db.Decimal(5, 1)
+  active     Boolean   @default(true)
+  shipments  Shipment[]
+  documents  Document[]
+}
+
+model Document {
+  id         String             @id @default(cuid())
+  kind       String // CR, NAQL_CARD, VEHICLE_REG, INSURANCE, DRIVER_LICENSE, ID
+  fileUrl    String?
+  number     String?
+  expiresAt  DateTime?
+  status     VerificationStatus @default(PENDING)
+  reviewedAt DateTime?
+  companyId  String?
+  company    Company?           @relation(fields: [companyId], references: [id])
+  vehicleId  String?
+  vehicle    Vehicle?           @relation(fields: [vehicleId], references: [id])
+  userId     String?
+  user       User?              @relation(fields: [userId], references: [id])
+  createdAt  DateTime           @default(now())
+}
+
+model Shipment {
+  id            String         @id @default(cuid())
+  ref           String         @unique
+  status        ShipmentStatus @default(REQUESTED)
+  shipperId     String
+  shipper       Company        @relation("ShipperShipments", fields: [shipperId], references: [id])
+  pickupAddress String
+  pickupCity    String
+  pickupLat     Float?
+  pickupLng     Float?
+  dropAddress   String
+  dropCity      String
+  dropLat       Float?
+  dropLng       Float?
+  distanceKm    Int?
+  cargoType     CargoType
+  cargoNotes    String?
+  weightT       Decimal        @db.Decimal(5, 1)
+  truckType     TruckType
+  pickupAt      DateTime
+  photoUrls     String[]
+  contactName   String?
+  contactPhone  String?
+  carrierId     String?
+  carrier       Company?       @relation("CarrierShipments", fields: [carrierId], references: [id])
+  driverId      String?
+  driver        User?          @relation("DriverShipments", fields: [driverId], references: [id])
+  vehicleId     String?
+  vehicle       Vehicle?       @relation(fields: [vehicleId], references: [id])
+  dispatcherId  String?
+  dispatcher    User?          @relation("DispatcherShipments", fields: [dispatcherId], references: [id])
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  quotes        Quote[]
+  events        ShipmentEvent[]
+  pod           ProofOfDelivery?
+  invoice       Invoice?
+  payout        Payout?
+
+  @@index([status])
+  @@index([shipperId])
+}
+
+model Quote {
+  id           String      @id @default(cuid())
+  shipmentId   String
+  shipment     Shipment    @relation(fields: [shipmentId], references: [id])
+  carrierId    String
+  carrier      Company     @relation(fields: [carrierId], references: [id])
+  carrierCost  Decimal     @db.Decimal(12, 3)
+  takeRate     Decimal     @db.Decimal(5, 4)
+  price        Decimal     @db.Decimal(12, 3)
+  vat          Decimal     @db.Decimal(12, 3)
+  total        Decimal     @db.Decimal(12, 3)
+  arrivalFrom  DateTime
+  arrivalTo    DateTime
+  freeLoadingH Int         @default(2)
+  waitingRate  Decimal     @default(5) @db.Decimal(8, 3)
+  validUntil   DateTime
+  status       QuoteStatus @default(SENT)
+  createdAt    DateTime    @default(now())
+}
+
+model ShipmentEvent {
+  id         String         @id @default(cuid())
+  shipmentId String
+  shipment   Shipment       @relation(fields: [shipmentId], references: [id])
+  status     ShipmentStatus
+  note       String?
+  lat        Float?
+  lng        Float?
+  photoUrls  String[]
+  actorId    String?
+  actor      User?          @relation(fields: [actorId], references: [id])
+  at         DateTime       @default(now())
+
+  @@index([shipmentId, at])
+}
+
+model ProofOfDelivery {
+  id           String   @id @default(cuid())
+  shipmentId   String   @unique
+  shipment     Shipment @relation(fields: [shipmentId], references: [id])
+  receivedBy   String
+  signatureUrl String?
+  quantityNote String?
+  damageNote   String?
+  photoUrls    String[]
+  signedAt     DateTime @default(now())
+}
+
+model Invoice {
+  id         String        @id @default(cuid())
+  number     String        @unique
+  shipmentId String        @unique
+  shipment   Shipment      @relation(fields: [shipmentId], references: [id])
+  subtotal   Decimal       @db.Decimal(12, 3)
+  vat        Decimal       @db.Decimal(12, 3)
+  total      Decimal       @db.Decimal(12, 3)
+  dueDate    DateTime
+  status     InvoiceStatus @default(ISSUED)
+  issuedAt   DateTime      @default(now())
+  paidAt     DateTime?
+}
+
+model Payout {
+  id          String       @id @default(cuid())
+  shipmentId  String       @unique
+  shipment    Shipment     @relation(fields: [shipmentId], references: [id])
+  carrierId   String
+  carrier     Company      @relation(fields: [carrierId], references: [id])
+  amount      Decimal      @db.Decimal(12, 3)
+  scheduledOn DateTime
+  status      PayoutStatus @default(SCHEDULED)
+  paidAt      DateTime?
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  actorId   String?
+  action    String
+  entity    String
+  entityId  String
+  data      Json?
+  at        DateTime @default(now())
+
+  @@index([entity, entityId])
+}
