@@ -8,7 +8,7 @@ const at = (days: number, hour = 8) => { const d = new Date(Date.now() + days * 
 
 async function main() {
   await prisma.$transaction([
-    prisma.auditLog.deleteMany(), prisma.payout.deleteMany(), prisma.invoice.deleteMany(),
+    prisma.auditLog.deleteMany(), prisma.notification.deleteMany(), prisma.device.deleteMany(), prisma.payment.deleteMany(), prisma.payout.deleteMany(), prisma.invoice.deleteMany(),
     prisma.proofOfDelivery.deleteMany(), prisma.shipmentEvent.deleteMany(), prisma.quote.deleteMany(),
     prisma.shipment.deleteMany(), prisma.document.deleteMany(), prisma.vehicle.deleteMany(),
     prisma.otpCode.deleteMany(), prisma.user.deleteMany(), prisma.company.deleteMany(),
@@ -80,6 +80,8 @@ async function main() {
       carrierId: reached.includes('BOOKED') ? carrier.id : null,
       driverId: reached.includes('ASSIGNED') ? driver.id : null,
       vehicleId: reached.includes('ASSIGNED') ? vehicle.id : null,
+      ...(status === 'IN_TRANSIT' ? { lastLat: 23.95, lastLng: 57.38, lastLocationAt: new Date() } : {}),
+      ...(status === 'DELIVERED' && dayOffset < -2 ? { rating: 5 - (dayOffset % 2 === 0 ? 1 : 0) } : {}),
     } });
     const eventTimes: Record<string, Date> = {
       REQUESTED: new Date(pickupAt.getTime() - 2 * day), QUOTED: new Date(pickupAt.getTime() - 2 * day + 1800_000),
@@ -111,8 +113,13 @@ async function main() {
   await mk(routes[0], 0, 'QUOTED', 2);
   await mk(routes[3], 2, 'REQUESTED', 2);
   await mk(routes[1], 1, 'REQUESTED', 3);
+  const shipperUser = await prisma.user.findUnique({ where: { phone: '+96890000010' } });
+  await prisma.notification.createMany({ data: [
+    { userId: shipperUser!.id, title: 'Your quote is ready', body: 'WSL-1012 Barka → Sohar. Review and approve to book.' },
+    { userId: shipperUser!.id, title: 'On the way', body: 'WSL-1009 Barka → Sohar is in transit', readAt: new Date() },
+  ] });
   console.log('Seeded demo data. Log in with OTP 123456:');
-  console.log('  Dispatcher +96890000001 · Shipper +96890000010 · Driver +96890000020');
+  console.log('  Dispatcher +96890000001 · Admin +96890000002 · Shipper +96890000010 · Carrier admin +96890000030 · Driver +96890000020');
 }
 
 main().finally(() => prisma.$disconnect());

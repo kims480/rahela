@@ -1,12 +1,31 @@
-import { Body, Controller, Get, NotFoundException, Param, Post, Query } from '@nestjs/common';
+import { BadRequestException, Body, Controller, ForbiddenException, Get, NotFoundException, Param, Post, Query } from '@nestjs/common';
 import { Role, ShipmentStatus, VerificationStatus } from '@prisma/client';
-import { IsEnum, IsOptional, IsString } from 'class-validator';
+import { IsEnum, IsIn, IsOptional, IsString, Matches, MaxLength, MinLength } from 'class-validator';
+import { PaymentsService } from '../payments/payments';
+import { NotificationsService } from '../notifications/notifications.service';
+import { Public } from '../common/auth';
 import { AuditService } from '../common/audit.service';
 import { AuthUser, CurrentUser, Roles } from '../common/auth';
 import { priceQuote } from '../common/pricing';
 import { PrismaService } from '../common/prisma.service';
-import { AssignDto, SendQuoteDto } from '../shipments/dto';
+import { AssignDto, OpsCreateShipmentDto, SendQuoteDto } from '../shipments/dto';
 import { ShipmentsService, shipmentInclude } from '../shipments/shipments.service';
+
+class StaffDto {
+  @IsString() @MinLength(2) @MaxLength(80) name: string;
+  @Matches(/^\+968\d{8}$/) phone: string;
+  @IsIn(['DISPATCHER', 'ADMIN']) role: 'DISPATCHER' | 'ADMIN';
+}
+class RefDto {
+  @IsOptional() @IsString() @MaxLength(80) ref?: string;
+}
+class LeadDto {
+  @IsString() @MinLength(2) @MaxLength(80) name: string;
+  @IsString() @MinLength(2) @MaxLength(120) company: string;
+  @Matches(/^\+968\d{8}$/) phone: string;
+  @IsIn(['shipper', 'carrier']) interest: string;
+  @IsOptional() @IsString() @MaxLength(600) message?: string;
+}
 
 class VerifyDto {
   @IsEnum(VerificationStatus) status: VerificationStatus;
@@ -19,7 +38,7 @@ const ACTIVE: ShipmentStatus[] = ['ASSIGNED', 'AT_PICKUP', 'LOADED', 'IN_TRANSIT
 @Roles(Role.DISPATCHER)
 @Controller('ops')
 export class OpsController {
-  constructor(private prisma: PrismaService, private svc: ShipmentsService, private audit: AuditService) {}
+  constructor(private prisma: PrismaService, private svc: ShipmentsService, private audit: AuditService, private payments: PaymentsService) {}
 
   @Get('shipments')
   shipments(@Query('status') status?: string, @Query('view') view?: 'queue' | 'live' | 'all') {
@@ -29,6 +48,18 @@ export class OpsController {
       : view === 'live' ? { status: { in: ACTIVE } }
       : {};
     return this.prisma.shipment.findMany({ where, include: shipmentInclude, orderBy: { pickupAt: 'asc' }, take: 200 });
+  }
+
+  /** Dispatcher books on behalf of a shipper (phone or WhatsApp orders). */
+  @Post('shipments')
+  createForShipper(@CurrentUser() u: AuthUser, @Body() dto: OpsCreateShipmentDto) {
+    const { shipperId, ...rest } = dto;
+    return this.svc.create(u, rest, shipperId);
+  }
+
+  @Post('shipments/:id/cancel')
+  cancel(@Param('id') id: string, @CurrentUser() u: AuthUser, @Body() dto: RefDto) {
+    return this.svc.cancel(id, u, dto.ref);
   }
 
   @Get('shipments/:id')
@@ -93,7 +124,66 @@ export class OpsController {
 
   @Get('invoices')
   invoices() {
-    return this.prisma.invoice.findMany({ include: { shipment: { select: { ref: true, shipper: { select: { name: true } } } } }, orderBy: { issuedAt: 'desc' } });
+    return this.prisma.invoice.findMany({ include: { shipment: { select: { ref: true, shipper: { select: { name: true } } } }, payments: true }, orderBy: { issuedAt: 'desc' } });
+  }
+
+  @Post('invoices/:id/mark-paid')
+  markInvoicePaid(@Param('id') id: string, @CurrentUser() u: AuthUser, @Body() dto: RefDto) {
+    return this.payments.markInvoicePaid(id, u.sub, dto.ref);
+  }
+
+  @Post('payouts/:id/mark-paid')
+  async markPayoutPaid(@Param('id') id: string, @CurrentUser() u: AuthUser, @Body() dto: RefDto) {
+    const p = await this.prisma.payout.update({ where: { id }, data: { status: 'PAID', paidAt: new Date() } });
+    await this.audit.log(u.sub, 'paid', 'Payout', id, { ref: dto.ref });
+    return p;
+  }
+
+  @Get('users')
+  users() {
+    return this.prisma.user.findMany({ where: { role: { in: ['DISPATCHER', 'ADMIN'] } }, orderBy: { name: 'asc' } });
+  }
+
+  @Post('users')
+  async addUser(@CurrentUser() u: AuthUser, @Body() dto: StaffDto) {
+    if (u.role !== Role.ADMIN) throw new ForbiddenException('Only admins can add staff');
+    if (await this.prisma.user.findUnique({ where: { phone: dto.phone } })) throw new BadRequestException('Number already registered');
+    const user = await this.prisma.user.create({ data: dto });
+    await this.audit.log(u.sub, 'create', 'User', user.id, { role: dto.role });
+    return user;
+  }
+
+  @Get('audit')
+  auditLog(@Query('entityId') entityId?: string) {
+    return this.prisma.auditLog.findMany({ where: entityId ? { entityId } : {}, orderBy: { at: 'desc' }, take: 200 });
+  }
+
+  /** Monthly volume, GMV and revenue for the last 6 months, plus top lanes. */
+  @Get('reports')
+  async reports() {
+    const since = new Date(new Date().getFullYear(), new Date().getMonth() - 5, 1);
+    const rows = await this.prisma.shipment.findMany({
+      where: { status: 'DELIVERED', updatedAt: { gte: since } },
+      include: { quotes: { where: { status: 'ACCEPTED' } } },
+    });
+    const months = new Map<string, { month: string; jobs: number; gmv: number; revenue: number; contribution: number }>();
+    for (let i = 0; i < 6; i++) {
+      const d = new Date(since.getFullYear(), since.getMonth() + i, 1);
+      const k = d.toISOString().slice(0, 7);
+      months.set(k, { month: k, jobs: 0, gmv: 0, revenue: 0, contribution: 0 });
+    }
+    const lanes = new Map<string, { lane: string; jobs: number; gmv: number }>();
+    for (const s of rows) {
+      const q = s.quotes[0];
+      if (!q) continue;
+      const m = months.get(s.updatedAt.toISOString().slice(0, 7));
+      const price = Number(q.price), rev = price - Number(q.carrierCost);
+      if (m) { m.jobs++; m.gmv += price; m.revenue += rev; m.contribution += rev - 5; }
+      const lk = `${s.pickupCity} → ${s.dropCity}`;
+      const l = lanes.get(lk) ?? { lane: lk, jobs: 0, gmv: 0 };
+      l.jobs++; l.gmv += price; lanes.set(lk, l);
+    }
+    return { months: [...months.values()], lanes: [...lanes.values()].sort((a, b) => b.jobs - a.jobs).slice(0, 8) };
   }
 
   @Get('payouts')
@@ -149,8 +239,23 @@ export class InvoicesController {
   list(@CurrentUser() u: AuthUser) {
     return this.prisma.invoice.findMany({
       where: { shipment: { shipperId: u.companyId! } },
-      include: { shipment: { select: { ref: true, pickupCity: true, dropCity: true } } },
+      include: { shipment: { select: { id: true, ref: true, pickupCity: true, dropCity: true } }, payments: true },
       orderBy: { issuedAt: 'desc' },
     });
+  }
+}
+
+/** Contact form on the public website. */
+@Controller('public')
+export class PublicController {
+  constructor(private notify: NotificationsService, private prisma: PrismaService, private audit: AuditService) {}
+
+  @Public()
+  @Post('leads')
+  async lead(@Body() dto: LeadDto) {
+    const staff = await this.prisma.user.findMany({ where: { role: { in: ['DISPATCHER', 'ADMIN'] } }, select: { id: true } });
+    await this.notify.send(staff.map((x) => x.id), `Website enquiry (${dto.interest})`, `${dto.name}, ${dto.company}, ${dto.phone}${dto.message ? ': ' + dto.message : ''}`);
+    await this.audit.log(null, 'lead', 'Lead', dto.phone, dto);
+    return { ok: true };
   }
 }

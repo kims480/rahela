@@ -7,7 +7,11 @@ import { AuthGuard } from './common/auth';
 import { PrismaModule } from './common/prisma.service';
 import { DriverController } from './driver/driver.controller';
 import { FilesController } from './files/files.controller';
-import { InvoicesController, OpsController } from './ops/ops.controller';
+import { InvoicesController, OpsController, PublicController } from './ops/ops.controller';
+import { CarrierController } from './carrier/carrier.controller';
+import { NotificationsController } from './notifications/notifications.controller';
+import { NotificationsService } from './notifications/notifications.service';
+import { PaymentProvider, PaymentsController, PaymentsService } from './payments/payments';
 import { ShipmentsController } from './shipments/shipments.controller';
 import { ShipmentsService } from './shipments/shipments.service';
 
@@ -16,7 +20,7 @@ import { ShipmentsService } from './shipments/shipments.service';
     PrismaModule,
     JwtModule.register({ global: true, secret: process.env.JWT_SECRET ?? 'dev-secret', signOptions: { expiresIn: '30d' } }),
   ],
-  controllers: [AuthController, ShipmentsController, OpsController, InvoicesController, DriverController, FilesController],
-  providers: [ShipmentsService, AuditService, { provide: APP_GUARD, useClass: AuthGuard }],
+  controllers: [AuthController, ShipmentsController, OpsController, InvoicesController, PaymentsController, DriverController, CarrierController, NotificationsController, PublicController, FilesController],
+  providers: [ShipmentsService, AuditService, NotificationsService, PaymentProvider, PaymentsService, { provide: APP_GUARD, useClass: AuthGuard }],
 })
 export class AppModule {}

@@ -62,3 +62,17 @@ export class PodDto {
   @IsOptional() @IsString() @MaxLength(300) damageNote?: string;
   @IsOptional() @IsArray() @ArrayMaxSize(10) @IsString({ each: true }) photoUrls?: string[];
 }
+
+export class RateDto {
+  @Type(() => Number) @IsNumber() @Min(1) @Max(5) rating: number;
+  @IsOptional() @IsString() @MaxLength(500) comment?: string;
+}
+
+export class LocationDto {
+  @Type(() => Number) @IsNumber() @Min(16) @Max(27) lat: number;
+  @Type(() => Number) @IsNumber() @Min(51) @Max(60) lng: number;
+}
+
+export class OpsCreateShipmentDto extends CreateShipmentDto {
+  @IsString() shipperId: string;
+}

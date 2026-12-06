@@ -4,6 +4,7 @@ import { AuditService } from '../common/audit.service';
 import { AuthUser } from '../common/auth';
 import { priceQuote } from '../common/pricing';
 import { PrismaService } from '../common/prisma.service';
+import { NotificationsService } from '../notifications/notifications.service';
 
 /** Allowed status moves. Anything else is rejected. */
 const FLOW: Record<S, S[]> = {
@@ -47,7 +48,7 @@ const addDays = (d: Date, n: number) => new Date(d.getTime() + n * 86_400_000);
 
 @Injectable()
 export class ShipmentsService {
-  constructor(private prisma: PrismaService, private audit: AuditService) {}
+  constructor(private prisma: PrismaService, private audit: AuditService, private notify: NotificationsService) {}
 
   async get(id: string, user: AuthUser) {
     const s = await this.prisma.shipment.findUnique({ where: { id }, include: shipmentInclude });
@@ -84,12 +85,14 @@ export class ShipmentsService {
     if (res.count !== 1) throw new BadRequestException('Shipment changed meanwhile, reload and retry');
     await tx.shipmentEvent.create({ data: { shipmentId: id, status: to, actorId, ...extra } as any });
     await this.audit.log(actorId, `status:${to}`, 'Shipment', id, extra);
+    // Notify after the surrounding transaction commits.
+    setTimeout(() => this.notify.shipmentChanged(id, to).catch(() => undefined), 50);
     return s;
   }
 
   // ---------- Shipper ----------
-  async create(u: AuthUser, dto: CreateShipmentInput) {
-    if (!u.companyId) throw new BadRequestException('User has no company');
+  async create(u: AuthUser, dto: CreateShipmentInput, shipperId = u.companyId) {
+    if (!shipperId) throw new BadRequestException('User has no company');
     const pickupAt = new Date(dto.pickupAt);
     if (isNaN(pickupAt.getTime()) || pickupAt < new Date()) throw new BadRequestException('pickupAt must be in the future');
     for (let attempt = 0; attempt < 3; attempt++) {
@@ -97,11 +100,12 @@ export class ShipmentsService {
       const ref = `WSL-${1001 + count + attempt}`;
       try {
         const s = await this.prisma.shipment.create({
-          data: { ...dto, pickupAt, photoUrls: dto.photoUrls ?? [], ref, shipperId: u.companyId,
+          data: { ...dto, pickupAt, photoUrls: dto.photoUrls ?? [], ref, shipperId,
             events: { create: { status: S.REQUESTED, actorId: u.sub } } },
           include: shipmentInclude,
         });
         await this.audit.log(u.sub, 'create', 'Shipment', s.id);
+        this.notify.shipmentChanged(s.id, S.REQUESTED).catch(() => undefined);
         return s;
       } catch (e: any) {
         if (e?.code !== 'P2002') throw e;
@@ -145,6 +149,27 @@ export class ShipmentsService {
     await this.get(id, u);
     await this.move(id, S.CANCELLED, u.sub, { note: reason });
     return this.get(id, u);
+  }
+
+  async rate(id: string, u: AuthUser, rating: number, comment?: string) {
+    const s = await this.get(id, u);
+    if (s.status !== S.DELIVERED) throw new BadRequestException('You can rate after delivery');
+    if (s.rating) throw new BadRequestException('Already rated');
+    await this.prisma.shipment.update({ where: { id }, data: { rating, ratingComment: comment } });
+    if (s.carrierId) {
+      const agg = await this.prisma.shipment.aggregate({ _avg: { rating: true }, where: { carrierId: s.carrierId, rating: { not: null } } });
+      await this.prisma.company.update({ where: { id: s.carrierId }, data: { rating: Math.round((agg._avg.rating ?? rating) * 10) / 10 } });
+    }
+    return this.get(id, u);
+  }
+
+  /** Driver phone reports its position; stored on the driver's active shipments. */
+  async updateLocation(u: AuthUser, lat: number, lng: number) {
+    const res = await this.prisma.shipment.updateMany({
+      where: { driverId: u.sub, status: { in: [S.ASSIGNED, S.AT_PICKUP, S.LOADED, S.IN_TRANSIT, S.AT_DROPOFF] } },
+      data: { lastLat: lat, lastLng: lng, lastLocationAt: new Date() },
+    });
+    return { updated: res.count };
   }
 
   // ---------- Dispatcher ----------

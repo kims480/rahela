@@ -2,7 +2,7 @@ import { Body, Controller, Get, Param, Post } from '@nestjs/common';
 import { Role } from '@prisma/client';
 import { AuthUser, CurrentUser, Roles } from '../common/auth';
 import { PrismaService } from '../common/prisma.service';
-import { CreateShipmentDto, ReasonDto } from './dto';
+import { CreateShipmentDto, RateDto, ReasonDto } from './dto';
 import { ShipmentsService } from './shipments.service';
 
 /** Shipper-facing endpoints (mobile app, shipper role). */
@@ -56,5 +56,11 @@ export class ShipmentsController {
   @Post(':id/cancel')
   cancel(@Param('id') id: string, @CurrentUser() u: AuthUser, @Body() dto: ReasonDto) {
     return this.svc.cancel(id, u, dto.reason);
+  }
+
+  @Roles(Role.SHIPPER)
+  @Post(':id/rate')
+  rate(@Param('id') id: string, @CurrentUser() u: AuthUser, @Body() dto: RateDto) {
+    return this.svc.rate(id, u, dto.rating, dto.comment);
   }
 }

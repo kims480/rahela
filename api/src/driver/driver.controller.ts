@@ -2,7 +2,7 @@ import { Body, Controller, Get, Param, Post } from '@nestjs/common';
 import { Role } from '@prisma/client';
 import { AuthUser, CurrentUser, Roles } from '../common/auth';
 import { PrismaService } from '../common/prisma.service';
-import { AcceptJobDto, MilestoneDto, PodDto } from '../shipments/dto';
+import { AcceptJobDto, LocationDto, MilestoneDto, PodDto } from '../shipments/dto';
 import { ShipmentsService, shipmentInclude } from '../shipments/shipments.service';
 
 /** Driver-facing endpoints (mobile app, driver role). */
@@ -42,5 +42,10 @@ export class DriverController {
   @Post('jobs/:id/pod')
   pod(@Param('id') id: string, @CurrentUser() u: AuthUser, @Body() dto: PodDto) {
     return this.svc.deliver(id, u, dto);
+  }
+
+  @Post('location')
+  location(@CurrentUser() u: AuthUser, @Body() dto: LocationDto) {
+    return this.svc.updateLocation(u, dto.lat, dto.lng);
   }
 }
