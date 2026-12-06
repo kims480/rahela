@@ -32,12 +32,26 @@ jobs:
           V="${{ inputs.version }}"; [ -n "$V" ] || V="${GITHUB_REF_NAME#mobile-v}"
           echo "VERSION=$V" >> "$GITHUB_ENV"
       - run: flutter pub get
+      - name: Release signing key
+        env:
+          KS: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          SP: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KP: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          KA: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          # Every release must be signed with the SAME key, or phones refuse the update.
+          if [ -z "$KS" ]; then
+            echo "::error::ANDROID_KEYSTORE_BASE64 secret is missing. Add the Rahela signing secrets (see README)."; exit 1
+          fi
+          echo "$KS" | base64 -d > android/rahela-release.jks
+          printf 'storeFile=rahela-release.jks\nstorePassword=%s\nkeyPassword=%s\nkeyAlias=%s\n' "$SP" "$KP" "${KA:-rahela}" > android/key.properties
       - name: Build APK
         run: |
           flutter build apk --release \
             --build-name="$VERSION" --build-number="${{ github.run_number }}" \
             --dart-define=API_URL="$API_URL"
           cp build/app/outputs/flutter-apk/app-release.apk "../Rahela-$VERSION.apk"
+          keytool -printcert -jarfile "../Rahela-$VERSION.apk" | grep -i sha256 || true
       - uses: actions/upload-artifact@v4
         with:
           name: Rahela-${{ env.VERSION }}-apk

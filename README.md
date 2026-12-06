@@ -108,3 +108,7 @@ git clone https://github.com/kims480/rahela "D:\Web Developing\xamp\htdocs\Rahel
 cd "D:\Web Developing\xamp\htdocs\Rahela"
 git pull   # whenever you want the latest
 ```
+
+## Android release signing
+Every Rahela APK must be signed with the same key, otherwise phones refuse the update ("App not installed").
+The release workflow reads four repository secrets: `ANDROID_KEYSTORE_BASE64` (the `.jks` file, base64), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_PASSWORD` and `ANDROID_KEY_ALIAS`. Keep the original keystore backed up offline: it is also the key Google Play upload will need.
