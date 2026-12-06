@@ -1,0 +1,92 @@
+double _d(dynamic v) => v == null ? 0 : (v is num ? v.toDouble() : double.tryParse(v.toString()) ?? 0);
+DateTime? _dt(dynamic v) => v == null ? null : DateTime.tryParse(v.toString())?.toLocal();
+
+const statusLabels = {
+  'REQUESTED': 'Waiting for quote',
+  'QUOTED': 'Quote ready',
+  'BOOKED': 'Booked',
+  'ASSIGNED': 'Truck confirmed',
+  'AT_PICKUP': 'At pickup',
+  'LOADED': 'Loaded',
+  'IN_TRANSIT': 'In transit',
+  'AT_DROPOFF': 'At drop-off',
+  'DELIVERED': 'Delivered',
+  'CANCELLED': 'Cancelled',
+};
+
+const cargoLabels = {
+  'STEEL': 'Steel',
+  'BUILDING_MATERIALS': 'Building materials',
+  'PIPES': 'Pipes',
+  'PALLETISED': 'Palletised goods',
+  'OTHER': 'Other',
+};
+
+const truckLabels = {'RIGID_7T': 'Rigid 7 t', 'FLATBED_12M': 'Flatbed 12 m', 'TRAILER': 'Trailer'};
+const truckCaps = {'RIGID_7T': 'up to 7 t', 'FLATBED_12M': 'up to 25 t', 'TRAILER': 'up to 30 t'};
+
+class Quote {
+  final String id, status;
+  final double carrierCost, price, vat, total;
+  final DateTime? arrivalFrom, arrivalTo, validUntil;
+  final int freeLoadingH;
+  final double waitingRate;
+  Quote(Map<String, dynamic> j)
+      : id = j['id'] ?? '',
+        status = j['status'] ?? '',
+        carrierCost = _d(j['carrierCost']),
+        price = _d(j['price']),
+        vat = _d(j['vat']),
+        total = _d(j['total']),
+        arrivalFrom = _dt(j['arrivalFrom']),
+        arrivalTo = _dt(j['arrivalTo']),
+        validUntil = _dt(j['validUntil']),
+        freeLoadingH = j['freeLoadingH'] ?? 2,
+        waitingRate = _d(j['waitingRate'] ?? 5);
+}
+
+class ShipmentEvent {
+  final String status;
+  final String? note;
+  final DateTime? at;
+  ShipmentEvent(Map<String, dynamic> j) : status = j['status'], note = j['note'], at = _dt(j['at']);
+}
+
+class Shipment {
+  final Map<String, dynamic> raw;
+  Shipment(this.raw);
+  String get id => raw['id'];
+  String get ref => raw['ref'];
+  String get status => raw['status'];
+  String get statusLabel => statusLabels[status] ?? status;
+  String get pickupAddress => raw['pickupAddress'];
+  String get pickupCity => raw['pickupCity'];
+  String get dropAddress => raw['dropAddress'];
+  String get dropCity => raw['dropCity'];
+  String get route => '$pickupCity → $dropCity';
+  String get cargoType => raw['cargoType'];
+  String get cargoLabel => cargoLabels[cargoType] ?? cargoType;
+  double get weightT => _d(raw['weightT']);
+  String get truckType => raw['truckType'];
+  String get truckLabel => truckLabels[truckType] ?? truckType;
+  int? get distanceKm => raw['distanceKm'];
+  DateTime? get pickupAt => _dt(raw['pickupAt']);
+  String? get contactName => raw['contactName'];
+  String? get shipperName => raw['shipper']?['name'];
+  String? get carrierName => raw['carrier']?['name'];
+  String? get driverName => raw['driver']?['name'];
+  String? get driverPhone => raw['driver']?['phone'];
+  String? get plate => raw['vehicle']?['plate'];
+  String? get dispatcherName => raw['dispatcher']?['name'];
+  List<Quote> get quotes => ((raw['quotes'] ?? []) as List).map((q) => Quote(q)).toList();
+  Quote? get openQuote => quotes.where((q) => q.status == 'SENT').firstOrNull;
+  Quote? get acceptedQuote => quotes.where((q) => q.status == 'ACCEPTED').firstOrNull ?? quotes.firstOrNull;
+  List<ShipmentEvent> get events => ((raw['events'] ?? []) as List).map((e) => ShipmentEvent(e)).toList();
+  double? get invoiceTotal => raw['invoice'] == null ? null : _d(raw['invoice']['total']);
+  bool get isActive => const ['ASSIGNED', 'AT_PICKUP', 'LOADED', 'IN_TRANSIT', 'AT_DROPOFF'].contains(status);
+}
+
+class Vehicle {
+  final String id, plate, truckType;
+  Vehicle(Map<String, dynamic> j) : id = j['id'], plate = j['plate'], truckType = j['truckType'];
+}

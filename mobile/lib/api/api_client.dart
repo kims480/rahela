@@ -1,0 +1,96 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:http/http.dart' as http;
+import 'package:http_parser/http_parser.dart';
+
+import 'models.dart';
+
+/// Backend base URL. Override at build time:
+///   flutter run --dart-define=API_URL=https://api.example.om/api/v1
+/// Android emulator reaches the host machine on 10.0.2.2.
+const apiUrl = String.fromEnvironment('API_URL', defaultValue: 'http://10.0.2.2:3000/api/v1');
+
+class ApiException implements Exception {
+  final int status;
+  final String message;
+  ApiException(this.status, this.message);
+  @override
+  String toString() => message;
+}
+
+class Api {
+  String? token;
+  final http.Client _http;
+  Api([http.Client? client]) : _http = client ?? http.Client();
+
+  Map<String, String> get _headers => {
+        'Content-Type': 'application/json',
+        if (token != null) 'Authorization': 'Bearer $token',
+      };
+
+  Future<dynamic> _send(String method, String path, [Object? body]) async {
+    final uri = Uri.parse('$apiUrl$path');
+    final req = http.Request(method, uri)..headers.addAll(_headers);
+    if (body != null) req.body = jsonEncode(body);
+    final res = await http.Response.fromStream(await _http.send(req).timeout(const Duration(seconds: 20)));
+    final data = res.body.isEmpty ? null : jsonDecode(res.body);
+    if (res.statusCode >= 400) {
+      final msg = data is Map ? (data['message'] is List ? (data['message'] as List).join('\n') : data['message']?.toString()) : null;
+      throw ApiException(res.statusCode, msg ?? 'Request failed (${res.statusCode})');
+    }
+    return data;
+  }
+
+  Future<dynamic> get(String p) => _send('GET', p);
+  Future<dynamic> post(String p, [Object? b]) => _send('POST', p, b ?? {});
+
+  // Auth
+  Future<String?> requestOtp(String phone) async => (await post('/auth/otp/request', {'phone': phone}))['devHint'];
+  Future<Map<String, dynamic>> verifyOtp(String phone, String code) async =>
+      Map<String, dynamic>.from(await post('/auth/otp/verify', {'phone': phone, 'code': code}));
+
+  // Shipper
+  Future<List<Shipment>> myShipments() async => (await get('/shipments') as List).map((j) => Shipment(j)).toList();
+  Future<Map<String, dynamic>> summary() async => Map<String, dynamic>.from(await get('/shipments/summary'));
+  Future<Shipment> shipment(String id) async => Shipment(await get('/shipments/$id'));
+  Future<Shipment> createShipment(Map<String, dynamic> body) async => Shipment(await post('/shipments', body));
+  Future<Shipment> acceptQuote(String id) async => Shipment(await post('/shipments/$id/quote/accept'));
+  Future<Shipment> declineQuote(String id) async => Shipment(await post('/shipments/$id/quote/decline'));
+  Future<List<dynamic>> invoices() async => await get('/invoices') as List;
+
+  // Driver
+  Future<Map<String, List<Shipment>>> driverJobs() async {
+    final j = await get('/driver/jobs');
+    List<Shipment> m(String k) => (j[k] as List).map((e) => Shipment(e)).toList();
+    return {'offers': m('offers'), 'active': m('active'), 'done': m('done')};
+  }
+
+  Future<List<Vehicle>> myVehicles() async => (await get('/driver/vehicles') as List).map((j) => Vehicle(j)).toList();
+  Future<Shipment> acceptJob(String id, String vehicleId) async =>
+      Shipment(await post('/driver/jobs/$id/accept', {'vehicleId': vehicleId}));
+  Future<Shipment> milestone(String id, String status, {List<String>? photos, double? lat, double? lng}) async =>
+      Shipment(await post('/driver/jobs/$id/milestones', {
+        'status': status,
+        if (photos != null) 'photoUrls': photos,
+        if (lat != null) 'lat': lat,
+        if (lng != null) 'lng': lng,
+      }));
+  Future<Shipment> pod(String id, {required String receivedBy, String? signatureUrl, String? note}) async =>
+      Shipment(await post('/driver/jobs/$id/pod', {
+        'receivedBy': receivedBy,
+        if (signatureUrl != null) 'signatureUrl': signatureUrl,
+        if (note != null && note.isNotEmpty) 'quantityNote': note,
+      }));
+
+  /// Upload a photo or signature, returns its URL path.
+  Future<String> upload(Uint8List bytes, String filename, String mime) async {
+    final req = http.MultipartRequest('POST', Uri.parse('$apiUrl/files'))
+      ..headers['Authorization'] = 'Bearer $token'
+      ..files.add(http.MultipartFile.fromBytes('file', bytes, filename: filename, contentType: MediaType.parse(mime)));
+    final res = await http.Response.fromStream(await _http.send(req));
+    if (res.statusCode >= 400) throw ApiException(res.statusCode, 'Upload failed');
+    return jsonDecode(res.body)['url'];
+  }
+}
+
