@@ -97,15 +97,24 @@ async function main() {
         validUntil: new Date(Date.now() + 8 * 3600_000), status: reached.includes('BOOKED') ? 'ACCEPTED' : 'SENT' } });
     }
     if (status === 'DELIVERED') {
+      await prisma.shipment.update({ where: { id: s.id }, data: { updatedAt: eventTimes.DELIVERED } });
       await prisma.proofOfDelivery.create({ data: { shipmentId: s.id, receivedBy: 'Store keeper', signedAt: eventTimes.DELIVERED } });
       await prisma.invoice.create({ data: { number: `INV-2026-${String(ref).padStart(5, '0')}`, shipmentId: s.id, subtotal: p.price, vat: p.vat, total: p.total,
-        dueDate: new Date(eventTimes.DELIVERED.getTime() + 7 * day), status: dayOffset < -7 ? 'PAID' : 'ISSUED', issuedAt: eventTimes.DELIVERED } });
+        dueDate: new Date(eventTimes.DELIVERED.getTime() + 7 * day), status: dayOffset < -7 ? 'PAID' : 'ISSUED', paidAt: dayOffset < -7 ? new Date(eventTimes.DELIVERED.getTime() + 6 * day) : null, issuedAt: eventTimes.DELIVERED } });
       await prisma.payout.create({ data: { shipmentId: s.id, carrierId: carrier.id, amount: p.carrierCost,
-        scheduledOn: new Date(eventTimes.DELIVERED.getTime() + 7 * day), status: dayOffset < -7 ? 'PAID' : 'SCHEDULED' } });
+        scheduledOn: new Date(eventTimes.DELIVERED.getTime() + 7 * day), status: dayOffset < -7 ? 'PAID' : 'SCHEDULED', paidAt: dayOffset < -7 ? new Date(eventTimes.DELIVERED.getTime() + 7 * day) : null } });
     }
   };
 
-  // History this month, live jobs today, and a queue for the dispatcher.
+  // Earlier months (illustrative growth curve for the demo), then this month, live jobs and a queue.
+  const perMonth = [3, 5, 7, 10, 14];
+  for (let m = 5; m >= 1; m--) {
+    for (let i = 0; i < perMonth[5 - m]; i++) {
+      const now = new Date();
+      const target = new Date(now.getFullYear(), now.getMonth() - m, 2 + ((i * 2) % 24), 7);
+      await mk(routes[i % 4], i % 3, 'DELIVERED', Math.round((target.getTime() - now.getTime()) / day));
+    }
+  }
   for (let i = 0; i < 8; i++) await mk(routes[i % 4], i % 3, 'DELIVERED', -1 - i);
   await mk(routes[0], 0, 'IN_TRANSIT', 0);
   await mk(routes[1], 1, 'ASSIGNED', 1);
