@@ -1,0 +1,53 @@
+name: Mobile release (Android APK)
+
+# Builds the Flutter app pointed at the live API and publishes the APK
+# as a GitHub Release. Run it from Actions, or push a tag like mobile-v1.0.0.
+on:
+  push:
+    tags: ["mobile-v*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version name, e.g. 1.0.0"
+        default: "1.0.0"
+
+permissions:
+  contents: write
+
+env:
+  API_URL: https://rahela.dandywaves.com/api/v1
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: mobile } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable, cache: true }
+      - name: Version
+        run: |
+          V="${{ inputs.version }}"; [ -n "$V" ] || V="${GITHUB_REF_NAME#mobile-v}"
+          echo "VERSION=$V" >> "$GITHUB_ENV"
+      - run: flutter pub get
+      - name: Build APK
+        run: |
+          flutter build apk --release \
+            --build-name="$VERSION" --build-number="${{ github.run_number }}" \
+            --dart-define=API_URL="$API_URL"
+          cp build/app/outputs/flutter-apk/app-release.apk "../Rahela-$VERSION.apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Rahela-${{ env.VERSION }}-apk
+          path: Rahela-${{ env.VERSION }}.apk
+      - name: Publish GitHub Release
+        working-directory: .
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          TAG="mobile-v$VERSION"
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --target "$GITHUB_SHA" \
+            --title "Rahela mobile $VERSION" \
+            --notes "Android APK for shippers and drivers. Connects to $API_URL. Demo OTP 123456."
+          gh release upload "$TAG" "Rahela-$VERSION.apk" --clobber
