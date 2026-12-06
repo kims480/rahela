@@ -1,0 +1,123 @@
+name: Deploy to rahela.dandywaves.com (Hostinger VPS)
+
+# Same idea as Gamma Dental: on every push to main, GitHub Actions copies the code
+# to the Hostinger server over SSH and runs the post-deploy commands there.
+# Here the server is a VPS running Docker (API + web + PostgreSQL + Caddy HTTPS).
+#
+# Repository secrets (Settings > Secrets and variables > Actions):
+#   VPS_HOST        VPS IP address (hPanel > VPS > Overview)
+#   VPS_SSH_KEY     private key whose public half is in the VPS ~/.ssh/authorized_keys
+#   VPS_USER        optional, default root
+#   VPS_HOST_FINGERPRINT  optional, SHA256:... of the VPS ed25519 host key (pins it, like Gamma Dental)
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      reset_demo_data:
+        description: "Wipe the database and reload the demo data"
+        type: boolean
+        default: false
+
+concurrency:
+  group: deploy-vps
+  cancel-in-progress: false
+
+env:
+  DOMAIN: rahela.dandywaves.com
+  REMOTE_DIR: /opt/rahela
+
+jobs:
+  deploy:
+    # Only deploy commits that passed CI
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check secrets
+        id: cfg
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+        run: |
+          if [ -z "$VPS_HOST" ] || [ -z "$VPS_SSH_KEY" ]; then
+            echo "::warning::VPS_HOST / VPS_SSH_KEY secrets are not set yet. Skipping deploy."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Checkout
+        if: steps.cfg.outputs.ready == 'true'
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - name: Set up SSH
+        if: steps.cfg.outputs.ready == 'true'
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_HOST_FINGERPRINT: ${{ secrets.VPS_HOST_FINGERPRINT }}
+        run: |
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/id_deploy && chmod 600 ~/.ssh/id_deploy
+          ssh-keyscan -t ed25519 "$VPS_HOST" > /tmp/host_key
+          if [ -n "$VPS_HOST_FINGERPRINT" ]; then
+            actual=$(ssh-keygen -lf /tmp/host_key | awk '{print $2}')
+            [ "$actual" = "$VPS_HOST_FINGERPRINT" ] || { echo "Host key mismatch: got $actual" >&2; exit 1; }
+          fi
+          cp /tmp/host_key ~/.ssh/known_hosts
+          echo "TARGET=${{ secrets.VPS_USER || 'root' }}@$VPS_HOST" >> "$GITHUB_ENV"
+
+      - name: Upload with rsync
+        if: steps.cfg.outputs.ready == 'true'
+        run: |
+          ssh -i ~/.ssh/id_deploy "$TARGET" "mkdir -p $REMOTE_DIR"
+          rsync -rlz --delete --human-readable --stats \
+            -e "ssh -i ~/.ssh/id_deploy -o StrictHostKeyChecking=yes" \
+            --exclude='.git/' --exclude='.github/' --exclude='mobile/' \
+            --exclude='node_modules/' --exclude='.next/' --exclude='dist/' \
+            --exclude='uploads/' --exclude='.env' --exclude='deploy/.env' --exclude='deploy/.seeded' \
+            ./ "$TARGET:$REMOTE_DIR/"
+
+      - name: Build and start containers
+        if: steps.cfg.outputs.ready == 'true'
+        env:
+          RESET: ${{ inputs.reset_demo_data && '1' || '0' }}
+        run: |
+          ssh -i ~/.ssh/id_deploy "$TARGET" "DOMAIN=$DOMAIN RESET=$RESET bash -s" <<'REMOTE'
+          set -euo pipefail
+          cd /opt/rahela/deploy
+          # Docker (Hostinger's Ubuntu + Docker template already has it)
+          command -v docker >/dev/null || curl -fsSL https://get.docker.com | sh
+          # Secrets are generated once on the server and never leave it
+          if [ ! -f .env ]; then
+            umask 077
+            printf 'DOMAIN=%s\nDB_PASSWORD=%s\nJWT_SECRET=%s\nOTP_DEV_MODE=true\nPAYMENT_PROVIDER=demo\n' \
+              "$DOMAIN" "$(openssl rand -hex 24)" "$(openssl rand -hex 48)" > .env
+          fi
+          C="docker compose -p rahela -f docker-compose.prod.yml"
+          $C up -d --build --remove-orphans
+          # Load demo data on the first deploy, or when asked
+          if [ ! -f .seeded ] || [ "$RESET" = "1" ]; then
+            for i in $(seq 1 30); do $C exec -T api npx prisma migrate status >/dev/null 2>&1 && break; sleep 4; done
+            $C exec -T api npx prisma db seed && touch .seeded
+          fi
+          docker image prune -f >/dev/null
+          $C ps
+          REMOTE
+
+      - name: Health check
+        if: steps.cfg.outputs.ready == 'true'
+        run: |
+          for i in $(seq 1 30); do
+            if curl -fsS "https://$DOMAIN/" -o /dev/null; then
+              echo "Live at https://$DOMAIN"; exit 0
+            fi
+            sleep 10
+          done
+          echo "Site did not answer at https://$DOMAIN. Check that the DNS A record points to the VPS." >&2
+          exit 1

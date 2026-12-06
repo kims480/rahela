@@ -80,3 +80,31 @@ cd mobile && flutter test
 | Encrypted object storage with signed URLs for photos and documents | `api/src/files` |
 | Commercially licensed map tiles | `web/components/RouteMap.tsx`, `mobile/lib/widgets/route_map.dart` |
 | MTCIT smart-application licence and written confirmation of the contracting structure | Required by the strategy report before taking paid jobs |
+
+## Deployment: rahela.dandywaves.com
+
+Every push to `main` runs **CI** (API tests, web build, Flutter analyze and tests). When CI passes, **Deploy** copies the code to the Hostinger VPS over SSH and runs `docker compose` there (`deploy/docker-compose.prod.yml`): PostgreSQL, API, web, and Caddy, which issues the HTTPS certificate automatically.
+
+| Path | Goes to |
+|---|---|
+| `https://rahela.dandywaves.com/` | Web: public site, shipper, carrier and ops portals |
+| `https://rahela.dandywaves.com/api/v1` | API (also used by the mobile app: build with `--dart-define=API_URL=https://rahela.dandywaves.com/api/v1`) |
+
+### One-time setup
+1. **VPS:** in hPanel, create a KVM VPS with the *Ubuntu 24.04 with Docker* template and note its IP.
+2. **DNS:** in hPanel > Domains > dandywaves.com > DNS, add an `A` record: name `rahela`, value = VPS IP.
+3. **SSH key:** on your PC run `ssh-keygen -t ed25519 -f rahela_deploy -N ""`, then add `rahela_deploy.pub` in hPanel > VPS > Settings > SSH keys (or append it to `/root/.ssh/authorized_keys`).
+4. **GitHub secrets** (repo > Settings > Secrets and variables > Actions):
+   - `VPS_HOST` = VPS IP
+   - `VPS_SSH_KEY` = contents of the private key file `rahela_deploy`
+   - optional `VPS_USER` (default `root`), `VPS_HOST_FINGERPRINT` (pins the host key, as in Gamma Dental)
+5. Run **Actions > Deploy > Run workflow**, or push to `main`.
+
+The first deploy generates the database password and JWT secret on the server (`/opt/rahela/deploy/.env`, never in Git) and loads the demo data. To wipe and reload demo data later, run Deploy manually with *Wipe the database and reload the demo data* ticked.
+
+### Local copy on Windows
+```
+git clone https://github.com/kims480/rahela "D:\Web Developing\xamp\htdocs\Rahela"
+cd "D:\Web Developing\xamp\htdocs\Rahela"
+git pull   # whenever you want the latest
+```

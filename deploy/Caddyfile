@@ -1,0 +1,10 @@
+{$DOMAIN} {
+	encode gzip
+	@api path /api/* /uploads/*
+	handle @api {
+		reverse_proxy api:3000
+	}
+	handle {
+		reverse_proxy web:3001
+	}
+}

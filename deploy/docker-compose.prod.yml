@@ -1,0 +1,55 @@
+# Production stack for rahela.dandywaves.com (Hostinger VPS).
+# Caddy serves HTTPS (automatic Let's Encrypt) and routes:
+#   /api/*, /uploads/*  -> NestJS API      everything else -> Next.js web
+# Secrets live in deploy/.env on the server (created on first deploy, never committed).
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: wasl
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: wasl
+    volumes: [dbdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U wasl"]
+      interval: 5s
+      retries: 20
+
+  api:
+    build: ../api
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql://wasl:${DB_PASSWORD}@db:5432/wasl
+      JWT_SECRET: ${JWT_SECRET}
+      OTP_DEV_MODE: ${OTP_DEV_MODE:-true}
+      PAYMENT_PROVIDER: ${PAYMENT_PROVIDER:-demo}
+      CORS_ORIGIN: https://${DOMAIN}
+      UPLOAD_DIR: /data/uploads
+    volumes: [uploads:/data/uploads]
+    depends_on:
+      db: { condition: service_healthy }
+
+  web:
+    build:
+      context: ../web
+      args: { NEXT_PUBLIC_API_URL: "https://${DOMAIN}/api/v1" }
+    restart: unless-stopped
+    depends_on: [api]
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    environment: { DOMAIN: "${DOMAIN}" }
+    ports: ["80:80", "443:443"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on: [api, web]
+
+volumes:
+  dbdata:
+  uploads:
+  caddy_data:
+  caddy_config:
