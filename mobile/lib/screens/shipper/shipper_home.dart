@@ -119,7 +119,7 @@ class _DashboardState extends State<_Dashboard> {
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Row(children: [
-                    _Stat('${sum['loadsThisMonth']}', 'Loads this month'),
+                    _Stat('${sum['loadsThisMonth']}', 'This month'),
                     const SizedBox(width: 8),
                     _Stat('${sum['deliveredThisMonth']}', 'Delivered'),
                     const SizedBox(width: 8),
@@ -172,7 +172,7 @@ class _Stat extends StatelessWidget {
           decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(value, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600)),
-            Text(label, style: const TextStyle(fontSize: 11, color: W.muted)),
+            Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: W.muted)),
           ]),
         ),
       );

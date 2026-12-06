@@ -1,0 +1,24 @@
+# Local stack: PostgreSQL + API + operations console.
+# Mobile app runs from Flutter (see README).
+services:
+  db:
+    image: postgres:16
+    environment: { POSTGRES_USER: wasl, POSTGRES_PASSWORD: wasl, POSTGRES_DB: wasl }
+    ports: ["5432:5432"]
+    volumes: [dbdata:/var/lib/postgresql/data]
+  api:
+    build: ./api
+    environment:
+      DATABASE_URL: postgresql://wasl:wasl@db:5432/wasl
+      JWT_SECRET: change-me
+      OTP_DEV_MODE: "true"
+    ports: ["3000:3000"]
+    depends_on: [db]
+  console:
+    build:
+      context: ./console
+      args: { NEXT_PUBLIC_API_URL: http://localhost:3000/api/v1 }
+    ports: ["3001:3001"]
+    depends_on: [api]
+volumes:
+  dbdata:

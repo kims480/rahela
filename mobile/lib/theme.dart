@@ -23,6 +23,7 @@ ThemeData buildTheme() {
     colorScheme: ColorScheme.fromSeed(seedColor: W.navy, primary: W.navy, secondary: W.amber, surface: Colors.white),
     scaffoldBackgroundColor: W.bg,
     fontFamily: 'Inter',
+    fontFamilyFallback: const ['PlexArabic'],
   );
   return base.copyWith(
     appBarTheme: const AppBarTheme(backgroundColor: Colors.white, foregroundColor: W.ink, elevation: 0, centerTitle: false,
