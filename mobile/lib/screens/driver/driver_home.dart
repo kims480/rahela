@@ -76,7 +76,7 @@ class _DriverHomeState extends State<DriverHome> {
               onRefresh: reload,
               child: ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 28), children: [
                 CalmHeader(
-                  overline: dateTitle(), title: t('Today'), ink: Colors.white, muted: _soft,
+                  overline: session.isDemo ? '${t('Demo')} · ${dateTitle()}' : dateTitle(), title: t('Today'), ink: Colors.white, muted: _soft,
                   actions: [
                     TextButton(
                       onPressed: () => setState(() => _online = !_online),

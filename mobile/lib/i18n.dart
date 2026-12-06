@@ -2,6 +2,15 @@ import 'package:flutter/widgets.dart';
 
 /// Lightweight English/Arabic strings. Add keys here as screens grow.
 const _ar = <String, String>{
+  'or': 'أو',
+  'Try the demo': 'جرّب النسخة التجريبية',
+  'Sample data that runs on this phone. No account needed.': 'بيانات نموذجية تعمل على هاتفك. بدون حساب.',
+  'Try the demo as': 'جرّب النسخة التجريبية بصفتك',
+  'A shipper': 'شاحن',
+  'A driver': 'سائق',
+  'Book trucks, approve quotes, track loads, pay invoices': 'احجز الشاحنات ووافق على العروض وتتبع الشحنات وادفع الفواتير',
+  'Take offers and run a job from pickup to signature': 'اقبل العروض ونفّذ المهمة من الاستلام حتى التوقيع',
+  'Demo': 'تجريبي',
   'Later': 'لاحقاً',
   'On the road': 'في الطريق',
   'Track': 'تتبّع',

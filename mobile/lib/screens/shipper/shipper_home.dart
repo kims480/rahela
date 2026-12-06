@@ -123,7 +123,7 @@ class _TodayState extends State<_Today> {
         return RefreshIndicator(
           onRefresh: reload,
           child: ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 28), children: [
-            CalmHeader(overline: dateTitle(), title: t('Today'), actions: [
+            CalmHeader(overline: context.read<Session>().isDemo ? '${t('Demo')} · ${dateTitle()}' : dateTitle(), title: t('Today'), actions: [
               HeaderIcon(Icons.add_rounded, onTap: widget.onNew),
               const NotificationBell(color: W.navy),
             ]),

@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../i18n.dart';
 import '../session.dart';
 import '../theme.dart';
+import '../widgets/calm.dart';
 import '../widgets/common.dart';
 import 'signup.dart';
 
@@ -30,6 +31,28 @@ class _LoginScreenState extends State<LoginScreen> {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  Future<void> _tryDemo(Session session) async {
+    final role = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      backgroundColor: W.bg,
+      builder: (c) => SafeArea(child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Padding(padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
+              child: Text(t('Try the demo as'), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700))),
+          Group(children: [
+            Row2(icon: Icons.business_outlined, iconColor: W.navy, title: t('A shipper'),
+                sentence: t('Book trucks, approve quotes, track loads, pay invoices'), onTap: () => Navigator.pop(c, 'SHIPPER')),
+            Row2(icon: Icons.local_shipping_outlined, iconColor: W.navy, title: t('A driver'),
+                sentence: t('Take offers and run a job from pickup to signature'), onTap: () => Navigator.pop(c, 'DRIVER')),
+          ]),
+        ]),
+      )),
+    );
+    if (role != null) await session.startDemo(role);
   }
 
   @override
@@ -99,6 +122,24 @@ class _LoginScreenState extends State<LoginScreen> {
               onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SignupScreen())),
               child: const Text('New business? Create an account', style: TextStyle(color: Colors.white)),
             ),
+          if (!_codeSent) ...[
+            const SizedBox(height: 28),
+            Row(children: [
+              const Expanded(child: Divider(color: Color(0x33FFFFFF))),
+              Padding(padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: Text(t('or'), style: const TextStyle(color: Color(0xFFB9BCD6)))),
+              const Expanded(child: Divider(color: Color(0x33FFFFFF))),
+            ]),
+            const SizedBox(height: 16),
+            OutlinedButton(
+              style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Color(0x66FFFFFF))),
+              onPressed: () => _tryDemo(session),
+              child: Text(t('Try the demo')),
+            ),
+            const SizedBox(height: 6),
+            Center(child: Text(t('Sample data that runs on this phone. No account needed.'),
+                style: const TextStyle(color: Color(0xFFB9BCD6), fontSize: 12.5))),
+          ],
           if (_codeSent)
             TextButton(
               onPressed: () => setState(() => _codeSent = false),

@@ -21,8 +21,16 @@ class ApiException implements Exception {
 
 class Api {
   String? token;
-  final http.Client _http;
-  Api([http.Client? client]) : _http = client ?? http.Client();
+  http.Client _http;
+  final http.Client _real;
+  Api([http.Client? client]) : this._(client ?? http.Client());
+  Api._(http.Client c)
+      : _http = c,
+        _real = c;
+
+  /// Offline demo mode: requests are answered inside the app.
+  bool get isDemo => _http != _real;
+  void useClient(http.Client? c) => _http = c ?? _real;
 
   Map<String, String> get _headers => {
         'Content-Type': 'application/json',

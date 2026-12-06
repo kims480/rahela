@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'api/api_client.dart';
+import 'api/demo_backend.dart';
 
 /// Holds the signed-in user and token; persists the token between launches.
 class Session extends ChangeNotifier {
@@ -14,8 +15,27 @@ class Session extends ChangeNotifier {
   String get name => user?['name'] ?? '';
   String get companyName => user?['company']?['name'] ?? '';
 
+  bool get isDemo => api.isDemo;
+
+  /// Start the offline demo as a shipper or a driver. No server needed.
+  Future<void> startDemo(String role) async {
+    final demo = DemoBackend(role);
+    api.useClient(demo.client);
+    api.token = 'demo';
+    user = demo.user;
+    (await SharedPreferences.getInstance()).setString('demoRole', role);
+    notifyListeners();
+  }
+
   Future<void> restore() async {
     final prefs = await SharedPreferences.getInstance();
+    final demoRole = prefs.getString('demoRole');
+    if (demoRole != null) {
+      await startDemo(demoRole);
+      ready = true;
+      notifyListeners();
+      return;
+    }
     api.token = prefs.getString('token');
     if (api.token != null) {
       try {
@@ -47,7 +67,10 @@ class Session extends ChangeNotifier {
   Future<void> signOut() async {
     api.token = null;
     user = null;
-    (await SharedPreferences.getInstance()).remove('token');
+    api.useClient(null);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove('token');
+    await prefs.remove('demoRole');
     notifyListeners();
   }
 }
