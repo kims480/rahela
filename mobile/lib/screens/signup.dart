@@ -69,7 +69,7 @@ class _SignupScreenState extends State<SignupScreen> {
           const SizedBox(height: 10),
           Text(_type == 'SHIPPER'
               ? 'Request trucks right away. Payment terms are agreed with our team.'
-              : 'Carriers are verified before receiving jobs. After sign-up, upload your CR, Naql card and insurance on the Wasl carrier web portal.',
+              : 'Carriers are verified before receiving jobs. After sign-up, upload your CR, Naql card and insurance on the Rahela carrier web portal.',
               style: const TextStyle(color: W.muted, fontSize: 13)),
           const SizedBox(height: 16),
           TextFormField(controller: _name, enabled: !_sent, decoration: dec('Your name'), validator: req),

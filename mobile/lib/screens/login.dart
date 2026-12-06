@@ -40,17 +40,28 @@ class _LoginScreenState extends State<LoginScreen> {
       body: SafeArea(
         child: ListView(padding: const EdgeInsets.all(24), children: [
           Row(children: [
-            const BrandMark(),
             const Spacer(),
             TextButton(
               onPressed: () => setState(L.toggle),
               child: Text(L.isAr ? 'English' : 'العربية', style: const TextStyle(color: Colors.white)),
             ),
           ]),
-          const SizedBox(height: 56),
+          const SizedBox(height: 20),
+          Center(child: Container(
+            padding: const EdgeInsets.all(3),
+            decoration: BoxDecoration(borderRadius: BorderRadius.circular(30), color: const Color(0x33FFFFFF),
+                boxShadow: const [BoxShadow(color: Color(0x55000000), blurRadius: 24, offset: Offset(0, 10))]),
+            child: ClipRRect(borderRadius: BorderRadius.circular(27),
+                child: Image.asset('assets/brand/logo.png', width: 104, height: 104)),
+          )),
+          const SizedBox(height: 14),
+          const Center(child: Text('Rahela  |  راحلة', style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w700, letterSpacing: .3))),
+          const SizedBox(height: 4),
+          const Center(child: Text('Freight across Oman', style: TextStyle(color: W.amber, fontSize: 13, fontWeight: FontWeight.w600))),
+          const SizedBox(height: 40),
           Text(t('Sign in'), style: const TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.w600)),
           const SizedBox(height: 6),
-          const Text('Verified freight across Oman, booked in minutes.', style: TextStyle(color: Color(0xFFB8CCD8))),
+          const Text('Verified freight across Oman, booked in minutes.', style: TextStyle(color: Color(0xFFB9BCD6))),
           const SizedBox(height: 32),
           Text(t('Mobile number'), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
           const SizedBox(height: 8),
@@ -91,7 +102,7 @@ class _LoginScreenState extends State<LoginScreen> {
           if (_codeSent)
             TextButton(
               onPressed: () => setState(() => _codeSent = false),
-              child: const Text('Change number', style: TextStyle(color: Color(0xFFB8CCD8))),
+              child: const Text('Change number', style: TextStyle(color: Color(0xFFB9BCD6))),
             ),
         ]),
       ),

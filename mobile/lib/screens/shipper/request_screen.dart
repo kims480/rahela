@@ -20,7 +20,8 @@ const cities = {
 };
 
 class RequestScreen extends StatefulWidget {
-  const RequestScreen({super.key});
+  final String pickupCity, dropCity, truck;
+  const RequestScreen({super.key, this.pickupCity = 'Barka', this.dropCity = 'Sohar', this.truck = 'FLATBED_12M'});
   @override
   State<RequestScreen> createState() => _RequestScreenState();
 }
@@ -31,7 +32,8 @@ class _RequestScreenState extends State<RequestScreen> {
   final _dropAddr = TextEditingController();
   final _weight = TextEditingController(text: '18');
   final _notes = TextEditingController();
-  String _pickupCity = 'Barka', _dropCity = 'Sohar', _cargo = 'STEEL', _truck = 'FLATBED_12M';
+  late String _pickupCity = widget.pickupCity, _dropCity = widget.dropCity, _truck = widget.truck;
+  String _cargo = 'STEEL';
   DateTime _pickupAt = DateTime.now().add(const Duration(days: 1)).copyWith(hour: 7, minute: 0);
   final List<String> _photos = [];
   bool _busy = false;
@@ -68,6 +70,9 @@ class _RequestScreenState extends State<RequestScreen> {
                 selected: _cargo == e.key,
                 onSelected: (_) => setState(() => _cargo = e.key),
                 selectedColor: W.navy,
+                backgroundColor: Colors.white,
+                side: BorderSide(color: _cargo == e.key ? W.navy : W.line),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(99)),
                 labelStyle: TextStyle(color: _cargo == e.key ? Colors.white : W.ink, fontSize: 13),
                 showCheckmark: false,
               ),
@@ -76,9 +81,8 @@ class _RequestScreenState extends State<RequestScreen> {
           _label(t('Truck')),
           Row(children: [
             for (final e in truckLabels.entries) ...[
-              Expanded(child: _TruckTile(label: e.value, cap: truckCaps[e.key]!, selected: _truck == e.key,
-                  onTap: () => setState(() => _truck = e.key))),
-              if (e.key != truckLabels.keys.last) const SizedBox(width: 8),
+              Expanded(child: TruckCard(type: e.key, selected: _truck == e.key, onTap: () => setState(() => _truck = e.key))),
+              if (e.key != truckLabels.keys.last) const SizedBox(width: 10),
             ],
           ]),
           const SizedBox(height: 14),
@@ -114,7 +118,7 @@ class _RequestScreenState extends State<RequestScreen> {
           const SizedBox(height: 14),
           Container(
             padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(color: const Color(0xFFFFF6E8), borderRadius: BorderRadius.circular(10)),
+            decoration: BoxDecoration(color: W.camelSoft, borderRadius: BorderRadius.circular(10)),
             child: const Text('Non-hazardous standard loads only. Oversized or abnormal cargo is handled by a dispatcher.',
                 style: TextStyle(fontSize: 12, color: W.muted, height: 1.45)),
           ),
@@ -125,9 +129,7 @@ class _RequestScreenState extends State<RequestScreen> {
     );
   }
 
-  Widget _label(String s) => Padding(
-      padding: const EdgeInsets.only(bottom: 6),
-      child: Text(s, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: W.muted)));
+  Widget _label(String s) => Padding(padding: const EdgeInsets.only(bottom: 8), child: Eyebrow(s));
 
   Widget _cityPicker(String value, ValueChanged<String> onChanged) => DropdownButtonFormField<String>(
         initialValue: value,
@@ -179,25 +181,4 @@ class _RequestScreenState extends State<RequestScreen> {
       if (mounted) setState(() => _busy = false);
     }
   }
-}
-
-class _TruckTile extends StatelessWidget {
-  final String label, cap;
-  final bool selected;
-  final VoidCallback onTap;
-  const _TruckTile({required this.label, required this.cap, required this.selected, required this.onTap});
-  @override
-  Widget build(BuildContext context) => Material(
-        color: selected ? W.navySoft : Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12),
-            side: BorderSide(color: selected ? W.navy : const Color(0xFFD5DBE0), width: 1.5)),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(12),
-          onTap: onTap,
-          child: SizedBox(height: 62, child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-            Text(label, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: selected ? W.navy : W.ink)),
-            Text(cap, style: const TextStyle(fontSize: 11, color: W.muted)),
-          ])),
-        ),
-      );
 }

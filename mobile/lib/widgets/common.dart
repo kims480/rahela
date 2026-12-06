@@ -14,11 +14,15 @@ class BrandMark extends StatelessWidget {
   final Color color;
   const BrandMark({super.key, this.suffix = '', this.color = Colors.white});
   @override
-  Widget build(BuildContext context) => Text.rich(TextSpan(children: [
-        TextSpan(text: 'wasl', style: TextStyle(color: color)),
-        const TextSpan(text: '.', style: TextStyle(color: W.amber)),
-        if (suffix.isNotEmpty) TextSpan(text: ' $suffix', style: TextStyle(color: color)),
-      ]), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, letterSpacing: .2));
+  Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
+        ClipRRect(borderRadius: BorderRadius.circular(9), child: Image.asset('assets/brand/logo.png', width: 34, height: 34)),
+        const SizedBox(width: 9),
+        Text.rich(TextSpan(children: [
+          TextSpan(text: 'Rahela', style: TextStyle(color: color)),
+          const TextSpan(text: '.', style: TextStyle(color: W.amber)),
+          if (suffix.isNotEmpty) TextSpan(text: ' $suffix', style: TextStyle(color: color.withValues(alpha: .7), fontWeight: FontWeight.w500)),
+        ]), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700, letterSpacing: -.2)),
+      ]);
 }
 
 class StatusChip extends StatelessWidget {
@@ -179,4 +183,44 @@ class _LoaderState<T> extends State<Loader<T>> {
           return widget.builder(c, snap.data as T, reload);
         },
       );
+}
+
+/// Selectable truck card with a check badge, used on home and in the request form.
+class TruckCard extends StatelessWidget {
+  final String type;
+  final bool selected;
+  final VoidCallback onTap;
+  const TruckCard({super.key, required this.type, required this.selected, required this.onTap});
+
+  static const _icon = {'RIGID_7T': 22.0, 'FLATBED_12M': 28.0, 'TRAILER': 34.0};
+
+  @override
+  Widget build(BuildContext context) => Stack(clipBehavior: Clip.none, children: [
+        Material(
+          color: selected ? W.camelSoft : Colors.white,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16),
+              side: BorderSide(color: selected ? W.amber : W.line, width: selected ? 1.6 : 1)),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(16),
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 14, 12, 12),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                SizedBox(height: 36, child: Align(alignment: AlignmentDirectional.bottomStart,
+                    child: Icon(Icons.local_shipping_rounded, size: _icon[type] ?? 28, color: selected ? W.navy : const Color(0xFFA9ACBD)))),
+                const SizedBox(height: 8),
+                Text(truckLabels[type] ?? type, maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: selected ? W.navy : W.ink)),
+                Text(truckCaps[type] ?? '', style: const TextStyle(fontSize: 11, color: W.muted)),
+              ]),
+            ),
+          ),
+        ),
+        if (selected)
+          PositionedDirectional(top: -7, end: -7, child: Container(
+            width: 22, height: 22,
+            decoration: BoxDecoration(color: W.navy, shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 2)),
+            child: const Icon(Icons.check, size: 13, color: Colors.white),
+          )),
+      ]);
 }

@@ -115,10 +115,10 @@ class _ShipmentScreenState extends State<ShipmentScreen> {
           padding: const EdgeInsets.all(18),
           decoration: BoxDecoration(color: W.navy, borderRadius: BorderRadius.circular(16)),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(s.distanceKm == null ? s.route : '${s.route} · ${s.distanceKm} km', style: const TextStyle(color: Color(0xFFB8CCD8), fontSize: 12)),
+            Text(s.distanceKm == null ? s.route : '${s.route} · ${s.distanceKm} km', style: const TextStyle(color: Color(0xFFB9BCD6), fontSize: 12)),
             const SizedBox(height: 6),
             Text(omr(q.total), style: const TextStyle(color: Colors.white, fontSize: 32, fontWeight: FontWeight.w600)),
-            const Text('incl. 5% VAT · fixed price, no surprise charges', style: TextStyle(color: Color(0xFFB8CCD8), fontSize: 12)),
+            const Text('incl. 5% VAT · fixed price, no surprise charges', style: TextStyle(color: Color(0xFFB9BCD6), fontSize: 12)),
           ]),
         ),
         const SizedBox(height: 12),
@@ -167,7 +167,7 @@ class _ShipmentScreenState extends State<ShipmentScreen> {
       if (s.status != 'CANCELLED') ...[RouteMapView(s), const SizedBox(height: 12)],
       if (s.driverName != null)
         Card(child: ListTile(
-          leading: CircleAvatar(backgroundColor: const Color(0xFF1D5470),
+          leading: CircleAvatar(backgroundColor: const Color(0xFF2E3570),
               child: Text(s.driverName![0], style: const TextStyle(color: Colors.white))),
           title: Text(s.driverName!, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
           subtitle: Text('${s.truckLabel} · plate ${s.plate ?? '-'}'),

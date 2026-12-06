@@ -37,7 +37,7 @@ class RouteMapView extends StatelessWidget {
             interactionOptions: const InteractionOptions(flags: InteractiveFlag.pinchZoom | InteractiveFlag.drag),
           ),
           children: [
-            TileLayer(urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', userAgentPackageName: 'om.wasl.wasl_mobile'),
+            TileLayer(urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', userAgentPackageName: 'om.rahela.app'),
             PolylineLayer(polylines: [Polyline(points: [a, b], color: W.navy.withValues(alpha: .5), strokeWidth: 3, pattern: StrokePattern.dashed(segments: const [8, 6]))]),
             MarkerLayer(markers: [
               Marker(point: a, width: 18, height: 18, child: dot(W.navy, 18)),
@@ -48,6 +48,52 @@ class RouteMapView extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Quiet, greyscale corridor map for the home header: pickup, drop-off pin and a truck badge on a dashed route.
+class CorridorMap extends StatelessWidget {
+  final String from, to;
+  const CorridorMap({super.key, required this.from, required this.to});
+
+  LatLng _p(String c) {
+    final p = cityCoords[c] ?? cityCoords['Other']!;
+    return LatLng(p[0], p[1]);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final a = _p(from), b = _p(to == from ? 'Other' : to);
+    final mid = LatLng((a.latitude + b.latitude) / 2, (a.longitude + b.longitude) / 2);
+    return FlutterMap(
+      key: ValueKey('$from-$to'),
+      options: MapOptions(
+        initialCameraFit: CameraFit.coordinates(coordinates: [a, b], padding: const EdgeInsets.fromLTRB(70, 215, 70, 60)),
+        interactionOptions: const InteractionOptions(flags: InteractiveFlag.none),
+      ),
+      children: [
+        ColorFiltered(
+          colorFilter: const ColorFilter.matrix(<double>[
+            .25, .55, .08, 0, 28, .25, .55, .08, 0, 28, .25, .55, .08, 0, 32, 0, 0, 0, 1, 0,
+          ]),
+          child: TileLayer(urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', userAgentPackageName: 'om.rahela.app'),
+        ),
+        PolylineLayer(polylines: [
+          Polyline(points: [a, b], color: W.amber, strokeWidth: 3.5, pattern: StrokePattern.dashed(segments: const [10, 8])),
+        ]),
+        MarkerLayer(markers: [
+          Marker(point: a, width: 18, height: 18, child: Container(decoration: BoxDecoration(
+              color: Colors.white, shape: BoxShape.circle, border: Border.all(color: W.navy, width: 4)))),
+          Marker(point: b, width: 40, height: 48, alignment: Alignment.topCenter,
+              child: const Icon(Icons.location_on, color: W.navy, size: 44)),
+          Marker(point: mid, width: 54, height: 36, child: Container(
+            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12),
+                boxShadow: const [BoxShadow(color: Color(0x261C2254), blurRadius: 10, offset: Offset(0, 3))]),
+            child: const Icon(Icons.local_shipping_rounded, color: W.navy, size: 22),
+          )),
+        ]),
+      ],
     );
   }
 }
