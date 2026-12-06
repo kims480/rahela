@@ -5,6 +5,7 @@ import '../i18n.dart';
 import '../session.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import 'signup.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -57,7 +58,7 @@ class _LoginScreenState extends State<LoginScreen> {
             controller: _phone,
             keyboardType: TextInputType.phone,
             enabled: !_codeSent,
-            decoration: const InputDecoration(prefixText: '+968  ', hintText: '9XXX XXXX'),
+            decoration: const InputDecoration(prefixIcon: Padding(padding: EdgeInsets.fromLTRB(12, 14, 4, 14), child: Text('+968', style: TextStyle(fontWeight: FontWeight.w600))), prefixIconConstraints: BoxConstraints(minWidth: 0, minHeight: 0), hintText: '9XXX XXXX'),
           ),
           if (_codeSent) ...[
             const SizedBox(height: 16),
@@ -82,6 +83,11 @@ class _LoginScreenState extends State<LoginScreen> {
                     }),
             child: Text(_codeSent ? t('Sign in') : t('Send code')),
           ),
+          if (!_codeSent)
+            TextButton(
+              onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SignupScreen())),
+              child: const Text('New business? Create an account', style: TextStyle(color: Colors.white)),
+            ),
           if (_codeSent)
             TextButton(
               onPressed: () => setState(() => _codeSent = false),

@@ -1,4 +1,4 @@
-# Local stack: PostgreSQL + API + operations console.
+# Local stack: PostgreSQL + API + web platform (public site, shipper and carrier portals, ops console).
 # Mobile app runs from Flutter (see README).
 services:
   db:
@@ -12,11 +12,12 @@ services:
       DATABASE_URL: postgresql://wasl:wasl@db:5432/wasl
       JWT_SECRET: change-me
       OTP_DEV_MODE: "true"
+      PAYMENT_PROVIDER: demo
     ports: ["3000:3000"]
     depends_on: [db]
-  console:
+  web:
     build:
-      context: ./console
+      context: ./web
       args: { NEXT_PUBLIC_API_URL: http://localhost:3000/api/v1 }
     ports: ["3001:3001"]
     depends_on: [api]

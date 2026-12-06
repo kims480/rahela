@@ -83,6 +83,13 @@ class Shipment {
   Quote? get acceptedQuote => quotes.where((q) => q.status == 'ACCEPTED').firstOrNull ?? quotes.firstOrNull;
   List<ShipmentEvent> get events => ((raw['events'] ?? []) as List).map((e) => ShipmentEvent(e)).toList();
   double? get invoiceTotal => raw['invoice'] == null ? null : _d(raw['invoice']['total']);
+  double? get lastLat => (raw['lastLat'] as num?)?.toDouble();
+  double? get lastLng => (raw['lastLng'] as num?)?.toDouble();
+  DateTime? get lastLocationAt => _dt(raw['lastLocationAt']);
+  int? get rating => raw['rating'];
+  String? get ratingComment => raw['ratingComment'];
+  Map<String, dynamic>? get pod => raw['pod'];
+  Map<String, dynamic>? get invoice => raw['invoice'];
   bool get isActive => const ['ASSIGNED', 'AT_PICKUP', 'LOADED', 'IN_TRANSIT', 'AT_DROPOFF'].contains(status);
 }
 
@@ -90,3 +97,9 @@ class Vehicle {
   final String id, plate, truckType;
   Vehicle(Map<String, dynamic> j) : id = j['id'], plate = j['plate'], truckType = j['truckType'];
 }
+
+/// Approximate city centres, used on maps when an address has no coordinates.
+const cityCoords = <String, List<double>>{
+  'Muscat': [23.588, 58.383], 'Barka': [23.679, 57.886], 'Sohar': [24.347, 56.709], 'Nizwa': [22.933, 57.533],
+  'Duqm': [19.662, 57.704], 'Salalah': [17.019, 54.089], 'Sur': [22.566, 59.529], 'Ibri': [23.226, 56.515], 'Other': [23.0, 57.5],
+};

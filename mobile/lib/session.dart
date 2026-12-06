@@ -36,6 +36,14 @@ class Session extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> register(Map<String, dynamic> body) async {
+    final res = await api.register(body);
+    api.token = res['token'];
+    user = Map<String, dynamic>.from(res['user']);
+    (await SharedPreferences.getInstance()).setString('token', api.token!);
+    notifyListeners();
+  }
+
   Future<void> signOut() async {
     api.token = null;
     user = null;

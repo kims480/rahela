@@ -61,7 +61,9 @@ class _WrongApp extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.all(32),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
-              const Text('This account uses the operations console on the web.', textAlign: TextAlign.center),
+              Text(context.read<Session>().role == 'CARRIER_ADMIN'
+                  ? 'Carrier company accounts are managed on the Wasl carrier web portal: fleet, drivers, documents and payouts. Your drivers use this app.'
+                  : 'This account uses the operations console on the web.', textAlign: TextAlign.center),
               const SizedBox(height: 16),
               OutlinedButton(onPressed: () => context.read<Session>().signOut(), child: Text(t('Sign out'))),
             ]),

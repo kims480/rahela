@@ -32,6 +32,12 @@ const _ar = <String, String>{
   'Language': 'اللغة',
   'Waiting for quote': 'بانتظار عرض السعر',
   'No shipments yet': 'لا توجد شحنات بعد',
+  'Notifications': 'الإشعارات',
+  'Create account': 'إنشاء حساب',
+  'Pay': 'ادفع',
+  'Rate this delivery': 'قيّم هذا التوصيل',
+  'Cancel shipment': 'إلغاء الشحنة',
+  'Mark all read': 'تحديد الكل كمقروء',
 };
 
 class L {

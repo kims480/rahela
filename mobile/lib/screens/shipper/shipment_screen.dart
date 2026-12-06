@@ -6,6 +6,7 @@ import '../../i18n.dart';
 import '../../session.dart';
 import '../../theme.dart';
 import '../../widgets/common.dart';
+import '../../widgets/route_map.dart';
 
 /// One screen for the whole life of a shipment: waiting, quote approval, tracking, POD.
 class ShipmentScreen extends StatefulWidget {
@@ -49,11 +50,34 @@ class _ShipmentScreenState extends State<ShipmentScreen> {
               if (s.status == 'REQUESTED') _waiting(),
               if (s.status == 'QUOTED' && q != null) ..._quote(s, q, api),
               if (!['REQUESTED', 'QUOTED'].contains(s.status)) ..._tracking(s),
+              if (const ['REQUESTED', 'QUOTED', 'BOOKED', 'ASSIGNED'].contains(s.status)) ...[
+                const SizedBox(height: 16),
+                TextButton.icon(
+                  onPressed: _busy ? null : () => _confirmCancel(s.id),
+                  icon: const Icon(Icons.close, color: Color(0xFFB5470B)),
+                  label: Text(t('Cancel shipment'), style: const TextStyle(color: Color(0xFFB5470B))),
+                ),
+              ],
             ]),
           ),
         );
       },
     );
+  }
+
+  Future<void> _confirmCancel(String id) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Cancel this shipment?'),
+        content: const Text('Free cancellation applies until 12 hours before pickup.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Keep')),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Cancel shipment')),
+        ],
+      ),
+    );
+    if (ok == true && mounted) _act(() => context.read<Session>().api.cancel(id));
   }
 
   Widget _header(Shipment s) => Card(
@@ -140,6 +164,7 @@ class _ShipmentScreenState extends State<ShipmentScreen> {
     final ev = {for (final e in s.events) e.status: e};
     final current = steps.indexWhere((st) => st.$1 == s.status);
     return [
+      if (s.status != 'CANCELLED') ...[RouteMapView(s), const SizedBox(height: 12)],
       if (s.driverName != null)
         Card(child: ListTile(
           leading: CircleAvatar(backgroundColor: const Color(0xFF1D5470),
@@ -167,6 +192,7 @@ class _ShipmentScreenState extends State<ShipmentScreen> {
           ]),
         ),
       ),
+      if (s.status == 'DELIVERED') ...[const SizedBox(height: 12), _RateCard(s: s, onRated: () => setState(() => _v++))],
       if (s.invoiceTotal != null) ...[
         const SizedBox(height: 12),
         Card(child: ListTile(
@@ -176,5 +202,54 @@ class _ShipmentScreenState extends State<ShipmentScreen> {
         )),
       ],
     ];
+  }
+}
+
+class _RateCard extends StatefulWidget {
+  final Shipment s;
+  final VoidCallback onRated;
+  const _RateCard({required this.s, required this.onRated});
+  @override
+  State<_RateCard> createState() => _RateCardState();
+}
+
+class _RateCardState extends State<_RateCard> {
+  int _r = 0;
+  final _c = TextEditingController();
+  @override
+  Widget build(BuildContext context) {
+    final rated = widget.s.rating;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(rated != null ? 'Your rating' : t('Rate this delivery'), style: const TextStyle(fontWeight: FontWeight.w700)),
+          Row(children: [
+            for (var i = 1; i <= 5; i++)
+              IconButton(
+                tooltip: '$i stars',
+                onPressed: rated != null ? null : () => setState(() => _r = i),
+                icon: Icon(i <= (rated ?? _r) ? Icons.star_rounded : Icons.star_outline_rounded, color: W.amber, size: 32),
+              ),
+          ]),
+          if (rated == null) ...[
+            TextField(controller: _c, decoration: const InputDecoration(hintText: 'Comment (optional)')),
+            const SizedBox(height: 10),
+            FilledButton(
+              onPressed: _r == 0 ? null : () async {
+                try {
+                  await context.read<Session>().api.rate(widget.s.id, _r, _c.text.trim());
+                  widget.onRated();
+                } catch (e) {
+                  if (context.mounted) showError(context, e);
+                }
+              },
+              child: const Text('Submit rating'),
+            ),
+          ] else if (widget.s.ratingComment != null)
+            Text('“${widget.s.ratingComment}”', style: const TextStyle(color: W.muted)),
+        ]),
+      ),
+    );
   }
 }

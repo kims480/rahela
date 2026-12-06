@@ -7,6 +7,8 @@ import '../../session.dart';
 import '../../theme.dart';
 import '../../widgets/common.dart';
 import 'job_screen.dart';
+import '../../location_reporter.dart';
+import '../notifications_screen.dart';
 
 /// Driver app: dark, high-contrast UI for use in the cab.
 class DriverHome extends StatefulWidget {
@@ -18,6 +20,22 @@ class DriverHome extends StatefulWidget {
 class _DriverHomeState extends State<DriverHome> {
   int _v = 0;
   bool _online = true;
+  late final LocationReporter _loc = LocationReporter(context.read<Session>().api);
+
+  @override
+  void dispose() {
+    _loc.stop();
+    super.dispose();
+  }
+
+  /// Share position only while online with at least one active job.
+  void _syncLocation(bool hasActive) {
+    if (_online && hasActive) {
+      _loc.start();
+    } else {
+      _loc.stop();
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -40,6 +58,7 @@ class _DriverHomeState extends State<DriverHome> {
                 onPressed: () => setState(() => _online = !_online),
                 child: Text(_online ? 'Online' : 'Offline'),
               ),
+              NotificationBell(key: ValueKey('bell$_v')),
               PopupMenuButton<String>(
                 iconColor: Colors.white,
                 onSelected: (v) => v == 'out' ? session.signOut() : setState(L.toggle),
@@ -54,7 +73,9 @@ class _DriverHomeState extends State<DriverHome> {
             child: Loader<Map<String, List<Shipment>>>(
               key: ValueKey(_v),
               load: api.driverJobs,
-              builder: (context, jobs, reload) => RefreshIndicator(
+              builder: (context, jobs, reload) {
+                _syncLocation(jobs['active']!.isNotEmpty);
+                return RefreshIndicator(
                 onRefresh: reload,
                 child: ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 16), children: [
                   _earnings(jobs['done']!),
@@ -69,8 +90,15 @@ class _DriverHomeState extends State<DriverHome> {
                     const Text('No offers right now. Pull down to refresh.', style: TextStyle(color: Color(0xFF9FB3C0)))
                   else
                     for (final s in jobs['offers']!) _offerCard(s, api),
+                  if (jobs['active']!.isNotEmpty && _online)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 16),
+                      child: Text(_loc.denied ? 'Location is off. Allow location so the shipper can follow the truck.' : 'Sharing your location with the shipper during active jobs.',
+                          style: const TextStyle(color: Color(0xFF9FB3C0), fontSize: 12)),
+                    ),
                 ]),
-              ),
+              );
+              },
             ),
           ),
         ]),

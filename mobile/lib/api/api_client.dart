@@ -50,6 +50,15 @@ class Api {
   Future<Map<String, dynamic>> verifyOtp(String phone, String code) async =>
       Map<String, dynamic>.from(await post('/auth/otp/verify', {'phone': phone, 'code': code}));
 
+  Future<String?> requestRegisterOtp(String phone) async =>
+      (await post('/auth/otp/request', {'phone': phone, 'purpose': 'register'}))['devHint'];
+  Future<Map<String, dynamic>> register(Map<String, dynamic> body) async => Map<String, dynamic>.from(await post('/auth/register', body));
+
+  // Notifications
+  Future<Map<String, dynamic>> notifications() async => Map<String, dynamic>.from(await get('/notifications'));
+  Future<void> readAllNotifications() async => post('/notifications/read-all');
+  Future<void> readNotification(String id) async => post('/notifications/$id/read');
+
   // Shipper
   Future<List<Shipment>> myShipments() async => (await get('/shipments') as List).map((j) => Shipment(j)).toList();
   Future<Map<String, dynamic>> summary() async => Map<String, dynamic>.from(await get('/shipments/summary'));
@@ -58,6 +67,11 @@ class Api {
   Future<Shipment> acceptQuote(String id) async => Shipment(await post('/shipments/$id/quote/accept'));
   Future<Shipment> declineQuote(String id) async => Shipment(await post('/shipments/$id/quote/decline'));
   Future<List<dynamic>> invoices() async => await get('/invoices') as List;
+  Future<Map<String, dynamic>> payInvoice(String id, String method) async =>
+      Map<String, dynamic>.from(await post('/invoices/$id/pay', {'method': method}));
+  Future<Shipment> rate(String id, int rating, String? comment) async =>
+      Shipment(await post('/shipments/$id/rate', {'rating': rating, if (comment != null && comment.isNotEmpty) 'comment': comment}));
+  Future<Shipment> cancel(String id) async => Shipment(await post('/shipments/$id/cancel', {'reason': 'Cancelled by shipper'}));
 
   // Driver
   Future<Map<String, List<Shipment>>> driverJobs() async {
@@ -65,6 +79,8 @@ class Api {
     List<Shipment> m(String k) => (j[k] as List).map((e) => Shipment(e)).toList();
     return {'offers': m('offers'), 'active': m('active'), 'done': m('done')};
   }
+
+  Future<void> sendLocation(double lat, double lng) async => post('/driver/location', {'lat': lat, 'lng': lng});
 
   Future<List<Vehicle>> myVehicles() async => (await get('/driver/vehicles') as List).map((j) => Vehicle(j)).toList();
   Future<Shipment> acceptJob(String id, String vehicleId) async =>

@@ -44,6 +44,9 @@ dependencies:
   signature: ^6.4.0
   intl: ^0.20.3
   http_parser: ^4.1.2
+  geolocator: ^14.1.2
+  flutter_map: ^8.4.0
+  latlong2: ^0.10.1
 
 dev_dependencies:
   flutter_test:

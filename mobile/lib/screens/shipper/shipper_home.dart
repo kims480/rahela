@@ -6,6 +6,7 @@ import '../../i18n.dart';
 import '../../session.dart';
 import '../../theme.dart';
 import '../../widgets/common.dart';
+import '../notifications_screen.dart';
 import 'request_screen.dart';
 import 'shipment_screen.dart';
 
@@ -82,6 +83,8 @@ class _DashboardState extends State<_Dashboard> {
                 Row(children: [
                   const BrandMark(),
                   const Spacer(),
+                  const NotificationBell(),
+                  const SizedBox(width: 6),
                   CircleAvatar(radius: 18, backgroundColor: const Color(0xFF1D5470),
                       child: Text(session.name.isEmpty ? '?' : session.name[0], style: const TextStyle(color: Colors.white))),
                 ]),
@@ -206,14 +209,43 @@ class _ShipmentList extends StatelessWidget {
   }
 }
 
-class _Invoices extends StatelessWidget {
+class _Invoices extends StatefulWidget {
   const _Invoices();
+  @override
+  State<_Invoices> createState() => _InvoicesState();
+}
+
+class _InvoicesState extends State<_Invoices> {
+  int _v = 0;
+
+  Future<void> _pay(dynamic inv) async {
+    final api = context.read<Session>().api;
+    final method = await showModalBottomSheet<String>(
+      context: context,
+      builder: (c) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
+        ListTile(title: Text('Pay ${inv['number']} · ${omr(double.parse('${inv['total']}'))}', style: const TextStyle(fontWeight: FontWeight.w700))),
+        ListTile(leading: const Icon(Icons.credit_card), title: const Text('Card'), onTap: () => Navigator.pop(c, 'card')),
+        ListTile(leading: const Icon(Icons.account_balance_outlined), title: const Text('Bank transfer'), onTap: () => Navigator.pop(c, 'bank_transfer')),
+      ])),
+    );
+    if (method == null) return;
+    try {
+      final r = await api.payInvoice(inv['id'], method);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(r['status'] == 'SUCCEEDED' ? 'Paid. Thank you.' : '${r['instructions'] ?? 'Payment pending'}')));
+      setState(() => _v++);
+    } catch (e) {
+      if (mounted) showError(context, e);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final api = context.read<Session>().api;
     return Scaffold(
       appBar: AppBar(title: Text(t('Invoices'))),
       body: Loader(
+        key: ValueKey(_v),
         load: api.invoices,
         builder: (context, List<dynamic> list, reload) => RefreshIndicator(
           onRefresh: reload,
@@ -230,7 +262,13 @@ class _Invoices extends StatelessWidget {
                   subtitle: Text('${inv['shipment']['ref']} · ${inv['shipment']['pickupCity']} → ${inv['shipment']['dropCity']}\n'
                       '${paid ? 'Paid' : 'Due ${dayTime(DateTime.tryParse(inv['dueDate'])?.toLocal()).split(' · ').first}'}'),
                   isThreeLine: true,
-                  trailing: Text(omr(double.parse('${inv['total']}')), style: const TextStyle(fontWeight: FontWeight.w700)),
+                  trailing: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
+                    Text(omr(double.parse('${inv['total']}')), style: const TextStyle(fontWeight: FontWeight.w700)),
+                    if (!paid)
+                      ((inv['payments'] as List?) ?? []).any((p) => p['status'] == 'PENDING')
+                          ? const Text('Transfer pending', style: TextStyle(fontSize: 11, color: W.info))
+                          : InkWell(onTap: () => _pay(inv), child: Text(t('Pay'), style: const TextStyle(color: W.navy, fontWeight: FontWeight.w700, decoration: TextDecoration.underline))),
+                  ]),
                 ),
               );
             },
