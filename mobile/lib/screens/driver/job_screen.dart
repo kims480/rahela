@@ -6,14 +6,16 @@ import 'package:signature/signature.dart';
 import '../../api/models.dart';
 import '../../session.dart';
 import '../../theme.dart';
+import '../../i18n.dart';
+import '../../widgets/calm.dart';
 import '../../widgets/common.dart';
 
 const _steps = [
-  ('AT_PICKUP', 'Arrived at pickup', 'I have arrived at pickup'),
-  ('LOADED', 'Loaded · photos and tally', 'Confirm loaded'),
-  ('IN_TRANSIT', 'Departed', 'Start trip'),
-  ('AT_DROPOFF', 'Arrived at drop-off', 'I have arrived at drop-off'),
-  ('DELIVERED', 'Delivered · signed POD', 'Capture signature & finish'),
+  ('AT_PICKUP', 'Arrive at pickup', "I've arrived"),
+  ('LOADED', 'Load and photograph', 'Confirm loaded'),
+  ('IN_TRANSIT', 'Start the trip', 'Start trip'),
+  ('AT_DROPOFF', 'Arrive at drop-off', "I've arrived"),
+  ('DELIVERED', 'Get the signature', 'Finish delivery'),
 ];
 
 /// Driver job card: one big button moves the job to its next milestone.
@@ -49,93 +51,99 @@ class _JobScreenState extends State<JobScreen> {
     return _s!.status == 'ASSIGNED' ? 0 : i + 1;
   }
 
+  static const _panel = Color(0xFF232859);
+  static const _rule = Color(0xFF30366B);
+  static const _soft = Color(0xFFA9ACCB);
+
   @override
   Widget build(BuildContext context) {
     final s = _s;
+    final finished = s != null && _next >= _steps.length;
     return Scaffold(
       backgroundColor: W.navyDark,
-      appBar: AppBar(backgroundColor: W.navyDark, foregroundColor: Colors.white,
-          title: Text(s == null ? '' : 'Job card ${s.ref}', style: const TextStyle(color: Colors.white))),
+      appBar: AppBar(backgroundColor: W.navyDark, surfaceTintColor: W.navyDark, foregroundColor: Colors.white,
+          title: Text(s?.ref ?? '', style: const TextStyle(color: _soft, fontSize: 15))),
       body: s == null
           ? const Center(child: CircularProgressIndicator())
-          : ListView(padding: const EdgeInsets.all(16), children: [
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Row(children: [
-                      const Expanded(child: Text('Pickup', style: TextStyle(fontWeight: FontWeight.w700))),
-                      if (s.acceptedQuote?.arrivalFrom != null)
-                        Text('${hm(s.acceptedQuote!.arrivalFrom)}–${hm(s.acceptedQuote!.arrivalTo)}',
-                            style: const TextStyle(fontSize: 12, color: W.info, fontWeight: FontWeight.w700)),
-                    ]),
-                    Text('${s.pickupAddress}, ${s.pickupCity}', style: const TextStyle(fontSize: 13)),
-                    if (s.contactName != null) Text('Contact ${s.contactName}', style: const TextStyle(fontSize: 12, color: W.muted)),
-                    const SizedBox(height: 10),
-                    const Text('Drop-off', style: TextStyle(fontWeight: FontWeight.w700)),
-                    Text('${s.dropAddress}, ${s.dropCity}', style: const TextStyle(fontSize: 13)),
-                    const SizedBox(height: 10),
-                    Wrap(spacing: 8, runSpacing: 8, children: [
-                      for (final c in ['${s.cargoLabel} · ${s.weightT.toStringAsFixed(0)} t', s.truckLabel, if (s.plate != null) s.plate!])
-                        Chip(label: Text(c, style: const TextStyle(fontSize: 12)), visualDensity: VisualDensity.compact),
-                    ]),
-                  ]),
+          : ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 28), children: [
+              CalmHeader(overline: '${s.cargoLabel} · ${s.weightT.toStringAsFixed(0)} t · ${s.plate ?? s.truckLabel}',
+                  title: s.route, ink: Colors.white, muted: _soft),
+              if (finished)
+                QuietLine(L.isAr
+                    ? 'تم التسليم. ${omr(s.acceptedQuote?.carrierCost ?? 0)} مجدولة للدفع خلال ٧ أيام.'
+                    : 'Delivered. ${omr(s.acceptedQuote?.carrierCost ?? 0)} is scheduled for payout within 7 days.', color: Colors.white)
+              else
+                FocusBlock(
+                  color: _panel, divider: _rule, leadColor: W.amber, primaryFill: W.amber, primaryInk: W.onAmber,
+                  lead: t('Next'),
+                  leadTail: _next == 0 && s.acceptedQuote?.arrivalFrom != null
+                      ? '${t('arrive')} ${hm(s.acceptedQuote!.arrivalFrom)}–${hm(s.acceptedQuote!.arrivalTo)}' : null,
+                  rows: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 6, 20, 6),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(t(_steps[_next].$2), style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w700)),
+                        const SizedBox(height: 4),
+                        Text(_hint(s), style: const TextStyle(color: _soft, fontSize: 14, height: 1.35)),
+                        ..._stepInputs(),
+                      ]),
+                    ),
+                  ],
+                  primary: _busy ? '…' : t(_steps[_next].$3),
+                  onPrimary: _busy ? null : _advance,
                 ),
-              ),
+              const SizedBox(height: 12),
+              Group(color: _panel, divider: _rule, children: [
+                Row2(icon: Icons.radio_button_checked, iconColor: Colors.white, title: '${t('Pickup')} · ${s.pickupCity}', ink: Colors.white, muted: _soft,
+                    sentence: [s.pickupAddress, if (s.contactName != null) '${t('Contact')} ${s.contactName}'].join(' · ')),
+                Row2(icon: Icons.location_on_outlined, iconColor: W.amber, title: '${t('Drop-off')} · ${s.dropCity}', ink: Colors.white, muted: _soft,
+                    sentence: s.dropAddress),
+              ]),
               const SizedBox(height: 12),
               Container(
-                padding: const EdgeInsets.fromLTRB(14, 16, 14, 2),
-                decoration: BoxDecoration(color: const Color(0xFF182F3D), borderRadius: BorderRadius.circular(16)),
-                child: Timeline(dark: true, [
-                  for (var i = 0; i < _steps.length; i++) (_steps[i].$2, '', i < _next ? 2 : i == _next ? 1 : 0),
+                padding: const EdgeInsets.fromLTRB(18, 10, 18, 10),
+                decoration: BoxDecoration(color: _panel, borderRadius: BorderRadius.circular(20)),
+                child: CalmSteps(ink: Colors.white, muted: _soft, [
+                  for (var i = 0; i < _steps.length; i++) (t(_steps[i].$2), null, i < _next ? 2 : (i == _next ? 1 : 0)),
                 ]),
               ),
-              const SizedBox(height: 12),
-              ..._stepInputs(),
-              const SizedBox(height: 16),
-              if (_next < _steps.length)
-                FilledButton(
-                  style: amberButton().copyWith(minimumSize: const WidgetStatePropertyAll(Size.fromHeight(56))),
-                  onPressed: _busy ? null : _advance,
-                  child: _busy ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5)) : Text(_steps[_next].$3),
-                )
-              else
-                Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(color: const Color(0xFFE3F0EC), borderRadius: BorderRadius.circular(16)),
-                  child: Text('Delivered. Proof of delivery sent. ${omr(s.acceptedQuote?.carrierCost ?? 0)} is scheduled for payout within 7 days.',
-                      style: const TextStyle(color: Color(0xFF0F4D3F), fontWeight: FontWeight.w600)),
-                ),
             ]),
     );
   }
 
+  String _hint(Shipment s) => switch (_steps[_next].$1) {
+        'AT_PICKUP' => L.isAr ? 'اضغط عند وصولك إلى ${s.pickupCity}.' : 'Tap when you reach ${s.pickupAddress}.',
+        'LOADED' => L.isAr ? 'صوّر الحمولة قبل المغادرة.' : 'Take at least one photo of the cargo before you leave.',
+        'IN_TRANSIT' => L.isAr ? 'اضغط عند المغادرة. نشارك موقعك مع العميل.' : 'Tap as you leave. Your location is shared with the shipper.',
+        'AT_DROPOFF' => L.isAr ? 'اضغط عند وصولك إلى ${s.dropCity}.' : 'Tap when you reach ${s.dropAddress}.',
+        _ => L.isAr ? 'اسم المستلم وتوقيعه يغلقان الرحلة.' : 'The receiver\'s name and signature close the job.',
+      };
+
   List<Widget> _stepInputs() {
     if (_next == 1) {
       return [
+        const SizedBox(height: 12),
         Wrap(spacing: 8, runSpacing: 8, children: [
           for (var i = 0; i < _photos.length; i++)
-            Container(width: 72, height: 72, decoration: BoxDecoration(color: const Color(0xFF2A4556), borderRadius: BorderRadius.circular(10)),
+            Container(width: 72, height: 72, decoration: BoxDecoration(color: const Color(0xFF30366B), borderRadius: BorderRadius.circular(10)),
                 child: const Icon(Icons.check, color: W.amber)),
           InkWell(
             onTap: _busy ? null : _takePhoto,
             child: Container(width: 72, height: 72,
-                decoration: BoxDecoration(border: Border.all(color: const Color(0xFF5C7584), width: 1.5), borderRadius: BorderRadius.circular(10)),
-                child: const Icon(Icons.add_a_photo_outlined, color: Color(0xFF9FB3C0))),
+                decoration: BoxDecoration(border: Border.all(color: const Color(0xFF4A5090), width: 1.5), borderRadius: BorderRadius.circular(10)),
+                child: const Icon(Icons.add_a_photo_outlined, color: Color(0xFFA9ACCB))),
           ),
         ]),
-        const SizedBox(height: 6),
-        const Text('Photograph the cargo condition before departure (at least one photo).', style: TextStyle(color: Color(0xFF9FB3C0), fontSize: 12)),
       ];
     }
     if (_next == 4) {
       return [
-        Card(
+        const SizedBox(height: 12),
+        Container(
+          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
           child: Padding(
             padding: const EdgeInsets.all(14),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('Proof of delivery', style: TextStyle(fontWeight: FontWeight.w700)),
-              const SizedBox(height: 10),
               TextField(controller: _receiver, decoration: const InputDecoration(labelText: 'Received by (name)')),
               const SizedBox(height: 8),
               TextField(controller: _note, decoration: const InputDecoration(labelText: 'Quantity / condition note')),

@@ -84,10 +84,9 @@ class _NotificationBellState extends State<NotificationBell> {
         },
         icon: Badge(
           isLabelVisible: _unread > 0,
-          label: Text('$_unread'),
-          backgroundColor: W.amber,
-          textColor: W.onAmber,
-          child: Icon(Icons.notifications_none, color: widget.color),
+          smallSize: 8,
+          backgroundColor: const Color(0xFFE5533D),
+          child: Icon(Icons.notifications_none_rounded, color: widget.color, size: 27),
         ),
       );
 }

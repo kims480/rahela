@@ -5,6 +5,7 @@ import '../../api/models.dart';
 import '../../i18n.dart';
 import '../../session.dart';
 import '../../theme.dart';
+import '../../widgets/calm.dart';
 import '../../widgets/common.dart';
 import 'job_screen.dart';
 import '../../location_reporter.dart';
@@ -37,6 +38,18 @@ class _DriverHomeState extends State<DriverHome> {
     }
   }
 
+  static const _panel = Color(0xFF232859);
+  static const _rule = Color(0xFF30366B);
+  static const _soft = Color(0xFFA9ACCB);
+
+  static const _nextLabel = {
+    'ASSIGNED': 'Head to pickup',
+    'AT_PICKUP': 'Load and photograph',
+    'LOADED': 'Start the trip',
+    'IN_TRANSIT': 'Arrive at drop-off',
+    'AT_DROPOFF': 'Get the signature',
+  };
+
   @override
   Widget build(BuildContext context) {
     final session = context.watch<Session>();
@@ -44,141 +57,108 @@ class _DriverHomeState extends State<DriverHome> {
     return Scaffold(
       backgroundColor: W.navyDark,
       body: SafeArea(
-        child: Column(children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(18, 16, 12, 12),
-            child: Row(children: [
-              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const BrandMark(suffix: 'driver'),
-                Text('${session.name} · ${session.companyName}', style: const TextStyle(color: Color(0xFF9FB3C0), fontSize: 12)),
-              ])),
-              FilledButton(
-                style: FilledButton.styleFrom(minimumSize: const Size(0, 36),
-                    backgroundColor: _online ? W.amber : const Color(0xFF2A4556), foregroundColor: _online ? W.onAmber : const Color(0xFF9FB3C0)),
-                onPressed: () => setState(() => _online = !_online),
-                child: Text(_online ? 'Online' : 'Offline'),
-              ),
-              NotificationBell(key: ValueKey('bell$_v')),
-              PopupMenuButton<String>(
-                iconColor: Colors.white,
-                onSelected: (v) => v == 'out' ? session.signOut() : setState(L.toggle),
-                itemBuilder: (_) => [
-                  PopupMenuItem(value: 'lang', child: Text(L.isAr ? 'English' : 'العربية')),
-                  PopupMenuItem(value: 'out', child: Text(t('Sign out'))),
-                ],
-              ),
-            ]),
-          ),
-          Expanded(
-            child: Loader<Map<String, List<Shipment>>>(
-              key: ValueKey(_v),
-              load: api.driverJobs,
-              builder: (context, jobs, reload) {
-                _syncLocation(jobs['active']!.isNotEmpty);
-                return RefreshIndicator(
-                onRefresh: reload,
-                child: ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 16), children: [
-                  _earnings(jobs['done']!),
-                  if (jobs['active']!.isNotEmpty) ...[
-                    _title(t('Active job')),
-                    for (final s in jobs['active']!) _activeCard(s),
-                  ],
-                  _title(t('Offers')),
-                  if (!_online)
-                    const Text('Go online to receive job offers.', style: TextStyle(color: Color(0xFF9FB3C0)))
-                  else if (jobs['offers']!.isEmpty)
-                    const Text('No offers right now. Pull down to refresh.', style: TextStyle(color: Color(0xFF9FB3C0)))
-                  else
-                    for (final s in jobs['offers']!) _offerCard(s, api),
-                  if (jobs['active']!.isNotEmpty && _online)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 16),
-                      child: Text(_loc.denied ? 'Location is off. Allow location so the shipper can follow the truck.' : 'Sharing your location with the shipper during active jobs.',
-                          style: const TextStyle(color: Color(0xFF9FB3C0), fontSize: 12)),
+        child: Loader<Map<String, List<Shipment>>>(
+          key: ValueKey(_v),
+          load: api.driverJobs,
+          builder: (context, jobs, reload) {
+            final active = jobs['active']!, offers = jobs['offers']!, done = jobs['done']!;
+            _syncLocation(active.isNotEmpty);
+            double pending = 0;
+            DateTime? next;
+            for (final s in done) {
+              final p = s.raw['payout'];
+              if (p == null || p['status'] != 'SCHEDULED') continue;
+              pending += double.parse('${p['amount']}');
+              final when = DateTime.tryParse('${p['scheduledOn']}')?.toLocal();
+              if (when != null && (next == null || when.isBefore(next))) next = when;
+            }
+            return RefreshIndicator(
+              onRefresh: reload,
+              child: ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 28), children: [
+                CalmHeader(
+                  overline: dateTitle(), title: t('Today'), ink: Colors.white, muted: _soft,
+                  actions: [
+                    TextButton(
+                      onPressed: () => setState(() => _online = !_online),
+                      child: Row(mainAxisSize: MainAxisSize.min, children: [
+                        Container(width: 8, height: 8, decoration: BoxDecoration(color: _online ? calmGreen : _soft, shape: BoxShape.circle)),
+                        const SizedBox(width: 6),
+                        Text(_online ? t('Online') : t('Offline'), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+                      ]),
                     ),
-                ]),
-              );
-              },
-            ),
-          ),
-        ]),
-      ),
-    );
-  }
+                    NotificationBell(key: ValueKey('bell$_v')),
+                    PopupMenuButton<String>(
+                      iconColor: Colors.white,
+                      onSelected: (v) => v == 'out' ? session.signOut() : setState(L.toggle),
+                      itemBuilder: (_) => [
+                        PopupMenuItem(value: 'lang', child: Text(L.isAr ? 'English' : 'العربية')),
+                        PopupMenuItem(value: 'out', child: Text(t('Sign out'))),
+                      ],
+                    ),
+                  ],
+                ),
+                if (pending > 0)
+                  QuietLine(L.isAr
+                      ? '${omr(pending)} مجدولة للدفع${next == null ? '' : ' ${dayTime(next).split(' · ').first}'}'
+                      : '${omr(pending)} payout scheduled${next == null ? '' : ' for ${dayTime(next).split(' · ').first}'}', color: _soft),
+                if (pending > 0) const SizedBox(height: 10),
 
-  Widget _title(String s) => Padding(
-      padding: const EdgeInsets.only(top: 18, bottom: 10),
-      child: Text(s, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 15)));
+                // Focus: the job in hand, with its next step as the button.
+                if (active.isNotEmpty)
+                  for (final s in active) ...[
+                    FocusBlock(
+                      color: _panel, divider: _rule, leadColor: W.amber, primaryFill: W.amber, primaryInk: W.onAmber,
+                      lead: t('Now'), leadTail: s.plate,
+                      rows: [
+                        Row2(icon: Icons.local_shipping_outlined, iconColor: W.amber, title: s.route, ink: Colors.white, muted: _soft,
+                            sentence: shipmentSentence(s), onTap: () => _openJob(s.id)),
+                      ],
+                      primary: t(_nextLabel[s.status] ?? 'Open job'),
+                      onPrimary: () => _openJob(s.id),
+                    ),
+                    const SizedBox(height: 12),
+                  ]
+                else
+                  FocusBlock(
+                    color: _panel, divider: _rule, leadColor: _soft,
+                    lead: _online ? t('Waiting for your next job') : t('You are offline'),
+                    rows: [
+                      Padding(padding: const EdgeInsets.fromLTRB(20, 6, 20, 4), child: Text(
+                        _online ? t('New offers appear below. Pull down to refresh.') : t('Go online to receive job offers.'),
+                        style: const TextStyle(color: Colors.white, fontSize: 15))),
+                    ],
+                  ),
 
-  Widget _earnings(List<Shipment> done) {
-    double week = 0;
-    DateTime? next;
-    for (final s in done) {
-      final p = s.raw['payout'];
-      if (p == null) continue;
-      final when = DateTime.tryParse(p['scheduledOn'])?.toLocal();
-      if (p['status'] == 'SCHEDULED') {
-        week += double.parse('${p['amount']}');
-        if (when != null && (next == null || when.isBefore(next))) next = when;
-      }
-    }
-    Widget tile(String k, String v, String sub) => Expanded(
-          child: Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(color: const Color(0xFF182F3D), borderRadius: BorderRadius.circular(14)),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(k, style: const TextStyle(color: Color(0xFF9FB3C0), fontSize: 12)),
-              Text(v, style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w600)),
-              Text(sub, style: const TextStyle(color: Color(0xFF9FB3C0), fontSize: 12)),
-            ]),
-          ),
-        );
-    return Row(children: [
-      tile('Pending payout', omr(week), '${done.length} trips completed'),
-      const SizedBox(width: 10),
-      tile('Next payout', next == null ? '—' : dayTime(next).split(' · ').first, 'within 7 days of POD'),
-    ]);
-  }
-
-  Widget _offerCard(Shipment s, dynamic api) {
-    final q = s.acceptedQuote;
-    return Card(
-      margin: const EdgeInsets.only(bottom: 12),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('${s.ref} · ${dayTime(s.pickupAt)}', style: const TextStyle(fontSize: 12, color: W.muted)),
-          const SizedBox(height: 6),
-          Text(s.route, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
-          Text('${s.cargoLabel} ${s.weightT.toStringAsFixed(0)} t · ${s.truckLabel}${s.distanceKm != null ? ' · ${s.distanceKm} km' : ''}',
-              style: const TextStyle(fontSize: 13, color: W.muted)),
-          const Divider(height: 24),
-          Row(children: [
-            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('You receive', style: TextStyle(fontSize: 11, color: W.muted)),
-              Text(q == null ? '—' : omr(q.carrierCost), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
-            ])),
-            FilledButton(
-              style: amberButton().copyWith(minimumSize: const WidgetStatePropertyAll(Size(110, 44))),
-              onPressed: () => _accept(s, api),
-              child: Text(t('Accept')),
-            ),
-          ]),
-        ]),
-      ),
-    );
-  }
-
-  Widget _activeCard(Shipment s) => Card(
-        margin: const EdgeInsets.only(bottom: 12),
-        child: ListTile(
-          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          title: Text(s.route, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
-          subtitle: Text('${s.ref} · ${statusLabels[s.status]}'),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: () => _openJob(s.id),
+                if (_online) ...[
+                  SectionTitle(offers.isEmpty ? t('No offers right now') : t('Offers'), color: Colors.white),
+                  if (offers.isNotEmpty)
+                    Group(color: _panel, divider: _rule, children: [
+                      for (final s in offers)
+                        Row2(
+                          icon: Icons.local_shipping_outlined, iconColor: _soft, title: s.route, ink: Colors.white, muted: _soft,
+                          sentence: '${whenLabel(s.pickupAt)} · ${s.cargoLabel} ${s.weightT.toStringAsFixed(0)} t${s.distanceKm != null ? ' · ${s.distanceKm} km' : ''}',
+                          trailingWidget: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                            Text(s.acceptedQuote == null ? '—' : omr(s.acceptedQuote!.carrierCost),
+                                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+                            InkWell(onTap: () => _accept(s, api), child: Padding(padding: const EdgeInsets.only(top: 4),
+                                child: Text(t('Accept'), style: const TextStyle(color: W.amber, fontWeight: FontWeight.w700, fontSize: 15)))),
+                          ]),
+                        ),
+                    ]),
+                ],
+                if (active.isNotEmpty && _online)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(6, 16, 6, 0),
+                    child: Text(_loc.denied ? t('Location is off. Allow it so the shipper can follow the truck.') : t('Your location is shared with the shipper during the job.'),
+                        style: const TextStyle(color: _soft, fontSize: 13)),
+                  ),
+              ]),
+            );
+          },
         ),
-      );
+      ),
+    );
+  }
 
   Future<void> _accept(Shipment s, dynamic api) async {
     try {
@@ -193,7 +173,7 @@ class _DriverHomeState extends State<DriverHome> {
           : await showModalBottomSheet<Vehicle>(
               context: context,
               builder: (c) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
-                const ListTile(title: Text('Which truck?', style: TextStyle(fontWeight: FontWeight.w700))),
+                ListTile(title: Text(t('Which truck?'), style: const TextStyle(fontWeight: FontWeight.w700))),
                 for (final v in vehicles) ListTile(title: Text(v.plate), subtitle: Text(truckLabels[v.truckType]!), onTap: () => Navigator.pop(c, v)),
               ])),
             );

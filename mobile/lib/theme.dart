@@ -11,7 +11,7 @@ class W {
   static const ink = Color(0xFF161A33);
   static const muted = Color(0xFF6B6F80);
   static const line = Color(0xFFECEAE5);
-  static const bg = Color(0xFFFAF9F6);
+  static const bg = Color(0xFFF3F3F6);
   static const info = Color(0xFF1A4E8C);
   static const infoSoft = Color(0xFFE3EEFA);
   static const warnSoft = Color(0xFFFDEBCB);
@@ -47,7 +47,7 @@ ThemeData buildTheme() {
       enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFE4E2DC))),
     ),
     cardTheme: CardThemeData(color: Colors.white, elevation: 0, margin: EdgeInsets.zero,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: const BorderSide(color: W.line))),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: BorderSide.none)),
   );
 }
 

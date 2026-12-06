@@ -55,7 +55,8 @@ class RouteMapView extends StatelessWidget {
 /// Quiet, greyscale corridor map for the home header: pickup, drop-off pin and a truck badge on a dashed route.
 class CorridorMap extends StatelessWidget {
   final String from, to;
-  const CorridorMap({super.key, required this.from, required this.to});
+  final bool compact;
+  const CorridorMap({super.key, required this.from, required this.to, this.compact = false});
 
   LatLng _p(String c) {
     final p = cityCoords[c] ?? cityCoords['Other']!;
@@ -69,7 +70,7 @@ class CorridorMap extends StatelessWidget {
     return FlutterMap(
       key: ValueKey('$from-$to'),
       options: MapOptions(
-        initialCameraFit: CameraFit.coordinates(coordinates: [a, b], padding: const EdgeInsets.fromLTRB(70, 215, 70, 60)),
+        initialCameraFit: CameraFit.coordinates(coordinates: [a, b], padding: compact ? const EdgeInsets.fromLTRB(50, 50, 50, 40) : const EdgeInsets.fromLTRB(70, 215, 70, 60)),
         interactionOptions: const InteractionOptions(flags: InteractiveFlag.none),
       ),
       children: [
