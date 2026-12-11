@@ -4,8 +4,10 @@ import 'package:provider/provider.dart';
 
 import 'api/api_client.dart';
 import 'i18n.dart';
+import 'screens/carrier/carrier_home.dart';
 import 'screens/driver/driver_home.dart';
 import 'screens/login.dart';
+import 'screens/ops/ops_home.dart';
 import 'screens/shipper/shipper_home.dart';
 import 'session.dart';
 import 'theme.dart';
@@ -51,7 +53,7 @@ class WaslApp extends StatelessWidget {
       );
 }
 
-/// Routes by role: shippers and drivers get their own app shell.
+/// Routes by role: every role gets its own app shell.
 class _Root extends StatelessWidget {
   const _Root();
   @override
@@ -61,6 +63,9 @@ class _Root extends StatelessWidget {
     return switch (s.role) {
       'SHIPPER' => const ShipperHome(),
       'DRIVER' => const DriverHome(),
+      'CARRIER_ADMIN' => const CarrierHome(),
+      'DISPATCHER' => const OpsHome(admin: false),
+      'ADMIN' => const OpsHome(admin: true),
       null => const LoginScreen(),
       _ => const _WrongApp(),
     };
@@ -75,9 +80,7 @@ class _WrongApp extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.all(32),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Text(context.read<Session>().role == 'CARRIER_ADMIN'
-                  ? 'Carrier company accounts are managed on the Rahelah carrier web portal: fleet, drivers, documents and payouts. Your drivers use this app.'
-                  : 'This account uses the operations console on the web.', textAlign: TextAlign.center),
+              Text(t('This account type is not supported in the app yet. Use the Rahelah web console.'), textAlign: TextAlign.center),
               const SizedBox(height: 16),
               OutlinedButton(onPressed: () => context.read<Session>().signOut(), child: Text(t('Sign out'))),
             ]),

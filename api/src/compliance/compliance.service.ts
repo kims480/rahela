@@ -45,6 +45,7 @@ export class ComplianceService implements OnModuleInit, OnModuleDestroy {
   vehicleIssues(card: { number: string | null; expiresAt: Date | null; status: string } | undefined, now = new Date()) {
     if (!card || !card.number) return ['No operating card'];
     if (card.status === 'REJECTED') return ['Operating card rejected'];
+    if (card.status === 'PENDING') return ['Operating card awaiting review'];
     if (!card.expiresAt) return ['Operating card expiry missing'];
     return card.expiresAt < now ? ['Operating card expired'] : [];
   }

@@ -9,6 +9,7 @@ import '../../theme.dart';
 import '../../widgets/calm.dart';
 import '../../widgets/common.dart';
 import '../../widgets/route_map.dart';
+import '../../widgets/transport_doc.dart';
 
 /// Cities with their service level, per the strategy's geographic rule.
 const cities = {
@@ -38,6 +39,7 @@ class _RequestScreenState extends State<RequestScreen> {
   String _cargo = 'STEEL';
   DateTime _pickupAt = DateTime.now().add(const Duration(days: 1)).copyWith(hour: 7, minute: 0);
   final List<String> _photos = [];
+  final _cg = Consignment();
   bool _busy = false;
 
   @override
@@ -122,6 +124,12 @@ class _RequestScreenState extends State<RequestScreen> {
                       enabledBorder: InputBorder.none, focusedBorder: InputBorder.none, filled: false)),
             ),
           ]),
+          const SizedBox(height: 22),
+          Padding(padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: Text(t('Transport document details'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700))),
+          Padding(padding: const EdgeInsets.fromLTRB(4, 2, 4, 12),
+              child: Text(t('Required by the Ministry of Transport (Article 20 bis)'), style: TextStyle(fontSize: 13, color: W.muted))),
+          ConsignmentFields(_cg),
           const SizedBox(height: 12),
           Padding(padding: const EdgeInsets.symmetric(horizontal: 8),
               child: Text(t('Standard, non-hazardous loads. A dispatcher handles anything oversized.'),
@@ -227,6 +235,7 @@ class _RequestScreenState extends State<RequestScreen> {
         'truckType': _truck,
         'pickupAt': _pickupAt.toUtc().toIso8601String(),
         'photoUrls': _photos,
+        ..._cg.body(),
       });
       if (mounted) Navigator.pop<Shipment>(context, s);
     } catch (e) {

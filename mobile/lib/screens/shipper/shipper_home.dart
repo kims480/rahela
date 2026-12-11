@@ -9,7 +9,7 @@ import '../../theme.dart';
 import '../../widgets/calm.dart';
 import '../../widgets/common.dart';
 import '../notifications_screen.dart';
-import '../security_screen.dart';
+import '../common/account_tab.dart';
 import 'request_screen.dart';
 import 'shipment_screen.dart';
 
@@ -31,7 +31,7 @@ class _ShipperHomeState extends State<ShipperHome> {
       _Today(key: ValueKey('today$_v'), onNew: _newRequest, onInvoices: () => setState(() => _tab = 2)),
       _Shipments(key: ValueKey('list$_v')),
       _Invoices(key: ValueKey('inv$_v')),
-      const _Account(),
+      const AccountTab(),
     ];
     return Scaffold(
       body: SafeArea(bottom: false, child: IndexedStack(index: _tab, children: pages)),
@@ -346,34 +346,5 @@ class _InvoicesState extends State<_Invoices> {
         );
       },
     );
-  }
-}
-
-class _Account extends StatelessWidget {
-  const _Account();
-  @override
-  Widget build(BuildContext context) {
-    final s = context.watch<Session>();
-    return ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 28), children: [
-      CalmHeader(overline: s.companyName, title: s.name),
-      const SizedBox(height: 8),
-      Group(children: [
-        Row2(icon: Icons.phone_outlined, title: t('Mobile number'), sentence: '${s.user?['phone'] ?? ''}'),
-        Row2(icon: Icons.shield_outlined, title: t('Sign-in and security'),
-            sentence: s.user?['hasPassword'] == true ? '${t('Password on')}${s.user?['username'] != null ? ' · ${s.user!['username']}' : ''}' : t('Add a username and password'),
-            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SecurityScreen())),
-            trailingWidget: Icon(Icons.chevron_right, color: W.muted)),
-        Row2(icon: Icons.translate, title: t('Language'), sentence: L.isAr ? 'العربية' : 'English', onTap: L.toggle,
-            trailingWidget: Icon(Icons.chevron_right, color: W.muted)),
-        Row2(icon: W.dark ? Icons.dark_mode_outlined : Icons.light_mode_outlined, title: t('Appearance'),
-            sentence: t(switch (themeMode.value) { ThemeMode.light => 'Light', ThemeMode.dark => 'Dark', _ => 'Same as phone' }),
-            onTap: () => setThemeMode(switch (themeMode.value) { ThemeMode.system => ThemeMode.light, ThemeMode.light => ThemeMode.dark, _ => ThemeMode.system }),
-            trailingWidget: Icon(Icons.chevron_right, color: W.muted)),
-      ]),
-      const SizedBox(height: 16),
-      Group(children: [
-        Row2(icon: Icons.logout, title: t('Sign out'), sentence: t('You can sign back in with your mobile number'), onTap: s.signOut),
-      ]),
-    ]);
   }
 }

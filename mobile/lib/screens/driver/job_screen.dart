@@ -30,6 +30,7 @@ class _JobScreenState extends State<JobScreen> {
   Shipment? _s;
   bool _busy = false;
   final List<String> _photos = [];
+  final _reservations = TextEditingController();
   final _receiver = TextEditingController();
   final _note = TextEditingController();
   final _sig = SignatureController(penStrokeWidth: 2.5, penColor: W.navy);
@@ -134,6 +135,19 @@ class _JobScreenState extends State<JobScreen> {
                 child: const Icon(Icons.add_a_photo_outlined, color: Color(0xFFA8C4B5))),
           ),
         ]),
+        const SizedBox(height: 12),
+        // Article 20 bis: the carrier's reservations are written on the transport document issued at loading.
+        TextField(
+          controller: _reservations, maxLines: 3, minLines: 1, style: const TextStyle(color: Colors.white),
+          decoration: InputDecoration(
+            labelText: t('Reservations about the cargo (optional)'),
+            hintText: t('e.g. two pallets with torn wrap'),
+            labelStyle: const TextStyle(color: Color(0xFFA8C4B5)), hintStyle: const TextStyle(color: Color(0xFF6F9A85)),
+            filled: true, fillColor: const Color(0xFF23684D),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none)),
+        ),
+        const SizedBox(height: 6),
+        Text(t('Loading issues the transport document. Anything you note here is printed on it.'), style: const TextStyle(color: Color(0xFFA8C4B5), fontSize: 12.5)),
       ];
     }
     if (_next == 4) {
@@ -195,7 +209,7 @@ class _JobScreenState extends State<JobScreen> {
         final sigUrl = png == null ? null : await api.upload(png, 'signature.png', 'image/png');
         s = await api.pod(widget.id, receivedBy: _receiver.text.trim(), signatureUrl: sigUrl, note: _note.text.trim());
       } else {
-        s = await api.milestone(widget.id, step, photos: step == 'LOADED' ? _photos : null);
+        s = await api.milestone(widget.id, step, photos: step == 'LOADED' ? _photos : null, reservations: step == 'LOADED' ? _reservations.text.trim() : null);
       }
       setState(() => _s = s);
     } catch (e) {

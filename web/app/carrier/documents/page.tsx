@@ -4,7 +4,7 @@ import Shell, { Badge } from '../../../components/Shell';
 import { api, day, fileUrl, upload } from '../../../lib/api';
 import { useLang } from '../../../lib/i18n';
 
-const DOC: Record<string, string> = { CR: 'Commercial registration', NAQL_CARD: 'Naql operating card', INSURANCE: 'Insurance (goods in transit and liability)', VEHICLE_REG: 'Vehicle registration', DRIVER_LICENSE: 'Driver licence', ID: 'ID' };
+const DOC: Record<string, string> = { CR: 'Commercial registration', NAQL_CARD: 'Naql operating card', INSURANCE: 'Insurance (goods in transit and liability)', VEHICLE_REG: 'Vehicle registration', OPERATING_CARD: 'Vehicle operating card', DRIVER_LICENSE: 'Driver licence', ID: 'ID' };
 const V: Record<string, [string, string]> = { PENDING: ['Pending review', 'warn'], APPROVED: ['Approved', 'ok'], REJECTED: ['Rejected · upload again', 'purple'], SUSPENDED: ['Suspended', 'muted'] };
 
 export default function Documents() {

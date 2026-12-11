@@ -20,7 +20,7 @@ class DriverDto {
   @IsString() @MinLength(2) @MaxLength(80) name: string;
   @Matches(/^\+968\d{8}$/) phone: string;
 }
-export const DOC_KINDS = ['CR', 'NAQL_CARD', 'INSURANCE', 'VEHICLE_REG', 'DRIVER_LICENSE', 'ID'] as const;
+export const DOC_KINDS = ['CR', 'NAQL_CARD', 'INSURANCE', 'VEHICLE_REG', 'OPERATING_CARD', 'DRIVER_LICENSE', 'ID'] as const;
 class DocumentDto {
   @IsIn(DOC_KINDS as unknown as string[]) kind: string;
   @IsOptional() @IsString() @MaxLength(60) number?: string;

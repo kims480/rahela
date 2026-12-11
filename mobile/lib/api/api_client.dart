@@ -9,6 +9,8 @@ import 'models.dart';
 /// Backend base URL. Override at build time:
 ///   flutter run --dart-define=API_URL=https://api.example.om/api/v1
 /// Android emulator reaches the host machine on 10.0.2.2.
+/// Set at build time: --build-name is mirrored here with --dart-define=APP_VERSION.
+const appVersion = String.fromEnvironment('APP_VERSION', defaultValue: '1.7.0');
 const apiUrl = String.fromEnvironment('API_URL', defaultValue: 'http://10.0.2.2:3000/api/v1');
 
 class ApiException implements Exception {
@@ -52,6 +54,15 @@ class Api {
 
   Future<dynamic> get(String p) => _send('GET', p);
   Future<dynamic> post(String p, [Object? b]) => _send('POST', p, b ?? {});
+  Future<dynamic> patch(String p, [Object? b]) => _send('PATCH', p, b ?? {});
+  Future<dynamic> delete(String p) => _send('DELETE', p);
+
+  /// Raw list/map helpers for the role screens (carrier, dispatcher, admin).
+  Future<List<dynamic>> list(String p) async => (await get(p) as List?) ?? const [];
+  Future<Map<String, dynamic>> map(String p) async => Map<String, dynamic>.from(await get(p) as Map);
+
+  // Feedback (every role)
+  Future<void> feedback(String kind, String message) async => post('/feedback', {'kind': kind, 'message': message, 'page': 'mobile', 'platform': 'android', 'appVersion': appVersion});
 
   // Auth
   Future<String?> requestOtp(String phone) async => (await post('/auth/otp/request', {'phone': phone}))['devHint'];
@@ -100,10 +111,11 @@ class Api {
   Future<List<Vehicle>> myVehicles() async => (await get('/driver/vehicles') as List).map((j) => Vehicle(j)).toList();
   Future<Shipment> acceptJob(String id, String vehicleId) async =>
       Shipment(await post('/driver/jobs/$id/accept', {'vehicleId': vehicleId}));
-  Future<Shipment> milestone(String id, String status, {List<String>? photos, double? lat, double? lng}) async =>
+  Future<Shipment> milestone(String id, String status, {List<String>? photos, double? lat, double? lng, String? reservations}) async =>
       Shipment(await post('/driver/jobs/$id/milestones', {
         'status': status,
         if (photos != null) 'photoUrls': photos,
+        if (reservations != null && reservations.isNotEmpty) 'reservations': reservations,
         if (lat != null) 'lat': lat,
         if (lng != null) 'lng': lng,
       }));

@@ -7,6 +7,7 @@ import '../../session.dart';
 import '../../theme.dart';
 import '../../widgets/calm.dart';
 import '../../widgets/common.dart';
+import '../../widgets/transport_doc.dart';
 import '../../widgets/route_map.dart';
 
 /// One screen for the whole life of a shipment: waiting, quote approval, tracking, POD.
@@ -63,6 +64,10 @@ class _ShipmentScreenState extends State<ShipmentScreen> {
                   Row2(icon: Icons.receipt_long_outlined, title: t('Invoice'), sentence: '${s.invoice?['number'] ?? ''}',
                       trailing: omr(s.invoiceTotal!)),
               ]),
+              if (!context.read<Session>().isDemo && s.status != 'CANCELLED') ...[
+                SectionTitle(t('Transport document')),
+                TransportDocSection(key: ValueKey('doc$_v'), shipmentId: s.id, canEdit: true),
+              ],
               if (canCancel)
                 Padding(
                   padding: const EdgeInsets.only(top: 18),

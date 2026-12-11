@@ -6,6 +6,9 @@ import '../api/models.dart';
 import '../i18n.dart';
 import '../theme.dart';
 
+DateTime? parseDate(dynamic v) => v == null ? null : DateTime.tryParse('$v')?.toLocal();
+double num0(dynamic v) => v == null ? 0 : (v is num ? v.toDouble() : double.tryParse('$v') ?? 0);
+
 String omr(double v) => 'OMR ${NumberFormat('#,##0.000').format(v)}';
 String hm(DateTime? d) => d == null ? '' : DateFormat('HH:mm').format(d);
 String dayTime(DateTime? d) => d == null ? '' : DateFormat('EEE d MMM · HH:mm').format(d);

@@ -10,6 +10,7 @@ import '../../widgets/common.dart';
 import 'job_screen.dart';
 import '../../location_reporter.dart';
 import '../notifications_screen.dart';
+import '../common/account_tab.dart';
 import '../security_screen.dart';
 
 /// Driver app: dark, high-contrast UI for use in the cab.
@@ -92,10 +93,12 @@ class _DriverHomeState extends State<DriverHome> {
                       iconColor: Colors.white,
                       onSelected: (v) => v == 'out' ? session.signOut() : v == 'sec'
                           ? Navigator.push(context, MaterialPageRoute(builder: (_) => const SecurityScreen()))
+                          : v == 'fb' ? Navigator.push(context, MaterialPageRoute(builder: (_) => const FeedbackScreen()))
                           : setState(L.toggle),
                       itemBuilder: (_) => [
                         PopupMenuItem(value: 'lang', child: Text(L.isAr ? 'English' : 'العربية')),
                         PopupMenuItem(value: 'sec', child: Text(t('Sign-in and security'))),
+                        PopupMenuItem(value: 'fb', child: Text(t('Feedback and problems'))),
                         PopupMenuItem(value: 'out', child: Text(t('Sign out'))),
                       ],
                     ),

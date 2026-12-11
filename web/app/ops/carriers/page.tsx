@@ -5,7 +5,7 @@ import { TRUCK, api, city, fileUrl } from '../../../lib/api';
 import { useLang } from '../../../lib/i18n';
 
 const V: Record<string, [string, string]> = { PENDING: ['Pending review', 'warn'], APPROVED: ['Approved', 'ok'], REJECTED: ['Rejected', 'muted'], SUSPENDED: ['Suspended', 'purple'] };
-const DOC: Record<string, string> = { CR: 'Commercial registration', INSURANCE: 'Insurance', NAQL_CARD: 'Naql operating card', VEHICLE_REG: 'Vehicle registration', DRIVER_LICENSE: 'Driver licence', ID: 'ID' };
+const DOC: Record<string, string> = { CR: 'Commercial registration', INSURANCE: 'Insurance', NAQL_CARD: 'Naql operating card', VEHICLE_REG: 'Vehicle registration', OPERATING_CARD: 'Vehicle operating card', DRIVER_LICENSE: 'Driver licence', ID: 'ID' };
 
 export default function Carriers() {
   const { t } = useLang();

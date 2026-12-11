@@ -1135,4 +1135,6 @@ export const AR: Record<string, string> = {
   "Processing register": "سجل المعالجة",
   "Privacy notice": "إشعار الخصوصية",
   "Permit (if applicable)": "التصريح (إن وُجد)",
+  "Vehicle operating card": "بطاقة تشغيل المركبة",
+  "Operating card awaiting review": "بطاقة التشغيل قيد المراجعة",
 };
