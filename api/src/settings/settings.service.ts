@@ -116,6 +116,15 @@ export const GROUPS: Group[] = [
     ],
   },
   {
+    id: 'naql', title: 'Naql transport documents', ready: true,
+    description: 'Article 20 bis: every goods transport needs a transport document. Rahelah issues and numbers it at loading; switch this on to also register each document on the Ministry\'s Naql platform once access is granted.',
+    fields: [
+      { key: 'NAQL_MODE', label: 'Register documents on Naql', type: 'select', options: [['off', 'Off (Rahelah numbers only)'], ['on', 'On']] },
+      { key: 'NAQL_API_URL', label: 'Naql API address', type: 'text', placeholder: 'Provided by the Ministry' },
+      { key: 'NAQL_API_KEY', label: 'Naql API key', type: 'secret' },
+    ],
+  },
+  {
     id: 'push', title: 'Push notifications', ready: false,
     description: 'Firebase Cloud Messaging for app notifications. Saved now, used once push is switched on in the app.',
     fields: [
@@ -127,7 +136,7 @@ export const GROUPS: Group[] = [
 
 export const FIELDS = new Map(GROUPS.flatMap((g) => g.fields.map((f) => [f.key, f] as const)));
 const DEFAULTS: Record<string, string> = {
-  MESSAGING_CHANNELS: 'whatsapp,sms', SMSGW_METHOD: 'POST', SMTP_PORT: '587', COMPANY_LEGAL_NAME: 'Rahelah', COMPANY_ADDRESS: 'Muscat, Sultanate of Oman', GITHUB_ISSUES: 'off', GITHUB_REPO: 'kims480/rahela', GITHUB_LABELS: 'bug,from-app', META_GRAPH_VERSION: 'v21.0', OTP_DEV_MODE: 'false', PAYMENT_PROVIDER: 'demo', THAWANI_ENV: 'uat',
+  MESSAGING_CHANNELS: 'whatsapp,sms', SMSGW_METHOD: 'POST', SMTP_PORT: '587', COMPANY_LEGAL_NAME: 'Rahelah', COMPANY_ADDRESS: 'Muscat, Sultanate of Oman', GITHUB_ISSUES: 'off', NAQL_MODE: 'off', GITHUB_REPO: 'kims480/rahela', GITHUB_LABELS: 'bug,from-app', META_GRAPH_VERSION: 'v21.0', OTP_DEV_MODE: 'false', PAYMENT_PROVIDER: 'demo', THAWANI_ENV: 'uat',
 };
 
 @Injectable()

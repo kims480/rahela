@@ -109,6 +109,7 @@ export class GovService {
       driver: s.driver ? (personal ? { name: s.driver.name, phone: s.driver.phone } : { id: s.driver.id }) : null,
       contact: personal && s.contactName ? { name: s.contactName, phone: s.contactPhone } : undefined,
       deliveredAt: s.pod?.signedAt ?? null,
+      transportDocument: s.waybillNo ? { number: s.waybillNo, issuedAt: s.waybillIssuedAt, naqlDocumentNo: s.naqlDocumentNo } : null,
       invoice: s.invoice ? { number: s.invoice.number, total: num(s.invoice.total), status: s.invoice.status } : null,
       milestones: s.events?.map((e: any) => ({ status: e.status, at: e.at, lat: e.lat, lng: e.lng })),
     };
@@ -131,6 +132,26 @@ export class GovService {
       include: { shipper: true, carrier: true, vehicle: true, driver: true, pod: true, invoice: true, events: { orderBy: { at: 'asc' } } } });
     if (!s) throw new NotFoundException(`No shipment ${ref}`);
     return { data: { ...this.shipmentRow(s, client), lastPosition: s.lastLat != null ? { lat: s.lastLat, lng: s.lastLng, at: s.lastLocationAt } : null } };
+  }
+
+  /**
+   * Transport documents (Article 20 bis) issued in a period: the frozen document as issued at loading,
+   * plus additional charges and the delivery record. Driver and recipient phone only for personal-data keys.
+   */
+  async transportDocuments(q: ListQuery, client: ApiClient) {
+    const p = paging(q);
+    const where: Prisma.ShipmentWhereInput = { waybillNo: { not: null }, ...range(q, 'waybillIssuedAt'), ...(q.plate ? { vehicle: { plate: q.plate } } : {}) };
+    const [rows, total] = await Promise.all([
+      this.prisma.shipment.findMany({ where, skip: p.skip, take: p.limit, orderBy: { waybillIssuedAt: 'desc' }, include: { charges: true, pod: true } }),
+      this.prisma.shipment.count({ where }),
+    ]);
+    return envelope(rows.map((s) => {
+      const d: any = JSON.parse(JSON.stringify(s.waybillSnapshot ?? {}));
+      if (!client.personalData) { if (d.recipient) delete d.recipient.phone; if (d.transporter) delete d.transporter.driver; }
+      return { ...d, status: s.status, naql: { documentNo: s.naqlDocumentNo, status: s.naqlStatus },
+        additionalCharges: s.charges.map((c) => ({ label: c.label, amount: Number(c.amount) })),
+        delivered: s.pod ? { at: s.pod.signedAt, receivedBy: client.personalData ? s.pod.receivedBy : undefined, damageNote: s.pod.damageNote, quantityNote: s.pod.quantityNote } : null };
+    }), total, p);
   }
 
   /** Public-safe tracking view (for track-by-reference agents): no prices, no people, no exact addresses. */

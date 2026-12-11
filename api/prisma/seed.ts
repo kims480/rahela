@@ -1,6 +1,7 @@
 /* Demo data for the pilot corridor (Muscat · Barka · Sohar). All names are fictional. */
 import { Company, PrismaClient, ShipmentStatus as S, User, Vehicle } from '@prisma/client';
 import { priceQuote } from '../src/common/pricing';
+import { WaybillService } from '../src/waybill/waybill.service';
 
 const prisma = new PrismaClient();
 const day = 86_400_000;
@@ -8,7 +9,7 @@ const at = (days: number, hour = 8) => { const d = new Date(Date.now() + days * 
 
 async function main() {
   await prisma.$transaction([
-    prisma.locationPing.deleteMany(), prisma.apiCall.deleteMany(), prisma.apiClient.deleteMany(),
+    prisma.shipmentCharge.deleteMany(), prisma.locationPing.deleteMany(), prisma.apiCall.deleteMany(), prisma.apiClient.deleteMany(),
     prisma.auditLog.deleteMany(), prisma.notification.deleteMany(), prisma.device.deleteMany(), prisma.payment.deleteMany(), prisma.payout.deleteMany(), prisma.invoice.deleteMany(),
     prisma.proofOfDelivery.deleteMany(), prisma.shipmentEvent.deleteMany(), prisma.quote.deleteMany(),
     prisma.shipment.deleteMany(), prisma.document.deleteMany(), prisma.vehicle.deleteMany(),
@@ -39,6 +40,7 @@ async function main() {
   for (const [i, c] of carrierDefs.entries()) {
     const co = await prisma.company.create({ data: {
       type: 'CARRIER', name: c.name, city: c.city, crNumber: `2${i}23456`, rating: c.rating, status: 'APPROVED',
+      licenseNo: `LTL-${4410 + i}`, licenseExpiry: new Date(Date.now() + (300 + i * 40) * day),
       users: { create: [{ phone: `+9689000003${i}`, name: `${c.name} Admin`, role: 'CARRIER_ADMIN' },
         ...c.drivers.map(([phone, name]) => ({ phone, name, role: 'DRIVER' as const }))] },
       vehicles: { create: c.vehicles.map(([truckType, plate, capacityT]) => ({ truckType, plate, capacityT })) },
@@ -63,6 +65,15 @@ async function main() {
   ] as const;
 
   const GPS: Record<string, [number, number]> = { Muscat: [23.588, 58.383], Barka: [23.679, 57.886], Sohar: [24.347, 56.709], Nizwa: [22.933, 57.533] };
+  const CONSIGN: Record<string, object> = {
+    STEEL: { cargoDescription: 'Rebar bundles, 12 m', cargoMarks: 'Mill tags, blue paint mark', packages: 12, packageType: 'bundles', declaredValue: 4200 },
+    VEHICLES: { cargoDescription: 'Passenger cars, new', cargoMarks: 'VIN on windscreen', packages: 4, packageType: 'vehicles', declaredValue: 38000 },
+    BUILDING_MATERIALS: { cargoDescription: 'Cement bags 50 kg on pallets', cargoMarks: 'Supplier label, pallet no.', packages: 8, packageType: 'pallets', declaredValue: 900 },
+    PALLETISED: { cargoDescription: 'Boxed fittings on pallets', cargoMarks: 'Carton labels', packages: 2, packageType: 'pallets', declaredValue: 650 },
+  };
+  const RECIPIENT: Record<string, string> = { Sohar: 'Sohar Industrial Estate Stores', Muscat: 'Ghala Showroom', Nizwa: 'Nizwa Builders Depot', Barka: 'Barka Warehouse' };
+  const docs = new WaybillService(null as any, null as any, null as any);
+  let docNo = 0;
   let ref = 1001;
   const mk = async (r: (typeof routes)[number], shipperIdx: number, status: S, dayOffset: number) => {
     const [pa, pc, da, dc, km, cargo, w, truck, cost] = r;
@@ -78,6 +89,7 @@ async function main() {
       ref: `RHL-${ref++}`, status, shipperId: shippers[shipperIdx].id, pickupAddress: pa, pickupCity: pc,
       dropAddress: da, dropCity: dc, distanceKm: km, cargoType: cargo, weightT: w, truckType: truck, pickupAt,
       contactName: shipperUser!.name, contactPhone: shipperUser!.phone, createdAt: new Date(pickupAt.getTime() - 2 * day),
+      ...CONSIGN[cargo], consigneeName: RECIPIENT[dc] ?? 'Site store', consigneePhone: '+96891000000', expectedDeliveryAt: new Date(pickupAt.getTime() + 6 * 3600_000), payer: 'SENDER',
       dispatcherId: reached.includes('QUOTED') ? dispatcher.id : null,
       carrierId: reached.includes('BOOKED') ? carrier.id : null,
       driverId: reached.includes('ASSIGNED') ? driver.id : null,
@@ -113,6 +125,15 @@ async function main() {
       await prisma.quote.create({ data: { shipmentId: s.id, carrierId: carrier.id, carrierCost: p.carrierCost, takeRate: p.takeRate,
         price: p.price, vat: p.vat, total: p.total, arrivalFrom: pickupAt, arrivalTo: new Date(pickupAt.getTime() + 2 * 3600_000),
         validUntil: new Date(Date.now() + 8 * 3600_000), status: reached.includes('BOOKED') ? 'ACCEPTED' : 'SENT' } });
+    }
+    // Transport document (Article 20 bis), issued at loading and frozen.
+    if (reached.includes('LOADED')) {
+      const no = `TD-${eventTimes.LOADED.getFullYear()}-${String(++docNo).padStart(6, '0')}`;
+      await prisma.shipment.update({ where: { id: s.id }, data: { waybillNo: no, waybillIssuedAt: eventTimes.LOADED, waybillPlace: pc, naqlStatus: 'NOT_CONNECTED',
+        carrierReservations: docNo % 5 === 0 ? 'Two pallets with torn shrink-wrap; contents not checked.' : null } });
+      const full = await prisma.shipment.findUniqueOrThrow({ where: { id: s.id }, include: { shipper: true, carrier: true, vehicle: true, driver: { select: { id: true, name: true } }, quotes: { where: { status: 'ACCEPTED' } }, pod: true, charges: true } });
+      await prisma.shipment.update({ where: { id: s.id }, data: { waybillSnapshot: JSON.parse(JSON.stringify(docs.build(full))) } });
+      if (docNo % 4 === 0) await prisma.shipmentCharge.create({ data: { shipmentId: s.id, label: 'Waiting time (2 h)', amount: 10 } });
     }
     if (status === 'DELIVERED') {
       await prisma.shipment.update({ where: { id: s.id }, data: { updatedAt: eventTimes.DELIVERED } });

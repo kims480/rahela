@@ -50,6 +50,12 @@ export class GovController {
   @ApiOperation({ summary: 'One shipment with all milestones', description: 'By reference, e.g. RHL-1042.' })
   shipment(@Param('ref') ref: string, @Client() c: ApiClient) { return this.gov.shipment(ref, c); }
 
+  @Get('transport-documents')
+  @ApiScope('shipments')
+  @ApiOperation({ summary: 'Transport documents (Article 20 bis)', description: 'Every transport document (وثيقة النقل) issued at loading: place, date and time of issue, copies, sender, recipient, transporter and licence, delivery place and date, cargo type, weight, nature, marks, quantity and value, hazardous declaration, charges and payer, additional expenses, carrier reservations and authority notes. Frozen as issued.' })
+  @ApiQuery({ name: 'plate', required: false, description: 'One truck only (exact plate)' }) @From @To @Page @Limit
+  transportDocuments(@Query() q: ListQuery, @Client() c: ApiClient) { return this.gov.transportDocuments(q, c); }
+
   @Get('invoices')
   @ApiScope('invoices')
   @ApiOperation({ summary: 'Invoices', description: 'Number, shipment, shipper and carrier (company and CR), subtotal, VAT 5 %, total, status and dates. Amounts in OMR.' })

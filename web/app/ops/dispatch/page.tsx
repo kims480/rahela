@@ -1,6 +1,6 @@
 'use client';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import Shell, { Badge } from '../../../components/Shell';
+import Shell, { Badge, Icon } from '../../../components/Shell';
 import { CARGO, STATUS, TRUCK, api, city, cur, omr, when, route, money } from '../../../lib/api';
 import { locale, tr, useLang } from '../../../lib/i18n';
 
@@ -82,6 +82,7 @@ function ActionPanel({ s, carriers, onDone }: { s: any; carriers: any[]; onDone:
         <h3 style={{ fontSize: 18 }}>{route(s.pickupCity, s.dropCity)}</h3>
         <span className="sub">{t(CARGO[s.cargoType])} {Number(s.weightT)} {t('t')} · {t(TRUCK[s.truckType])} · {t('pickup')} {when(s.pickupAt)}</span>
         {s.cargoNotes && <span className="sub">“{s.cargoNotes}”</span>}
+        <a className="link" href={`/waybill/${s.id}`} target="_blank" rel="noreferrer"><Icon n="description" /> {t(s.waybillNo ? 'Transport document {n}' : 'Transport document (draft)', { n: s.waybillNo ?? '' })}</a>
       </div>
       {(s.status === 'REQUESTED' || s.status === 'QUOTED') && <QuoteBuilder s={s} carriers={carriers} busy={busy} run={run} />}
       {s.status === 'BOOKED' && <Assign s={s} carriers={carriers} busy={busy} run={run} />}

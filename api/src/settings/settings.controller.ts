@@ -64,6 +64,7 @@ export class SettingsController {
       signin: (await s('OTP_DEV_MODE')) === 'true' ? 'demo' : 'live',
       payments: pay === 'thawani' ? ((await s('THAWANI_SECRET_KEY')) ? 'saved' : 'incomplete') : 'demo',
       email: (await this.mail.ready()) ? 'ready' : 'off',
+      naql: (await s('NAQL_MODE')) === 'on' ? ((await s('NAQL_API_URL')) && (await s('NAQL_API_KEY')) ? 'on' : 'incomplete') : 'off',
       github: (await s('GITHUB_ISSUES')) !== 'on' ? 'off' : (await s('GITHUB_TOKEN')) ? 'on' : 'incomplete',
       push: (await s('FCM_PROJECT_ID')) && (await s('FCM_SERVICE_ACCOUNT')) ? 'saved' : 'off',
     };

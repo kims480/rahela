@@ -1,5 +1,6 @@
 'use client';
 import { useState } from 'react';
+import ConsignmentFields, { Consignment, consignmentBody, emptyConsignment } from './ConsignmentFields';
 import { CARGO, CITIES, SERVICE, TRUCK, TRUCK_MAX_T, api, upload } from '../lib/api';
 import { useLang } from '../lib/i18n';
 
@@ -11,6 +12,7 @@ export default function RequestForm({ shippers, onCreated }: { shippers?: any[];
     truckType: 'DYNA', weightT: '5', pickupAt: tomorrow7(), cargoNotes: '', contactName: '', contactPhone: '' });
   const { t } = useLang();
   const [photos, setPhotos] = useState<string[]>([]);
+  const [cg, setCg] = useState<Consignment>(emptyConsignment());
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const set = (k: keyof typeof f) => (e: any) => setF({ ...f, [k]: e.target.value });
@@ -31,6 +33,7 @@ export default function RequestForm({ shippers, onCreated }: { shippers?: any[];
         truckType: f.truckType, weightT: Number(f.weightT), pickupAt: new Date(f.pickupAt).toISOString(), photoUrls: photos,
         ...(f.cargoNotes ? { cargoNotes: f.cargoNotes } : {}), ...(f.contactName ? { contactName: f.contactName } : {}),
         ...(f.contactPhone ? { contactPhone: `+968${f.contactPhone.replace(/\D/g, '')}` } : {}),
+        ...consignmentBody(cg),
       };
       const s = shippers ? await api('/ops/shipments', { method: 'POST', body: { ...body, shipperId: f.shipperId } }) : await api('/shipments', { method: 'POST', body });
       onCreated(s);
@@ -57,10 +60,11 @@ export default function RequestForm({ shippers, onCreated }: { shippers?: any[];
         <div className="field"><label className="lbl" htmlFor="cn">{t('Site contact (optional)')}</label><input id="cn" value={f.contactName} onChange={set('contactName')} /></div>
         <div className="field"><label className="lbl" htmlFor="cph">{t('Contact mobile (+968, optional)')}</label><input id="cph" value={f.contactPhone} onChange={set('contactPhone')} inputMode="tel" /></div>
       </div>
+      <ConsignmentFields c={cg} set={setCg} />
       <div className="field"><label className="lbl" htmlFor="nt">{t('Notes for the dispatcher')}</label><textarea id="nt" rows={2} value={f.cargoNotes} onChange={set('cargoNotes')} /></div>
       <div className="field"><label className="lbl" htmlFor="ph">{t('Cargo photos (optional)')}</label><input id="ph" type="file" accept="image/*" multiple onChange={(e) => addPhotos(e.target.files)} style={{ height: 'auto', padding: 8 }} />
         {photos.length > 0 && <span className="sub">{t('{n} photo(s) uploaded', { n: photos.length })}</span>}</div>
-      <div className="banner">{t('Non-hazardous standard loads only. Oversized or abnormal cargo is handled by a dispatcher.')}</div>
+      <div className="banner">{t(cg.hazardous ? 'Hazardous goods are accepted only after a dispatcher confirms a licensed carrier.' : 'Standard loads. Oversized, abnormal or hazardous cargo is handled by a dispatcher.')}</div>
       {err && <span className="err">{t(err)}</span>}
       <button className="btn amber" disabled={busy}>{t(busy ? 'Working…' : 'Submit request')}</button>
     </form>

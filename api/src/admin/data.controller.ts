@@ -5,6 +5,7 @@ import { AuditService } from '../common/audit.service';
 import { AuthUser, CurrentUser, Roles } from '../common/auth';
 import { PrismaService } from '../common/prisma.service';
 import { ENTITIES, Entity, Field } from './crud';
+import { CONSIGNMENT_FIELDS } from '../waybill/waybill.service';
 
 const entity = (id: string): Entity => {
   const e = ENTITIES.find((x) => x.id === id);
@@ -103,6 +104,9 @@ export class DataController {
     }
     const before = await this.repo(e).findUnique({ where: { id: rid } });
     if (!before) throw new NotFoundException();
+    if (e.id === 'shipments' && before.waybillNo && CONSIGNMENT_FIELDS.some((k) => k in data && String(data[k]) !== String(before[k]))) {
+      throw new BadRequestException('The transport document has been issued; its details are frozen. Add extra expenses as charges instead.');
+    }
     const r = await this.repo(e).update({ where: { id: rid }, data, include: e.include }).catch((x: any) => this.fail(x));
     const changed = Object.fromEntries(Object.keys(data).filter((k) => String(before[k]) !== String(r[k])).map((k) => [k, { from: before[k], to: r[k] }]));
     await this.audit.log(u.sub, 'admin.update', e.label, rid, changed);

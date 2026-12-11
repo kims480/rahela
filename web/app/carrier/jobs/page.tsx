@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
-import Shell, { Badge } from '../../../components/Shell';
+import Shell, { Badge, Icon } from '../../../components/Shell';
 import { CARGO, STATUS, TRUCK, api, city, omr, when, route } from '../../../lib/api';
 import { useLang } from '../../../lib/i18n';
 
@@ -36,6 +36,7 @@ function JobCard({ s, tab, drivers, vehicles, onDone }: { s: any; tab: string; d
       <div style={{ display: 'flex', justifyContent: 'space-between' }}><span className="sub">{s.ref} · {when(s.pickupAt)}</span><Badge status={s.status} map={STATUS} /></div>
       <b className="display" style={{ fontSize: 18 }}>{route(s.pickupCity, s.dropCity)}</b>
       <span className="sub">{t(CARGO[s.cargoType])} {Number(s.weightT)} {t('t')} · {t(TRUCK[s.truckType])}{s.distanceKm ? ` · ${s.distanceKm} ${t('km')}` : ''}</span>
+      <a className="link" href={`/waybill/${s.id}`} target="_blank" rel="noreferrer"><Icon n="description" /> {t(s.waybillNo ? 'Transport document {n}' : 'Transport document (draft)', { n: s.waybillNo ?? '' })}</a>
       <div className="calc"><div><span>{t('You receive')}</span><b>{omr(q?.carrierCost)}</b></div>
         {s.driver && <div><span>{t('Driver')}</span><b>{s.driver.name} · {s.vehicle?.plate}</b></div>}
         {s.payout && <div><span>{t('Payout')}</span><b>{s.payout.status === 'PAID' ? t('Paid') : `${t('Scheduled')} ${when(s.payout.scheduledOn)}`}</b></div>}

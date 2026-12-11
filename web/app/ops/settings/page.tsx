@@ -17,6 +17,7 @@ const STATE: Record<string, Record<string, [string, string]>> = {
   push: { saved: ['Keys saved', 'info'], off: ['Not set up', 'muted'] },
   email: { ready: ['Ready', 'ok'], off: ['Not set up', 'muted'] },
   github: { on: ['Sending', 'ok'], incomplete: ['Needs token', 'warn'], off: ['Off', 'muted'] },
+  naql: { on: ['Registering on Naql', 'ok'], incomplete: ['Needs details', 'warn'], off: ['Rahelah numbers only', 'muted'] },
 };
 const PROVIDER: Record<string, string> = { twilio: 'Twilio', meta: 'Meta', infobip: 'Infobip', vonage: 'Vonage', unifonic: 'Unifonic', http: 'the local gateway' };
 const SOURCE: Record<string, string> = { saved: 'Saved here', server: 'From server file', default: 'Default', unset: '' };

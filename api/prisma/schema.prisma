@@ -83,6 +83,9 @@ model Company {
   city        String?
   status      VerificationStatus @default(PENDING)
   rating      Decimal?           @db.Decimal(2, 1)
+  /// Land transport licence (carriers), printed on consignment notes.
+  licenseNo     String?
+  licenseExpiry DateTime?
   creditLimit Decimal            @default(0) @db.Decimal(12, 3)
   createdAt   DateTime           @default(now())
   users       User[]
@@ -220,6 +223,35 @@ model Shipment {
   lastLocationAt DateTime?
   rating         Int?
   ratingComment  String?
+  // ---- Consignment note (Ministry of Transport transport document) ----
+  consigneeName       String?
+  consigneePhone      String?
+  expectedDeliveryAt  DateTime?
+  cargoDescription    String?
+  cargoMarks          String?
+  packages            Int?
+  packageType         String?
+  declaredValue       Decimal?  @db.Decimal(12, 3)
+  hazardous           Boolean   @default(false)
+  unNumber            String?
+  hazardClass         String?
+  /// SENDER or RECIPIENT
+  payer               String    @default("SENDER")
+  authorityNotes      String?
+  /// Recorded by the driver at loading; the note is evidence of handover "subject to reservations".
+  carrierReservations String?
+  reservationPhotos   String[]
+  waybillNo           String?   @unique
+  waybillIssuedAt     DateTime?
+  /// Place of issue (city) and number of original copies (Article 20 bis: at least three).
+  waybillPlace        String?
+  waybillCopies       Int       @default(3)
+  /// Reference from the Ministry's Naql platform once registered there (Article 20 bis), and its state.
+  naqlDocumentNo      String?
+  naqlStatus          String?
+  /// Frozen copy of the note as issued at loading (immutable).
+  waybillSnapshot     Json?
+  charges             ShipmentCharge[]
   createdAt      DateTime         @default(now())
   updatedAt      DateTime         @updatedAt
   quotes         Quote[]
@@ -487,4 +519,17 @@ model Feedback {
   createdAt   DateTime  @default(now())
 
   @@index([status, createdAt])
+}
+
+/// Additional transport expenses on a shipment (waiting, extra loading, tolls…), shown on the consignment note.
+model ShipmentCharge {
+  id         String   @id @default(cuid())
+  shipmentId String
+  shipment   Shipment @relation(fields: [shipmentId], references: [id])
+  label      String
+  amount     Decimal  @db.Decimal(12, 3)
+  addedById  String?
+  createdAt  DateTime @default(now())
+
+  @@index([shipmentId])
 }

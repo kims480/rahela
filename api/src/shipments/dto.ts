@@ -1,7 +1,7 @@
 import { CargoType, ShipmentStatus, TruckType } from '@prisma/client';
 import { Type } from 'class-transformer';
 import {
-  ArrayMaxSize, IsArray, IsDateString, IsEnum, IsIn, IsNumber, IsOptional, IsString,
+  ArrayMaxSize, IsArray, IsBoolean, IsDateString, IsEnum, IsIn, IsInt, IsNumber, IsOptional, IsString,
   Matches, Max, MaxLength, Min, MinLength,
 } from 'class-validator';
 
@@ -22,6 +22,20 @@ export class CreateShipmentDto {
   @IsOptional() @IsArray() @ArrayMaxSize(10) @IsString({ each: true }) photoUrls?: string[];
   @IsOptional() @IsString() contactName?: string;
   @IsOptional() @Matches(/^\+968\d{8}$/) contactPhone?: string;
+  // Transport document (Article 20 bis) details; required before loading, optional at request time.
+  @IsOptional() @IsString() @MaxLength(120) consigneeName?: string;
+  @IsOptional() @Matches(/^\+\d{8,15}$/) consigneePhone?: string;
+  @IsOptional() @IsDateString() expectedDeliveryAt?: string;
+  @IsOptional() @IsString() @MaxLength(300) cargoDescription?: string;
+  @IsOptional() @IsString() @MaxLength(300) cargoMarks?: string;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(100000) packages?: number;
+  @IsOptional() @IsString() @MaxLength(40) packageType?: string;
+  @IsOptional() @Type(() => Number) @IsNumber() @Min(0) declaredValue?: number;
+  @IsOptional() @IsBoolean() hazardous?: boolean;
+  @IsOptional() @Matches(/^(UN)?\d{4}$/i) unNumber?: string;
+  @IsOptional() @IsString() @MaxLength(10) hazardClass?: string;
+  @IsOptional() @IsIn(['SENDER', 'RECIPIENT']) payer?: string;
+  @IsOptional() @IsString() @MaxLength(500) authorityNotes?: string;
 }
 
 export class ReasonDto {
@@ -53,6 +67,9 @@ export class MilestoneDto {
   @IsOptional() @IsNumber() lat?: number;
   @IsOptional() @IsNumber() lng?: number;
   @IsOptional() @IsArray() @ArrayMaxSize(10) @IsString({ each: true }) photoUrls?: string[];
+  /** At loading: the carrier's reservations or objections about the goods, with reasons (printed on the transport document). */
+  @IsOptional() @IsString() @MaxLength(1000) reservations?: string;
+  @IsOptional() @IsArray() @ArrayMaxSize(10) @IsString({ each: true }) reservationPhotos?: string[];
 }
 
 export class PodDto {

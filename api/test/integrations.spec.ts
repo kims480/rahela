@@ -57,6 +57,8 @@ describe('government API, MCP and data manager (e2e)', () => {
     expect(Array.isArray(tr.body.data)).toBe(true);
     const s = await request(http).get('/api/v1/gov/shipments?limit=3').set('X-API-Key', key).expect(200);
     expect(s.body.data[0].driver?.phone).toBeUndefined(); // no personal data without approval
+    const td = await request(http).get('/api/v1/gov/transport-documents?limit=2').set('X-API-Key', key).expect(200);
+    if (td.body.data.length) { expect(td.body.data[0].number).toMatch(/^TD-/); expect(td.body.data[0].recipient?.phone).toBeUndefined(); }
     await request(http).get('/api/v1/gov/invoices').set('X-API-Key', key).expect(403); // scope not granted
     const calls = await request(http).get(`/api/v1/ops/api-clients/calls?clientId=${clientId}`).set(as('admin')).expect(200);
     expect(calls.body.map((c: any) => c.status)).toEqual(expect.arrayContaining([200, 403]));

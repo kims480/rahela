@@ -2,7 +2,7 @@
 import { useParams } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import RouteMap from '../../../../components/RouteMap';
-import Shell, { Badge } from '../../../../components/Shell';
+import Shell, { Badge, Icon } from '../../../../components/Shell';
 import Timeline from '../../../../components/Timeline';
 import { CARGO, STATUS, TRUCK, api, city, clock, cur, fileUrl, omr, when, route } from '../../../../lib/api';
 import { tr, useLang } from '../../../../lib/i18n';
@@ -23,7 +23,7 @@ export default function ShipmentDetail() {
   const cancellable = ['REQUESTED', 'QUOTED', 'BOOKED', 'ASSIGNED'].includes(s.status);
   return (
     <Shell area="app" title={route(s.pickupCity, s.dropCity)} sub={<>{s.ref} · {t(CARGO[s.cargoType])} {Number(s.weightT)} {t('t')} · {t(TRUCK[s.truckType])} · {t('pickup')} {when(s.pickupAt)}</>}
-      actions={<Badge status={s.status} map={{ ...STATUS, QUOTED: ['Quote ready', 'warn'], REQUESTED: ['Waiting for quote', 'muted'] }} />}>
+      actions={<><a className="link" href={`/waybill/${s.id}`} target="_blank" rel="noreferrer"><Icon n="description" /> {t(s.waybillNo ? 'Transport document {n}' : 'Transport document (draft)', { n: s.waybillNo ?? '' })}</a><Badge status={s.status} map={{ ...STATUS, QUOTED: ['Quote ready', 'warn'], REQUESTED: ['Waiting for quote', 'muted'] }} /></>}>
       {err && <span className="err">{t(err)}</span>}
       <div className="row">
         <div className="grow" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>

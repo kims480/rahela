@@ -80,6 +80,7 @@ describe('platform features (e2e)', () => {
     }).expect(400);
     const s = (await request(http).post('/api/v1/shipments').set(as('shipper')).send({
       pickupAddress: 'Plot 1', pickupCity: 'Barka', dropAddress: 'Gate 3', dropCity: 'Sohar', cargoType: 'STEEL', weightT: 5, truckType: 'DYNA', pickupAt,
+      consigneeName: 'Gate 3 stores', cargoDescription: 'Steel beams', packages: 6, packageType: 'beams', declaredValue: 2000,
     }).expect(201)).body;
     const hajar = await prisma.company.findFirstOrThrow({ where: { name: 'Al Hajar Transport' } });
     await request(http).post(`/api/v1/ops/shipments/${s.id}/quote`).set(as('dispatcher')).send({

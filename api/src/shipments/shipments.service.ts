@@ -5,6 +5,7 @@ import { AuthUser } from '../common/auth';
 import { priceQuote } from '../common/pricing';
 import { PrismaService } from '../common/prisma.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { WaybillService } from '../waybill/waybill.service';
 
 /** Allowed status moves. Anything else is rejected. */
 const FLOW: Record<S, S[]> = {
@@ -51,7 +52,7 @@ const addDays = (d: Date, n: number) => new Date(d.getTime() + n * 86_400_000);
 
 @Injectable()
 export class ShipmentsService {
-  constructor(private prisma: PrismaService, private audit: AuditService, private notify: NotificationsService) {}
+  constructor(private waybill: WaybillService, private prisma: PrismaService, private audit: AuditService, private notify: NotificationsService) {}
 
   async get(id: string, user: AuthUser) {
     const s = await this.prisma.shipment.findUnique({ where: { id }, include: shipmentInclude });
@@ -229,12 +230,19 @@ export class ShipmentsService {
     return this.assign(id, u, u.sub, vehicleId);
   }
 
-  async recordMilestone(id: string, u: AuthUser, to: S, extra: { note?: string; lat?: number; lng?: number; photoUrls?: string[] }) {
+  async recordMilestone(id: string, u: AuthUser, to: S, input: { note?: string; lat?: number; lng?: number; photoUrls?: string[]; reservations?: string; reservationPhotos?: string[] }) {
+    const { reservations, reservationPhotos, ...extra } = input;
     const s = await this.prisma.shipment.findUniqueOrThrow({ where: { id } });
     if (s.driverId !== u.sub) throw new ForbiddenException();
     if (!DRIVER_STEPS.includes(to)) throw new BadRequestException('Use the POD endpoint to complete delivery');
     if (to === S.LOADED && !(extra.photoUrls?.length)) throw new BadRequestException('Loading needs at least one cargo photo');
-    await this.move(id, to, u.sub, { ...extra, photoUrls: extra.photoUrls ?? [] });
+    // Article 20 bis: no goods move without a transport document. It is issued at loading (or before departure for older jobs).
+    const needsDoc = (to === S.LOADED || to === S.IN_TRANSIT) && !s.waybillNo;
+    await this.prisma.$transaction(async (tx) => {
+      if (needsDoc) await this.waybill.issue(tx, id, u.sub, { text: reservations, photos: reservationPhotos });
+      await this.move(id, to, u.sub, { ...extra, photoUrls: extra.photoUrls ?? [] }, {}, tx);
+    });
+    if (needsDoc) this.waybill.toNaql(id).catch(() => undefined);
     return this.get(id, u);
   }
 

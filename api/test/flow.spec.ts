@@ -78,7 +78,26 @@ describe('booking workflow (e2e)', () => {
     await step('IN_TRANSIT').expect(400); // cannot skip steps
     await step('AT_PICKUP').expect(201);
     await step('LOADED').expect(400); // photo required
-    await step('LOADED', { photoUrls: ['/uploads/demo.jpg'] }).expect(201);
+    // Article 20 bis: no loading without a complete transport document
+    const blocked = await step('LOADED', { photoUrls: ['/uploads/demo.jpg'] }).expect(400);
+    expect(blocked.body.message).toContain('recipient name');
+    await request(http).patch(`/api/v1/shipments/${id}/consignment`).set(as('shipper')).send({
+      consigneeName: 'Sohar Steel Stores', cargoDescription: 'Rebar bundles', cargoMarks: 'Blue paint', packages: 10, packageType: 'bundles',
+      declaredValue: 3500, payer: 'SENDER', hazardous: true }).expect(200);
+    expect((await step('LOADED', { photoUrls: ['/uploads/demo.jpg'] }).expect(400)).body.message).toContain('UN number');
+    await request(http).patch(`/api/v1/shipments/${id}/consignment`).set(as('shipper')).send({ hazardous: false }).expect(200);
+    await step('LOADED', { photoUrls: ['/uploads/demo.jpg'], reservations: 'One bundle bent at the end' }).expect(201);
+    const doc = await request(http).get(`/api/v1/shipments/${id}/waybill`).set(as('shipper')).expect(200);
+    expect(doc.body.issued).toBe(true);
+    expect(doc.body.number).toMatch(/^TD-\d{4}-\d{6}$/);
+    expect(doc.body.copies).toBeGreaterThanOrEqual(3);
+    expect(doc.body.place).toBe('Barka');
+    expect(doc.body.reservations.text).toBe('One bundle bent at the end');
+    expect(doc.body.charges.total).toBe(262.5);
+    const driverDoc = await request(http).get(`/api/v1/shipments/${id}/waybill`).set(as('driver')).expect(200);
+    expect(driverDoc.body.charges.total).toBeNull(); // carriers never see the customer price
+    await request(http).patch(`/api/v1/shipments/${id}/consignment`).set(as('shipper')).send({ packages: 11 }).expect(400); // frozen
+    await request(http).post(`/api/v1/ops/shipments/${id}/charges`).set(as('dispatcher')).send({ label: 'Waiting 1 h', amount: 5 }).expect(201);
     await step('IN_TRANSIT', { lat: 24.0, lng: 57.0 }).expect(201);
     await step('AT_DROPOFF').expect(201);
 
