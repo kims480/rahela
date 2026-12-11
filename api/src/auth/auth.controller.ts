@@ -1,9 +1,10 @@
-import { BadRequestException, Body, Controller, Get, Post, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, Logger, Post, ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { IsIn, IsOptional, IsString, Matches, MaxLength, MinLength } from 'class-validator';
 import { CompanyType, Role } from '@prisma/client';
 import { AuditService } from '../common/audit.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { MessagingService } from '../notifications/messaging';
 import { createHash, randomInt } from 'crypto';
 import { AuthUser, CurrentUser, Public } from '../common/auth';
 import { PrismaService } from '../common/prisma.service';
@@ -31,7 +32,8 @@ const DEV_CODE = '123456';
 
 @Controller('auth')
 export class AuthController {
-  constructor(private prisma: PrismaService, private jwt: JwtService, private audit: AuditService, private notify: NotificationsService) {}
+  constructor(private prisma: PrismaService, private jwt: JwtService, private audit: AuditService, private notify: NotificationsService, private messaging: MessagingService) {}
+  private log = new Logger('Auth');
 
   private get devMode() {
     return process.env.OTP_DEV_MODE === 'true';
@@ -48,7 +50,14 @@ export class AuthController {
       await this.prisma.otpCode.create({
         data: { phone: dto.phone, codeHash: hash(code), expiresAt: new Date(Date.now() + 5 * 60_000) },
       });
-      // TODO(production): send `code` through the licensed SMS / WhatsApp provider.
+      if (!this.devMode) {
+        try {
+          await this.messaging.sendOtp(dto.phone, code, user?.language);
+        } catch (e: any) {
+          this.log.error(`OTP not delivered: ${e?.message ?? e}`);
+          throw new ServiceUnavailableException('We could not send the code right now. Try again in a minute.');
+        }
+      }
     }
     return { sent: true, devHint: this.devMode ? `Use code ${DEV_CODE}` : undefined };
   }

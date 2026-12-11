@@ -19,6 +19,9 @@ services:
   api:
     build: ../api
     restart: unless-stopped
+    # Everything in deploy/.env reaches the API (SMS / WhatsApp provider keys and so on);
+    # the values under environment: win where both set the same name.
+    env_file: .env
     environment:
       DATABASE_URL: postgresql://wasl:${DB_PASSWORD}@db:5432/wasl
       JWT_SECRET: ${JWT_SECRET}
@@ -26,6 +29,7 @@ services:
       PAYMENT_PROVIDER: ${PAYMENT_PROVIDER:-demo}
       CORS_ORIGIN: https://${DOMAIN}
       UPLOAD_DIR: /data/uploads
+      PUBLIC_URL: https://${DOMAIN}
     volumes: [uploads:/data/uploads]
     depends_on:
       db: { condition: service_healthy }

@@ -70,11 +70,29 @@ cd api && npm run test:e2e     # pricing, booking workflow, sign-up, carrier por
 cd mobile && flutter test
 ```
 
+## SMS and WhatsApp
+
+Sign-in codes and key shipment updates (quote ready, new job offer, truck assigned, at pickup, loaded, delivered, cancelled) go to customers and drivers by WhatsApp, falling back to SMS. Operations staff get in-app notifications only. Set these in `deploy/.env` on the server, then restart with `docker compose -p rahela -f docker-compose.prod.yml up -d` in `/opt/rahela/deploy`:
+
+| Setting | Meaning |
+|---|---|
+| `MESSAGING_PROVIDER` | `log` (default: prints instead of sending), `twilio` (SMS and WhatsApp) or `unifonic` (SMS) |
+| `OTP_CHANNELS`, `NOTIFY_CHANNELS` | Order to try, default `whatsapp,sms`. `NOTIFY_CHANNELS=none` turns off texts for shipment updates |
+| `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` | From the Twilio console |
+| `TWILIO_SMS_FROM` or `TWILIO_MESSAGING_SERVICE_SID` | Alphanumeric sender ID (register it for Oman) or a messaging service |
+| `TWILIO_WHATSAPP_FROM` | Your approved WhatsApp Business number, e.g. `+968...` |
+| `TWILIO_WA_OTP_TEMPLATE` | Content SID of an approved *authentication* template, `{{1}}` = code |
+| `TWILIO_WA_NOTIFY_TEMPLATE` | Content SID of an approved *utility* template, `{{1}}` = title, `{{2}}` = details |
+| `UNIFONIC_APP_SID`, `UNIFONIC_SENDER_ID` | From the Unifonic console |
+| `OTP_DEV_MODE` | Set to `false` to send real, random codes. While `true`, nothing is sent and the code is 123456 |
+
+If every channel fails, sign-in answers 503 "We could not send the code" and the server log says why.
+
 ## Before going live
 
 | Item | Where |
 |---|---|
-| SMS or WhatsApp provider for login codes | `api/src/auth/auth.controller.ts` |
+| SMS / WhatsApp provider keys (Twilio or Unifonic) in `deploy/.env`, then `OTP_DEV_MODE=false`. See [SMS and WhatsApp](#sms-and-whatsapp) | `api/src/notifications/messaging.ts` |
 | Push notifications (Firebase Cloud Messaging) | `api/src/notifications/notifications.service.ts` (`push()`) and register device tokens via `POST /notifications/devices` |
 | Card payments with a licensed provider (for example Thawani) and its webhook | `api/src/payments/payments.ts` (`PaymentProvider`) |
 | Encrypted object storage with signed URLs for photos and documents | `api/src/files` |
