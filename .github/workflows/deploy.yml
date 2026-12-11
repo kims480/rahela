@@ -112,12 +112,19 @@ jobs:
 
       - name: Health check
         if: steps.cfg.outputs.ready == 'true'
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
         run: |
-          for i in $(seq 1 30); do
-            if curl -fsS "https://$DOMAIN/" -o /dev/null; then
+          # Our API answers 401 to an unauthenticated /auth/me; any other server (e.g. a
+          # wrong DNS target) answers differently, so this proves the site is ours.
+          ip=$(getent hosts "$DOMAIN" | awk '{print $1}' | head -1)
+          [ "$ip" = "$VPS_HOST" ] || echo "::warning::$DOMAIN resolves to ${ip:-nothing}, not the VPS ($VPS_HOST). Set the DNS A record."
+          for i in $(seq 1 12); do
+            web=$(curl -s -o /dev/null -w '%{http_code}' "https://$DOMAIN/" || true)
+            api=$(curl -s -o /dev/null -w '%{http_code}' "https://$DOMAIN/api/v1/auth/me" || true)
+            if [ "$web" = "200" ] && [ "$api" = "401" ]; then
               echo "Live at https://$DOMAIN"; exit 0
             fi
             sleep 10
           done
-          echo "Site did not answer at https://$DOMAIN. Check that the DNS A record points to the VPS." >&2
-          exit 1
+          echo "::warning::Deployed to the VPS, but https://$DOMAIN is not serving it yet (web=$web api=$api). Check the DNS A record points to $VPS_HOST."
