@@ -17,7 +17,11 @@ class LoginScreen extends StatefulWidget {
 class _LoginScreenState extends State<LoginScreen> {
   final _phone = TextEditingController();
   final _code = TextEditingController();
-  bool _codeSent = false, _busy = false;
+  final _ident = TextEditingController();
+  final _pw = TextEditingController();
+  bool _codeSent = false, _busy = false, _showPw = false;
+  /// code = phone + SMS code, password = username/email/phone + password, reset = forgot password.
+  String _mode = 'code';
   String? _hint;
 
   String get _e164 => '+968${_phone.text.replaceAll(RegExp(r'\D'), '')}';
@@ -55,6 +59,37 @@ class _LoginScreenState extends State<LoginScreen> {
     if (role != null) await session.startDemo(role);
   }
 
+  Widget _label(String s) => Padding(padding: const EdgeInsets.only(bottom: 8),
+      child: Text(s, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600)));
+
+  Widget _pwField(List<String> hints) => TextField(
+        controller: _pw, obscureText: !_showPw, autocorrect: false, enableSuggestions: false, autofillHints: hints,
+        decoration: InputDecoration(suffixIcon: IconButton(
+          tooltip: _showPw ? t('Hide password') : t('Show password'),
+          icon: Icon(_showPw ? Icons.visibility_off_outlined : Icons.visibility_outlined),
+          onPressed: () => setState(() => _showPw = !_showPw),
+        )),
+      );
+
+  /// Mobile code | Password, white-on-green segmented switch.
+  Widget _modeSwitch() => Container(
+        padding: const EdgeInsets.all(4),
+        decoration: BoxDecoration(color: const Color(0x26FFFFFF), borderRadius: BorderRadius.circular(999)),
+        child: Row(children: [
+          for (final m in const [['code', 'Mobile code'], ['password', 'Password']])
+            Expanded(child: GestureDetector(
+              onTap: () => setState(() { _mode = m[0]; _codeSent = false; _pw.clear(); }),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 200), curve: Curves.easeOut,
+                height: 40, alignment: Alignment.center,
+                decoration: BoxDecoration(color: _mode == m[0] ? Colors.white : Colors.transparent, borderRadius: BorderRadius.circular(999)),
+                child: Text(t(m[1]), style: TextStyle(fontWeight: FontWeight.w700,
+                    color: _mode == m[0] ? const Color(0xFF176B43) : Colors.white)),
+              ),
+            )),
+        ]),
+      );
+
   @override
   Widget build(BuildContext context) {
     final session = context.read<Session>();
@@ -86,21 +121,42 @@ class _LoginScreenState extends State<LoginScreen> {
           const SizedBox(height: 6),
           const Text('Verified freight across Oman, booked in minutes.', style: TextStyle(color: Color(0xFFB7D3C3))),
           const SizedBox(height: 32),
-          Text(t('Mobile number'), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
-          const SizedBox(height: 8),
-          TextField(
-            controller: _phone,
-            keyboardType: TextInputType.phone,
-            enabled: !_codeSent,
-            decoration: const InputDecoration(prefixIcon: Padding(padding: EdgeInsets.fromLTRB(12, 14, 4, 14), child: Text('+968', style: TextStyle(fontWeight: FontWeight.w600))), prefixIconConstraints: BoxConstraints(minWidth: 0, minHeight: 0), hintText: '9XXX XXXX'),
-          ),
-          if (_codeSent) ...[
+          if (_mode != 'reset') _modeSwitch() else
+            Text(t('Reset your password'), style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w600)),
+          const SizedBox(height: 20),
+          if (_mode == 'password') ...[
+            _label(t('Username, email or mobile number')),
+            TextField(controller: _ident, keyboardType: TextInputType.emailAddress, autocorrect: false,
+                autofillHints: const [AutofillHints.username], textInputAction: TextInputAction.next),
             const SizedBox(height: 16),
-            Text(t('Verification code'), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
-            const SizedBox(height: 8),
-            TextField(controller: _code, keyboardType: TextInputType.number, maxLength: 6,
-                decoration: const InputDecoration(counterText: '')),
-            if (_hint != null) Text(_hint!, style: TextStyle(color: W.amber, fontSize: 12)),
+            _label(t('Password')),
+            _pwField(const [AutofillHints.password]),
+            Align(alignment: AlignmentDirectional.centerEnd, child: TextButton(
+              onPressed: () => setState(() { _mode = 'reset'; _codeSent = false; _pw.clear(); }),
+              child: Text(t('Forgot password?'), style: const TextStyle(color: Color(0xFFB7D3C3))),
+            )),
+          ] else ...[
+            _label(t('Mobile number')),
+            TextField(
+              controller: _phone,
+              keyboardType: TextInputType.phone,
+              enabled: !_codeSent,
+              decoration: const InputDecoration(prefixIcon: Padding(padding: EdgeInsets.fromLTRB(12, 14, 4, 14), child: Text('+968', style: TextStyle(fontWeight: FontWeight.w600))), prefixIconConstraints: BoxConstraints(minWidth: 0, minHeight: 0), hintText: '9XXX XXXX'),
+            ),
+            if (_codeSent) ...[
+              const SizedBox(height: 16),
+              _label(t('Verification code')),
+              TextField(controller: _code, keyboardType: TextInputType.number, maxLength: 6,
+                  decoration: const InputDecoration(counterText: '')),
+              if (_hint != null) Text(_hint!, style: TextStyle(color: W.amber, fontSize: 12)),
+              if (_mode == 'reset') ...[
+                const SizedBox(height: 16),
+                _label(t('New password')),
+                _pwField(const [AutofillHints.newPassword]),
+                const SizedBox(height: 4),
+                Text(t('At least 8 characters, with a letter and a number.'), style: const TextStyle(color: Color(0xFFB7D3C3), fontSize: 12)),
+              ],
+            ],
           ],
           const SizedBox(height: 24),
           FilledButton(
@@ -108,21 +164,30 @@ class _LoginScreenState extends State<LoginScreen> {
             onPressed: _busy
                 ? null
                 : () => _run(() async {
-                      if (!_codeSent) {
+                      if (_mode == 'password') {
+                        await session.signInWithPassword(_ident.text.trim(), _pw.text);
+                      } else if (!_codeSent) {
                         _hint = await session.api.requestOtp(_e164);
                         setState(() => _codeSent = true);
+                      } else if (_mode == 'reset') {
+                        await session.resetPassword(_e164, _code.text.trim(), _pw.text);
                       } else {
                         await session.signIn(_e164, _code.text.trim());
                       }
                     }),
-            child: Text(_codeSent ? t('Sign in') : t('Send code')),
+            child: Text(_mode == 'password' ? t('Sign in') : !_codeSent ? t('Send code') : _mode == 'reset' ? t('Save password and sign in') : t('Sign in')),
           ),
-          if (!_codeSent)
+          if (_mode == 'reset')
+            TextButton(
+              onPressed: () => setState(() { _mode = 'password'; _codeSent = false; _pw.clear(); }),
+              child: Text(t('Back to sign in'), style: const TextStyle(color: Colors.white)),
+            ),
+          if (!_codeSent && _mode != 'reset')
             TextButton(
               onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SignupScreen())),
               child: const Text('New business? Create an account', style: TextStyle(color: Colors.white)),
             ),
-          if (!_codeSent) ...[
+          if (!_codeSent && _mode != 'reset') ...[
             const SizedBox(height: 28),
             Row(children: [
               const Expanded(child: Divider(color: Color(0x33FFFFFF))),
@@ -140,7 +205,7 @@ class _LoginScreenState extends State<LoginScreen> {
             Center(child: Text(t('Sample data that runs on this phone. No account needed.'),
                 style: const TextStyle(color: Color(0xFFB7D3C3), fontSize: 12.5))),
           ],
-          if (_codeSent)
+          if (_codeSent && _mode == 'code')
             TextButton(
               onPressed: () => setState(() => _codeSent = false),
               child: const Text('Change number', style: TextStyle(color: Color(0xFFB7D3C3))),

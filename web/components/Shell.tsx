@@ -4,6 +4,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { ReactNode, useEffect, useRef, useState } from 'react';
 import { api, getToken, homeFor, setToken, when } from '../lib/api';
 import { useLang } from '../lib/i18n';
+import { AccountDialog } from './AccountDialog';
 
 export type Area = 'ops' | 'app' | 'carrier';
 
@@ -25,6 +26,7 @@ export default function Shell({ area, title, sub, actions, children }: { area: A
   const [me, setMe] = useState<any>(null);
   const [drawer, setDrawer] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  const [account, setAccount] = useState(false);
 
   useEffect(() => {
     if (!getToken()) { router.replace('/login'); return; }
@@ -53,10 +55,11 @@ export default function Shell({ area, title, sub, actions, children }: { area: A
             <Icon n={icon} /><span className="lbl-t">{t(label)}</span>
           </Link>
         ))}
-        <div className="foot">
+        <button type="button" className="foot" onClick={() => setAccount(true)} title={t('Sign-in and security')}>
           <span className="avatar">{initials}</span>
-          <span className="who" style={{ minWidth: 0 }}><b>{me.name}</b><br />{me.company?.name ?? t('Operations')}</span>
-        </div>
+          <span className="who" style={{ minWidth: 0, textAlign: 'start' }}><b>{me.name}</b><br />{me.company?.name ?? t('Operations')}</span>
+          <Icon n="shield_person" className="who" />
+        </button>
       </aside>
       <div className="content">
         <header className={`topbar ${scrolled ? 'scrolled' : ''}`}>
@@ -79,6 +82,7 @@ export default function Shell({ area, title, sub, actions, children }: { area: A
           )}
           {typeof children === 'function' ? children(me) : children}
         </main>
+        {account && <AccountDialog me={me} onClose={() => setAccount(false)} onSaved={setMe} />}
       </div>
     </div>
   );

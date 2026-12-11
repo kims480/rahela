@@ -10,6 +10,7 @@ import '../../widgets/common.dart';
 import 'job_screen.dart';
 import '../../location_reporter.dart';
 import '../notifications_screen.dart';
+import '../security_screen.dart';
 
 /// Driver app: dark, high-contrast UI for use in the cab.
 class DriverHome extends StatefulWidget {
@@ -89,9 +90,12 @@ class _DriverHomeState extends State<DriverHome> {
                     NotificationBell(key: ValueKey('bell$_v')),
                     PopupMenuButton<String>(
                       iconColor: Colors.white,
-                      onSelected: (v) => v == 'out' ? session.signOut() : setState(L.toggle),
+                      onSelected: (v) => v == 'out' ? session.signOut() : v == 'sec'
+                          ? Navigator.push(context, MaterialPageRoute(builder: (_) => const SecurityScreen()))
+                          : setState(L.toggle),
                       itemBuilder: (_) => [
                         PopupMenuItem(value: 'lang', child: Text(L.isAr ? 'English' : 'العربية')),
+                        PopupMenuItem(value: 'sec', child: Text(t('Sign-in and security'))),
                         PopupMenuItem(value: 'out', child: Text(t('Sign out'))),
                       ],
                     ),

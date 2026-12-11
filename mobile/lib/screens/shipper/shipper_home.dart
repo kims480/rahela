@@ -9,6 +9,7 @@ import '../../theme.dart';
 import '../../widgets/calm.dart';
 import '../../widgets/common.dart';
 import '../notifications_screen.dart';
+import '../security_screen.dart';
 import 'request_screen.dart';
 import 'shipment_screen.dart';
 
@@ -358,6 +359,10 @@ class _Account extends StatelessWidget {
       const SizedBox(height: 8),
       Group(children: [
         Row2(icon: Icons.phone_outlined, title: t('Mobile number'), sentence: '${s.user?['phone'] ?? ''}'),
+        Row2(icon: Icons.shield_outlined, title: t('Sign-in and security'),
+            sentence: s.user?['hasPassword'] == true ? '${t('Password on')}${s.user?['username'] != null ? ' · ${s.user!['username']}' : ''}' : t('Add a username and password'),
+            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SecurityScreen())),
+            trailingWidget: Icon(Icons.chevron_right, color: W.muted)),
         Row2(icon: Icons.translate, title: t('Language'), sentence: L.isAr ? 'العربية' : 'English', onTap: L.toggle,
             trailingWidget: Icon(Icons.chevron_right, color: W.muted)),
         Row2(icon: W.dark ? Icons.dark_mode_outlined : Icons.light_mode_outlined, title: t('Appearance'),

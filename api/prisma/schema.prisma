@@ -97,6 +97,9 @@ model Company {
 model User {
   id         String    @id @default(cuid())
   phone      String    @unique
+  /// Optional sign-in alternatives to phone + code (lower-case).
+  username   String?   @unique
+  email      String?   @unique
   name       String
   role       Role
   language   String    @default("en")
@@ -112,6 +115,17 @@ model User {
   documents  Document[]
   notifications Notification[]
   devices    Device[]
+  credential Credential?
+}
+
+/// Password for username/email sign-in, kept apart from User so it never leaks in API responses.
+model Credential {
+  userId       String    @id
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  passwordHash String
+  failed       Int       @default(0)
+  lockedUntil  DateTime?
+  updatedAt    DateTime  @updatedAt
 }
 
 model OtpCode {

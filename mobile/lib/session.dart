@@ -56,6 +56,24 @@ class Session extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> signInWithPassword(String login, String password) async => _start(await api.passwordLogin(login, password));
+
+  Future<void> resetPassword(String phone, String code, String newPassword) async =>
+      _start(await api.resetPassword(phone, code, newPassword));
+
+  Future<void> _start(Map<String, dynamic> res) async {
+    api.token = res['token'];
+    user = Map<String, dynamic>.from(res['user']);
+    (await SharedPreferences.getInstance()).setString('token', api.token!);
+    notifyListeners();
+  }
+
+  /// Save username, email and/or password; refreshes [user].
+  Future<void> saveCredentials(Map<String, dynamic> body) async {
+    user = await api.setCredentials(body);
+    notifyListeners();
+  }
+
   Future<void> register(Map<String, dynamic> body) async {
     final res = await api.register(body);
     api.token = res['token'];

@@ -1,6 +1,7 @@
 import { BadRequestException, Body, Controller, Get, Post, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import { IsBoolean, IsIn, IsOptional, IsString, Matches, MaxLength, MinLength } from 'class-validator';
+import { IsBoolean, IsEmail, IsIn, IsOptional, IsString, Matches, MaxLength, MinLength, ValidateIf } from 'class-validator';
+import { asOmanPhone, hashPassword, PASSWORD_RULE, USERNAME_RULE, verifyPassword } from './password';
 import { CompanyType, Role } from '@prisma/client';
 import { AuditService } from '../common/audit.service';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -26,6 +27,23 @@ class RegisterDto extends VerifyOtpDto {
   @IsString() @MinLength(2) @MaxLength(120) companyName: string;
   @IsOptional() @IsString() @MaxLength(30) crNumber?: string;
   @IsString() @MaxLength(60) city: string;
+}
+
+const PW_MSG = 'Password needs at least 8 characters, with a letter and a number';
+
+class PasswordLoginDto {
+  /** Username, email or mobile number. */
+  @IsString() @MinLength(3) @MaxLength(120) login: string;
+  @IsString() @MaxLength(128) password: string;
+}
+class CredentialsDto {
+  @IsOptional() @ValidateIf((_, v) => v !== null) @Matches(USERNAME_RULE, { message: 'Username: 3 to 30 lower-case letters, numbers, dots, dashes or underscores' }) username?: string | null;
+  @IsOptional() @ValidateIf((_, v) => v !== null) @IsEmail({}, { message: 'Enter a valid email address' }) @MaxLength(120) email?: string | null;
+  @IsOptional() @Matches(PASSWORD_RULE, { message: PW_MSG }) newPassword?: string;
+  @IsOptional() @IsString() @MaxLength(128) currentPassword?: string;
+}
+class ResetPasswordDto extends VerifyOtpDto {
+  @Matches(PASSWORD_RULE, { message: PW_MSG }) newPassword: string;
 }
 
 class MessagingPrefDto {
@@ -118,8 +136,71 @@ export class AuthController {
   }
 
   @Get('me')
-  me(@CurrentUser() u: AuthUser) {
-    return this.prisma.user.findUnique({ where: { id: u.sub }, include: { company: true } });
+  async me(@CurrentUser() u: AuthUser) {
+    const user = await this.prisma.user.findUnique({ where: { id: u.sub }, include: { company: true, credential: { select: { updatedAt: true } } } });
+    if (!user) return null;
+    const { credential, ...rest } = user;
+    return { ...rest, hasPassword: !!credential, passwordUpdatedAt: credential?.updatedAt ?? null };
+  }
+
+  /** Sign in with username, email or mobile number plus password (alternative to phone + code). */
+  @Public()
+  @Post('login')
+  async login(@Body() dto: PasswordLoginDto) {
+    const id = dto.login.trim().toLowerCase();
+    const phone = asOmanPhone(id);
+    const user = await this.prisma.user.findFirst({
+      where: { OR: [{ username: id }, { email: id }, ...(phone ? [{ phone }] : [])] },
+      include: { company: true, credential: true },
+    });
+    const fail = new UnauthorizedException('Wrong username or password');
+    if (!user?.credential || !user.active) { await hashPassword(dto.password); throw fail; } // same timing either way
+    const c = user.credential;
+    if (c.lockedUntil && c.lockedUntil > new Date()) throw new UnauthorizedException('Too many attempts. Try again in 15 minutes or sign in with a code.');
+    if (!(await verifyPassword(dto.password, c.passwordHash))) {
+      const failed = c.failed + 1;
+      await this.prisma.credential.update({ where: { userId: user.id }, data: failed >= 5 ? { failed: 0, lockedUntil: new Date(Date.now() + 15 * 60_000) } : { failed } });
+      throw fail;
+    }
+    await this.prisma.credential.update({ where: { userId: user.id }, data: { failed: 0, lockedUntil: null } });
+    const { credential, ...rest } = user;
+    return { token: this.session(user), user: rest };
+  }
+
+  /** Set username, email and password for the signed-in user. Changing an existing password needs the current one. */
+  @Post('me/credentials')
+  async setCredentials(@CurrentUser() u: AuthUser, @Body() dto: CredentialsDto) {
+    const cred = await this.prisma.credential.findUnique({ where: { userId: u.sub } });
+    if (dto.newPassword && cred && !(dto.currentPassword && await verifyPassword(dto.currentPassword, cred.passwordHash))) {
+      throw new BadRequestException('Current password is wrong');
+    }
+    const data: { username?: string | null; email?: string | null } = {};
+    if (dto.username !== undefined) data.username = dto.username?.trim().toLowerCase() || null;
+    if (dto.email !== undefined) data.email = dto.email?.trim().toLowerCase() || null;
+    for (const k of ['username', 'email'] as const) {
+      const v = data[k];
+      if (v && await this.prisma.user.findFirst({ where: { [k]: v, NOT: { id: u.sub } } })) throw new BadRequestException(`This ${k} is already in use`);
+    }
+    await this.prisma.user.update({ where: { id: u.sub }, data });
+    if (dto.newPassword) {
+      const passwordHash = await hashPassword(dto.newPassword);
+      await this.prisma.credential.upsert({ where: { userId: u.sub }, create: { userId: u.sub, passwordHash }, update: { passwordHash, failed: 0, lockedUntil: null } });
+    }
+    await this.audit.log(u.sub, 'credentials.updated', 'User', u.sub, { fields: [...Object.keys(data), ...(dto.newPassword ? ['password'] : [])] });
+    return this.me(u);
+  }
+
+  /** Forgot password: prove the phone with a code, then set a new password. */
+  @Public()
+  @Post('password/reset')
+  async resetPassword(@Body() dto: ResetPasswordDto) {
+    await this.checkOtp(dto);
+    const user = await this.prisma.user.findUnique({ where: { phone: dto.phone }, include: { company: true } });
+    if (!user || !user.active) throw new BadRequestException('Account not found');
+    const passwordHash = await hashPassword(dto.newPassword);
+    await this.prisma.credential.upsert({ where: { userId: user.id }, create: { userId: user.id, passwordHash }, update: { passwordHash, failed: 0, lockedUntil: null } });
+    await this.audit.log(user.id, 'password.reset', 'User', user.id, {});
+    return { token: this.session(user), user };
   }
 
   /** Opt in or out of WhatsApp/SMS shipment updates (sign-in codes are always sent). */

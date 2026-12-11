@@ -58,6 +58,13 @@ class Api {
   Future<Map<String, dynamic>> verifyOtp(String phone, String code) async =>
       Map<String, dynamic>.from(await post('/auth/otp/verify', {'phone': phone, 'code': code}));
 
+  Future<Map<String, dynamic>> passwordLogin(String login, String password) async =>
+      Map<String, dynamic>.from(await post('/auth/login', {'login': login, 'password': password}));
+  Future<Map<String, dynamic>> resetPassword(String phone, String code, String newPassword) async =>
+      Map<String, dynamic>.from(await post('/auth/password/reset', {'phone': phone, 'code': code, 'newPassword': newPassword}));
+  Future<Map<String, dynamic>> setCredentials(Map<String, dynamic> body) async =>
+      Map<String, dynamic>.from(await post('/auth/me/credentials', body));
+
   Future<String?> requestRegisterOtp(String phone) async =>
       (await post('/auth/otp/request', {'phone': phone, 'purpose': 'register'}))['devHint'];
   Future<Map<String, dynamic>> register(Map<String, dynamic> body) async => Map<String, dynamic>.from(await post('/auth/register', body));

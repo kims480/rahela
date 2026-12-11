@@ -262,3 +262,11 @@ input::placeholder, textarea::placeholder { color: var(--md-on-surface-variant);
 @media (max-width: 640px) { .benefits { grid-template-columns: 1fr; } }
 .benefit { padding:20px; display:flex; flex-direction:column; gap:6px; }
 .site-foot { border-top:1px solid var(--md-outline-variant); padding: 24px clamp(16px, 5vw, 72px); display:flex; justify-content:space-between; flex-wrap:wrap; gap:12px; font-size:13px; color: var(--md-on-surface-variant); }
+
+/* Account dialog + clickable profile */
+.side .foot { width:100%; background:none; border-left:0; border-right:0; border-bottom:0; text-align:start; cursor:pointer; border-radius: 0 0 var(--r-m) var(--r-m); }
+.side .foot:hover { background: color-mix(in srgb, var(--md-on-surface) 6%, transparent); }
+.dlg { width:min(560px, calc(100vw - 24px)); border:0; padding:24px; color: var(--md-on-surface); background: var(--md-surface-container-high, var(--md-surface)); border-radius: 28px; box-shadow: var(--elev-3, 0 12px 40px rgba(0,0,0,.25)); }
+.dlg::backdrop { background: rgba(0,0,0,.42); }
+.dlg[open] { animation: dlg-in .22s cubic-bezier(.2,0,0,1); }
+@keyframes dlg-in { from { opacity:0; transform: translateY(12px) scale(.98); } }

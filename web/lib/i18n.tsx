@@ -10,6 +10,7 @@ const AR: Record<string, string> = {
   'Dispatch board': 'لوحة التوزيع', 'Live shipments': 'الشحنات المباشرة', 'Carriers': 'شركات النقل', 'Shippers': 'الشاحنون',
   'Invoices & payouts': 'الفواتير والمدفوعات', 'Reports': 'التقارير', 'Staff & audit': 'الموظفون والسجل',
   'Mark all read': 'تحديد الكل كمقروء', 'No notifications': 'لا توجد إشعارات',
+  'Sign-in and security': 'الدخول والأمان', 'codes by SMS or WhatsApp always work': 'رموز الرسائل أو واتساب تعمل دائماً', 'Close': 'إغلاق', 'Username': 'اسم المستخدم', 'Email': 'البريد الإلكتروني', 'Password': 'كلمة المرور', 'Set': 'تم التعيين', 'Not set yet. Add one to sign in without a code.': 'غير معيّنة بعد. أضفها لتسجيل الدخول دون رمز.', 'Current password': 'كلمة المرور الحالية', 'New password': 'كلمة المرور الجديدة', 'Choose a password': 'اختر كلمة مرور', 'At least 8 characters, with a letter and a number.': '٨ أحرف على الأقل، تتضمن حرفاً ورقماً.', 'Save': 'حفظ', 'Saved.': 'تم الحفظ.', 'Saved. You can now sign in with your password.': 'تم الحفظ. يمكنك الآن الدخول بكلمة المرور.',
   'Settings': 'الإعدادات', 'Light theme': 'الوضع الفاتح', 'Dark theme': 'الوضع الداكن', 'Menu': 'القائمة', 'Operations': 'العمليات', 'Business': 'الأعمال', 'Carrier': 'شركة النقل',
 };
 
