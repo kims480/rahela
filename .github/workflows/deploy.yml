@@ -113,22 +113,23 @@ jobs:
           REPL_PASSWORD=$(grep '^REPL_PASSWORD=' .env | cut -d= -f2-)
           chmod +x postgres/replica-entrypoint.sh
           C="docker compose -p rahela -f docker-compose.prod.yml"
+          # Note: every "exec" below reads /dev/null, otherwise it would swallow the rest of this script from stdin.
           # Primary first, so the standby's login exists before the standby clones it
           $C up -d --build db
-          for i in $(seq 1 30); do $C exec -T db pg_isready -U wasl >/dev/null 2>&1 && break; sleep 2; done
+          for i in $(seq 1 30); do $C exec -T db pg_isready -U wasl </dev/null >/dev/null 2>&1 && break; sleep 2; done
           $C exec -T db psql -v ON_ERROR_STOP=1 -U wasl -d wasl -c "DO \$\$ BEGIN
             IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'replicator') THEN CREATE ROLE replicator WITH REPLICATION LOGIN; END IF;
-          END \$\$;" -c "ALTER ROLE replicator WITH PASSWORD '$REPL_PASSWORD'"
+          END \$\$;" -c "ALTER ROLE replicator WITH PASSWORD '$REPL_PASSWORD'" </dev/null
           $C up -d --build --remove-orphans
           # Load demo data on the first deploy, or when asked
           if [ ! -f .seeded ] || [ "$RESET" = "1" ]; then
-            for i in $(seq 1 30); do $C exec -T api npx prisma migrate status >/dev/null 2>&1 && break; sleep 4; done
-            $C exec -T api npx prisma db seed && touch .seeded
+            for i in $(seq 1 30); do $C exec -T api npx prisma migrate status </dev/null >/dev/null 2>&1 && break; sleep 4; done
+            $C exec -T api npx prisma db seed </dev/null && touch .seeded
           fi
           docker image prune -f >/dev/null
           $C ps
           # Replication status (standby should show as streaming within a minute or two)
-          $C exec -T db psql -U wasl -d wasl -tAc "SELECT application_name, state FROM pg_stat_replication" || true
+          $C exec -T db psql -U wasl -d wasl -tAc "SELECT application_name, state FROM pg_stat_replication" </dev/null || true
           REMOTE
 
       - name: Health check
