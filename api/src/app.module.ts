@@ -11,6 +11,7 @@ import { InvoicesController, OpsController, PublicController } from './ops/ops.c
 import { CarrierController } from './carrier/carrier.controller';
 import { NotificationsController } from './notifications/notifications.controller';
 import { NotificationsService } from './notifications/notifications.service';
+import { MessagingService } from './notifications/messaging.service';
 import { PaymentProvider, PaymentsController, PaymentsService } from './payments/payments';
 import { ShipmentsController } from './shipments/shipments.controller';
 import { ShipmentsService } from './shipments/shipments.service';
@@ -21,6 +22,6 @@ import { ShipmentsService } from './shipments/shipments.service';
     JwtModule.register({ global: true, secret: process.env.JWT_SECRET ?? 'dev-secret', signOptions: { expiresIn: '30d' } }),
   ],
   controllers: [AuthController, ShipmentsController, OpsController, InvoicesController, PaymentsController, DriverController, CarrierController, NotificationsController, PublicController, FilesController],
-  providers: [ShipmentsService, AuditService, NotificationsService, PaymentProvider, PaymentsService, { provide: APP_GUARD, useClass: AuthGuard }],
+  providers: [ShipmentsService, AuditService, NotificationsService, MessagingService, PaymentProvider, PaymentsService, { provide: APP_GUARD, useClass: AuthGuard }],
 })
 export class AppModule {}

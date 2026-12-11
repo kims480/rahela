@@ -86,6 +86,13 @@ describe('platform features (e2e)', () => {
       carrierId: hajar.id, carrierCost: 200, takeRate: 0.12, arrivalFrom: pickupAt, arrivalTo: pickupAt,
     }).expect(201);
     await new Promise((r) => setTimeout(r, 300));
+    // The quote also goes out by WhatsApp (log provider in tests), and is recorded.
+    const texted = await prisma.messageLog.findFirst({ where: { phone: '+96890000010', kind: 'update' }, orderBy: { createdAt: 'desc' } });
+    expect(texted).toMatchObject({ channel: 'whatsapp', provider: 'log', status: 'SENT' });
+    // Users can opt out of message updates.
+    await request(http).post('/api/v1/auth/me/messaging').set(as('shipper')).send({ enabled: false }).expect(201);
+    expect((await prisma.user.findUniqueOrThrow({ where: { phone: '+96890000010' } })).messaging).toBe(false);
+    await request(http).post('/api/v1/auth/me/messaging').set(as('shipper')).send({ enabled: true }).expect(201);
     const n = await request(http).get('/api/v1/notifications').set(as('shipper')).expect(200);
     expect(n.body.items[0].title).toBe('Your quote is ready');
     expect(n.body.unread).toBeGreaterThan(0);

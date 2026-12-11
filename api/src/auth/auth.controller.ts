@@ -1,9 +1,10 @@
 import { BadRequestException, Body, Controller, Get, Post, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import { IsIn, IsOptional, IsString, Matches, MaxLength, MinLength } from 'class-validator';
+import { IsBoolean, IsIn, IsOptional, IsString, Matches, MaxLength, MinLength } from 'class-validator';
 import { CompanyType, Role } from '@prisma/client';
 import { AuditService } from '../common/audit.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { MessagingService } from '../notifications/messaging.service';
 import { createHash, randomInt } from 'crypto';
 import { AuthUser, CurrentUser, Public } from '../common/auth';
 import { PrismaService } from '../common/prisma.service';
@@ -26,12 +27,16 @@ class RegisterDto extends VerifyOtpDto {
   @IsString() @MaxLength(60) city: string;
 }
 
+class MessagingPrefDto {
+  @IsBoolean() enabled: boolean;
+}
+
 const hash = (s: string) => createHash('sha256').update(s).digest('hex');
 const DEV_CODE = '123456';
 
 @Controller('auth')
 export class AuthController {
-  constructor(private prisma: PrismaService, private jwt: JwtService, private audit: AuditService, private notify: NotificationsService) {}
+  constructor(private prisma: PrismaService, private jwt: JwtService, private audit: AuditService, private notify: NotificationsService, private messaging: MessagingService) {}
 
   private get devMode() {
     return process.env.OTP_DEV_MODE === 'true';
@@ -48,7 +53,10 @@ export class AuthController {
       await this.prisma.otpCode.create({
         data: { phone: dto.phone, codeHash: hash(code), expiresAt: new Date(Date.now() + 5 * 60_000) },
       });
-      // TODO(production): send `code` through the licensed SMS / WhatsApp provider.
+      if (!this.devMode) {
+        const ok = await this.messaging.otp(dto.phone, code, user?.language);
+        if (!ok) throw new BadRequestException('Could not send the code. Please try again shortly.');
+      }
     }
     return { sent: true, devHint: this.devMode ? `Use code ${DEV_CODE}` : undefined };
   }
@@ -109,5 +117,11 @@ export class AuthController {
   @Get('me')
   me(@CurrentUser() u: AuthUser) {
     return this.prisma.user.findUnique({ where: { id: u.sub }, include: { company: true } });
+  }
+
+  /** Opt in or out of WhatsApp/SMS shipment updates (sign-in codes are always sent). */
+  @Post('me/messaging')
+  setMessaging(@CurrentUser() u: AuthUser, @Body() dto: MessagingPrefDto) {
+    return this.prisma.user.update({ where: { id: u.sub }, data: { messaging: dto.enabled }, select: { id: true, messaging: true } });
   }
 }

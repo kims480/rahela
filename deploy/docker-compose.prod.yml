@@ -26,6 +26,18 @@ services:
       PAYMENT_PROVIDER: ${PAYMENT_PROVIDER:-demo}
       CORS_ORIGIN: https://${DOMAIN}
       UPLOAD_DIR: /data/uploads
+      # SMS / WhatsApp (see README "Notifications"). Unset = log only.
+      MESSAGING_PROVIDER: ${MESSAGING_PROVIDER:-log}
+      MESSAGING_CHANNELS: ${MESSAGING_CHANNELS:-whatsapp,sms}
+      TWILIO_ACCOUNT_SID: ${TWILIO_ACCOUNT_SID:-}
+      TWILIO_AUTH_TOKEN: ${TWILIO_AUTH_TOKEN:-}
+      TWILIO_SMS_FROM: ${TWILIO_SMS_FROM:-}
+      TWILIO_MESSAGING_SERVICE_SID: ${TWILIO_MESSAGING_SERVICE_SID:-}
+      TWILIO_WHATSAPP_FROM: ${TWILIO_WHATSAPP_FROM:-}
+      TWILIO_WA_OTP_SID: ${TWILIO_WA_OTP_SID:-}
+      TWILIO_WA_OTP_SID_AR: ${TWILIO_WA_OTP_SID_AR:-}
+      TWILIO_WA_UPDATE_SID: ${TWILIO_WA_UPDATE_SID:-}
+      TWILIO_WA_UPDATE_SID_AR: ${TWILIO_WA_UPDATE_SID_AR:-}
     volumes: [uploads:/data/uploads]
     depends_on:
       db: { condition: service_healthy }

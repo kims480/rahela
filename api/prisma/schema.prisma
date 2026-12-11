@@ -100,6 +100,8 @@ model User {
   name       String
   role       Role
   language   String    @default("en")
+  /// Shipment updates by WhatsApp/SMS (codes are always sent). PDPL opt-out.
+  messaging  Boolean   @default(true)
   companyId  String?
   company    Company?  @relation(fields: [companyId], references: [id])
   active     Boolean   @default(true)
@@ -326,4 +328,19 @@ model Payment {
   status      PaymentStatus @default(PENDING)
   createdAt   DateTime      @default(now())
   completedAt DateTime?
+}
+
+/// Every outbound SMS / WhatsApp attempt, for operations and cost tracking.
+model MessageLog {
+  id         String   @id @default(cuid())
+  phone      String
+  channel    String
+  kind       String
+  provider   String
+  status     String
+  providerId String?
+  error      String?
+  createdAt  DateTime @default(now())
+
+  @@index([phone, createdAt])
 }

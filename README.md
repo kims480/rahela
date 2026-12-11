@@ -74,12 +74,31 @@ cd mobile && flutter test
 
 | Item | Where |
 |---|---|
-| SMS or WhatsApp provider for login codes | `api/src/auth/auth.controller.ts` |
+| Twilio account, approved WhatsApp templates and registered SMS sender name | See **Notifications** below |
 | Push notifications (Firebase Cloud Messaging) | `api/src/notifications/notifications.service.ts` (`push()`) and register device tokens via `POST /notifications/devices` |
 | Card payments with a licensed provider (for example Thawani) and its webhook | `api/src/payments/payments.ts` (`PaymentProvider`) |
 | Encrypted object storage with signed URLs for photos and documents | `api/src/files` |
 | Commercially licensed map tiles | `web/components/RouteMap.tsx`, `mobile/lib/widgets/route_map.dart` |
 | MTCIT smart-application licence and written confirmation of the contracting structure | Required by the strategy report before taking paid jobs |
+
+## Notifications (WhatsApp and SMS)
+
+`api/src/notifications/messaging.service.ts` sends sign-in codes and the key shipment updates (quote ready, job offer, truck confirmed, at pickup, on the way, delivered, cancelled). It tries WhatsApp first and falls back to SMS. Every attempt is stored in the `MessageLog` table. Users can opt out of updates with `POST /auth/me/messaging {"enabled": false}`. Sign-in codes are always sent.
+
+Set these in `/opt/rahela/deploy/.env` on the server, then redeploy:
+
+| Variable | Value |
+|---|---|
+| `MESSAGING_PROVIDER` | `twilio` (default `log` only writes to the log) |
+| `MESSAGING_CHANNELS` | `whatsapp,sms` (order of attempts) |
+| `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` | From the Twilio console |
+| `TWILIO_SMS_FROM` or `TWILIO_MESSAGING_SERVICE_SID` | Registered sender name `Rahelah` (Oman needs pre-registration, about 18 days) |
+| `TWILIO_WHATSAPP_FROM` | The WhatsApp sender, e.g. `+968...` (sandbox: `+14155238886`) |
+| `TWILIO_WA_OTP_SID`, `TWILIO_WA_OTP_SID_AR` | Content SIDs of the approved *authentication* templates (variable `{{1}}` = code) |
+| `TWILIO_WA_UPDATE_SID`, `TWILIO_WA_UPDATE_SID_AR` | Content SIDs of the approved *utility* templates, e.g. "Rahelah update for {{1}}: {{2}}" |
+| `OTP_DEV_MODE` | `false` once messages are confirmed working, so real random codes are sent |
+
+Without template SIDs, WhatsApp sends free text, which only works in the Twilio sandbox or within 24 hours of the user messaging you.
 
 ## Deployment: rahela.dandywaves.com
 
