@@ -4,6 +4,7 @@ import { IsIn } from 'class-validator';
 import { AuditService } from '../common/audit.service';
 import { AuthUser, CurrentUser, Roles } from '../common/auth';
 import { PrismaService } from '../common/prisma.service';
+import { SettingsService } from '../settings/settings.service';
 
 /**
  * Payment provider seam. "bank_transfer" records a pending payment that operations
@@ -15,10 +16,13 @@ export interface CheckoutResult { status: 'SUCCEEDED' | 'PENDING'; redirectUrl?:
 
 @Injectable()
 export class PaymentProvider {
-  readonly name = process.env.PAYMENT_PROVIDER ?? 'demo';
-  async createCheckout(invoiceNumber: string, amount: number): Promise<CheckoutResult> {
-    if (this.name === 'demo') return { status: 'SUCCEEDED', providerRef: `demo_${invoiceNumber}_${Date.now()}` };
-    throw new BadRequestException('Card payments are not configured yet');
+  constructor(private settings: SettingsService) {}
+  /** Chosen by admins under Settings > Payments (falls back to PAYMENT_PROVIDER). */
+  async name() { return (await this.settings.get('PAYMENT_PROVIDER')) ?? 'demo'; }
+  async createCheckout(invoiceNumber: string, amount: number): Promise<CheckoutResult & { provider: string }> {
+    const provider = await this.name();
+    if (provider === 'demo') return { provider, status: 'SUCCEEDED', providerRef: `demo_${invoiceNumber}_${Date.now()}` };
+    throw new BadRequestException('Card payments are not available yet. Please pay by bank transfer.');
   }
 }
 
@@ -28,7 +32,7 @@ class PayDto {
 
 @Injectable()
 export class PaymentsService {
-  constructor(private prisma: PrismaService, private provider: PaymentProvider, private audit: AuditService) {}
+  constructor(private prisma: PrismaService, private provider: PaymentProvider, private audit: AuditService, private settings: SettingsService) {}
 
   async markInvoicePaid(invoiceId: string, actorId: string, ref?: string) {
     const inv = await this.prisma.invoice.findUniqueOrThrow({ where: { id: invoiceId } });
@@ -45,10 +49,12 @@ export class PaymentsService {
     if (inv.status === 'PAID' || inv.status === 'VOID') throw new BadRequestException(`Invoice is ${inv.status.toLowerCase()}`);
     if (method === 'bank_transfer') {
       await this.prisma.payment.create({ data: { invoiceId, provider: 'bank', amount: inv.total, method, status: 'PENDING' } });
-      return { status: 'PENDING', instructions: `Transfer ${inv.total} OMR quoting ${inv.number}. Operations confirms receipt.` };
+      const [bank, name, iban] = await Promise.all(['BANK_NAME', 'BANK_ACCOUNT_NAME', 'BANK_IBAN'].map((k) => this.settings.get(k)));
+      const to = iban ? ` to ${name ?? 'Rahelah'}, ${bank ?? ''} IBAN ${iban}`.replace(' ,', ',') : '';
+      return { status: 'PENDING', instructions: `Transfer ${inv.total} OMR${to}, quoting ${inv.number}. Operations confirms receipt.` };
     }
     const r = await this.provider.createCheckout(inv.number, Number(inv.total));
-    await this.prisma.payment.create({ data: { invoiceId, provider: this.provider.name, providerRef: r.providerRef, amount: inv.total, method, status: r.status === 'SUCCEEDED' ? 'SUCCEEDED' : 'PENDING', completedAt: r.status === 'SUCCEEDED' ? new Date() : null } });
+    await this.prisma.payment.create({ data: { invoiceId, provider: r.provider, providerRef: r.providerRef, amount: inv.total, method, status: r.status === 'SUCCEEDED' ? 'SUCCEEDED' : 'PENDING', completedAt: r.status === 'SUCCEEDED' ? new Date() : null } });
     if (r.status === 'SUCCEEDED') await this.markInvoicePaid(invoiceId, u.sub, r.providerRef);
     return r;
   }

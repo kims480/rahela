@@ -60,7 +60,7 @@ class _RequestScreenState extends State<RequestScreen> {
           ]),
           if (service != 'Verified carriers')
             Padding(padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
-                child: Text('${_dropCity}: $service.', style: const TextStyle(fontSize: 13, color: W.muted))),
+                child: Text('${_dropCity}: $service.', style: TextStyle(fontSize: 13, color: W.muted))),
           const SizedBox(height: 22),
           Padding(padding: const EdgeInsets.symmetric(horizontal: 4),
               child: Text(t('Choose your truck'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700))),
@@ -82,21 +82,21 @@ class _RequestScreenState extends State<RequestScreen> {
                 selected: _cargo == e.key,
                 onSelected: (_) => setState(() => _cargo = e.key),
                 selectedColor: W.navy,
-                backgroundColor: Colors.white,
+                backgroundColor: W.card,
                 side: BorderSide.none,
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(99)),
-                labelStyle: TextStyle(color: _cargo == e.key ? Colors.white : W.ink, fontSize: 14, fontWeight: FontWeight.w500),
+                labelStyle: TextStyle(color: _cargo == e.key ? W.onNavy : W.ink, fontSize: 14, fontWeight: FontWeight.w500),
                 showCheckmark: false,
               ),
           ]),
           const SizedBox(height: 16),
           Group(children: [
             Row2(icon: Icons.event_outlined, iconColor: W.navy, title: t('Pickup date'), sentence: dayTime(_pickupAt), onTap: _pickDate,
-                trailingWidget: const Icon(Icons.chevron_right, color: W.muted)),
+                trailingWidget: Icon(Icons.chevron_right, color: W.muted)),
             Padding(
               padding: const EdgeInsets.fromLTRB(18, 4, 16, 4),
               child: Row(children: [
-                const Icon(Icons.scale_outlined, size: 22, color: W.navy),
+                Icon(Icons.scale_outlined, size: 22, color: W.navy),
                 const SizedBox(width: 18),
                 Expanded(child: Text(t('Weight (t)'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600))),
                 SizedBox(width: 90, child: TextFormField(
@@ -114,7 +114,7 @@ class _RequestScreenState extends State<RequestScreen> {
             ),
             Row2(icon: Icons.photo_camera_outlined, iconColor: W.navy, title: t('Cargo photos'),
                 sentence: _photos.isEmpty ? t('Optional. Helps us pick the right truck') : (L.isAr ? '${_photos.length} صور مضافة' : '${_photos.length} added'),
-                onTap: _busy ? null : () => _addPhoto(api), trailingWidget: const Icon(Icons.add, color: W.navy)),
+                onTap: _busy ? null : () => _addPhoto(api), trailingWidget: Icon(Icons.add, color: W.navy)),
             Padding(
               padding: const EdgeInsets.fromLTRB(58, 0, 16, 4),
               child: TextFormField(controller: _notes, maxLines: 2, minLines: 1,
@@ -125,16 +125,16 @@ class _RequestScreenState extends State<RequestScreen> {
           const SizedBox(height: 12),
           Padding(padding: const EdgeInsets.symmetric(horizontal: 8),
               child: Text(t('Standard, non-hazardous loads. A dispatcher handles anything oversized.'),
-                  style: const TextStyle(fontSize: 13, color: W.muted))),
+                  style: TextStyle(fontSize: 13, color: W.muted))),
         ]),
       ),
       bottomNavigationBar: SafeArea(
         child: Container(
           padding: const EdgeInsets.fromLTRB(20, 12, 16, 12),
-          decoration: const BoxDecoration(color: Colors.white, border: Border(top: BorderSide(color: Color(0xFFEDF1EE)))),
+          decoration: BoxDecoration(color: W.card, border: Border(top: BorderSide(color: W.line))),
           child: Row(children: [
             Expanded(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(t('Fixed price'), style: const TextStyle(fontSize: 12.5, color: W.muted)),
+              Text(t('Fixed price'), style: TextStyle(fontSize: 12.5, color: W.muted)),
               Text(t('Quote in 30 min'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
             ])),
             SizedBox(width: 190, child: FilledButton(
@@ -175,10 +175,10 @@ class _RequestScreenState extends State<RequestScreen> {
               },
               child: Row(children: [
                 Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(label, style: const TextStyle(fontSize: 12.5, color: W.muted)),
+                  Text(label, style: TextStyle(fontSize: 12.5, color: W.muted)),
                   Text(city, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
                 ])),
-                const Icon(Icons.keyboard_arrow_down_rounded, color: W.muted),
+                Icon(Icons.keyboard_arrow_down_rounded, color: W.muted),
               ]),
             ),
             TextFormField(

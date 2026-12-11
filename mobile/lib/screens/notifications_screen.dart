@@ -26,7 +26,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         load: api.notifications,
         builder: (context, data, reload) {
           final items = data['items'] as List;
-          if (items.isEmpty) return const Center(child: Text('No notifications', style: TextStyle(color: W.muted)));
+          if (items.isEmpty) return Center(child: Text('No notifications', style: TextStyle(color: W.muted)));
           return RefreshIndicator(
             onRefresh: reload,
             child: ListView.separated(
@@ -36,7 +36,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                 final n = items[i];
                 final unread = n['readAt'] == null;
                 return ListTile(
-                  tileColor: unread ? const Color(0xFFF1F8F3) : Colors.white,
+                  tileColor: unread ? W.camelSoft : W.card,
                   leading: Icon(unread ? Icons.circle : Icons.circle_outlined, size: 10, color: unread ? W.amber : W.line),
                   title: Text(n['title'], style: TextStyle(fontWeight: unread ? FontWeight.w700 : FontWeight.w500, fontSize: 14)),
                   subtitle: Text('${n['body']}\n${dayTime(DateTime.tryParse(n['createdAt'])?.toLocal())}'),

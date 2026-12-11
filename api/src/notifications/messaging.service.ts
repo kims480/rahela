@@ -1,9 +1,11 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../common/prisma.service';
+import { SettingsService } from '../settings/settings.service';
 
 /**
  * Outbound SMS and WhatsApp.
  *
+ * Settings come from the admin console (SettingsService), falling back to env.
  * MESSAGING_PROVIDER=twilio sends for real; anything else ("log", the default) only
  * logs, so development and tests never send. Each message tries the channels in
  * MESSAGING_CHANNELS order (default "whatsapp,sms") and stops at the first that
@@ -92,31 +94,52 @@ export class TwilioProvider implements MessagingProvider {
   }
 }
 
+const KEYS = ['MESSAGING_PROVIDER', 'MESSAGING_CHANNELS', 'TWILIO_ACCOUNT_SID', 'TWILIO_AUTH_TOKEN', 'TWILIO_SMS_FROM',
+  'TWILIO_MESSAGING_SERVICE_SID', 'TWILIO_WHATSAPP_FROM', 'TWILIO_WA_OTP_SID', 'TWILIO_WA_OTP_SID_AR', 'TWILIO_WA_UPDATE_SID', 'TWILIO_WA_UPDATE_SID_AR'];
+const logProvider = new LogProvider();
+
 @Injectable()
 export class MessagingService {
   private log = new Logger('Messaging');
-  provider: MessagingProvider;
-  channels: Channel[];
 
-  constructor(private prisma: PrismaService) {
-    this.provider = process.env.MESSAGING_PROVIDER === 'twilio' ? new TwilioProvider() : new LogProvider();
-    this.channels = (process.env.MESSAGING_CHANNELS ?? 'whatsapp,sms')
+  constructor(private prisma: PrismaService, private settings: SettingsService) {}
+
+  /** Provider and channel order from the current settings (cached ~15 s). */
+  async current(): Promise<{ provider: MessagingProvider; channels: Channel[] }> {
+    const cfg = await this.settings.snapshot(KEYS);
+    const provider = cfg.MESSAGING_PROVIDER === 'twilio' ? new TwilioProvider(cfg as NodeJS.ProcessEnv) : logProvider;
+    const channels = (cfg.MESSAGING_CHANNELS ?? 'whatsapp,sms')
       .split(',').map((c) => c.trim()).filter((c): c is Channel => c === 'whatsapp' || c === 'sms');
+    return { provider, channels };
   }
 
   /** Try each channel in order; returns the channel that delivered, or null. */
-  async send(m: OutMessage): Promise<Channel | null> {
-    for (const ch of this.channels) {
-      if (!this.provider.supports(ch, m)) continue;
-      const r = await this.provider.send(ch, m);
+  async send(m: OutMessage, only?: Channel): Promise<Channel | null> {
+    return (await this.attempt(m, only)).channel;
+  }
+
+  private async attempt(m: OutMessage, only?: Channel) {
+    const { provider, channels } = await this.current();
+    let lastError: string | undefined = 'No channel is configured';
+    for (const ch of only ? [only] : channels) {
+      if (!provider.supports(ch, m)) { lastError = `${ch} is not configured`; continue; }
+      const r = await provider.send(ch, m);
       await this.prisma.messageLog.create({ data: {
-        phone: m.phone, channel: ch, kind: m.kind, provider: this.provider.name,
+        phone: m.phone, channel: ch, kind: m.kind, provider: provider.name,
         status: r.ok ? 'SENT' : 'FAILED', providerId: r.id, error: r.error?.slice(0, 300),
       } }).catch(() => undefined);
-      if (r.ok) return ch;
+      if (r.ok) return { channel: ch as Channel | null, provider: provider.name, id: r.id, error: undefined as string | undefined };
+      lastError = r.error;
       this.log.warn(`${ch} to ${m.phone} failed: ${r.error}`);
     }
-    return null;
+    return { channel: null as Channel | null, provider: provider.name, id: undefined as string | undefined, error: lastError };
+  }
+
+  /** Admin "send test" button: a plain message on one channel or the normal order. */
+  async test(phone: string, channel?: Channel) {
+    const text = 'Rahelah test message. Your WhatsApp/SMS settings work.';
+    const r = await this.attempt({ phone, kind: 'update', text, vars: { '1': 'TEST', '2': 'Your WhatsApp/SMS settings work.' } }, channel);
+    return { ok: !!r.channel, channel: r.channel, provider: r.provider, id: r.id, error: r.error };
   }
 
   otp(phone: string, code: string, lang = 'en') {

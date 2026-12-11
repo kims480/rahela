@@ -59,7 +59,7 @@ class _LoginScreenState extends State<LoginScreen> {
   Widget build(BuildContext context) {
     final session = context.read<Session>();
     return Scaffold(
-      backgroundColor: W.navy,
+      backgroundColor: W.dark ? const Color(0xFF0D3D27) : const Color(0xFF176B43),
       body: SafeArea(
         child: ListView(padding: const EdgeInsets.all(24), children: [
           Row(children: [
@@ -80,7 +80,7 @@ class _LoginScreenState extends State<LoginScreen> {
           const SizedBox(height: 14),
           const Center(child: Text('Rahelah  |  راحلة', style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w700, letterSpacing: .3))),
           const SizedBox(height: 4),
-          const Center(child: Text('Freight across Oman', style: TextStyle(color: W.amber, fontSize: 13, fontWeight: FontWeight.w600))),
+          Center(child: Text('Freight across Oman', style: TextStyle(color: W.amber, fontSize: 13, fontWeight: FontWeight.w600))),
           const SizedBox(height: 40),
           Text(t('Sign in'), style: const TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.w600)),
           const SizedBox(height: 6),
@@ -100,7 +100,7 @@ class _LoginScreenState extends State<LoginScreen> {
             const SizedBox(height: 8),
             TextField(controller: _code, keyboardType: TextInputType.number, maxLength: 6,
                 decoration: const InputDecoration(counterText: '')),
-            if (_hint != null) Text(_hint!, style: const TextStyle(color: W.amber, fontSize: 12)),
+            if (_hint != null) Text(_hint!, style: TextStyle(color: W.amber, fontSize: 12)),
           ],
           const SizedBox(height: 24),
           FilledButton(

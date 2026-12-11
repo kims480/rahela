@@ -126,7 +126,7 @@ class _JobScreenState extends State<JobScreen> {
         Wrap(spacing: 8, runSpacing: 8, children: [
           for (var i = 0; i < _photos.length; i++)
             Container(width: 72, height: 72, decoration: BoxDecoration(color: const Color(0xFF23684D), borderRadius: BorderRadius.circular(10)),
-                child: const Icon(Icons.check, color: W.amber)),
+                child: Icon(Icons.check, color: W.amber)),
           InkWell(
             onTap: _busy ? null : _takePhoto,
             child: Container(width: 72, height: 72,
@@ -148,7 +148,7 @@ class _JobScreenState extends State<JobScreen> {
               const SizedBox(height: 8),
               TextField(controller: _note, decoration: const InputDecoration(labelText: 'Quantity / condition note')),
               const SizedBox(height: 10),
-              const Text('Receiver signature', style: TextStyle(fontSize: 12, color: W.muted)),
+              Text('Receiver signature', style: TextStyle(fontSize: 12, color: W.muted)),
               const SizedBox(height: 6),
               Container(
                 decoration: BoxDecoration(border: Border.all(color: W.line), borderRadius: BorderRadius.circular(10)),

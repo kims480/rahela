@@ -70,7 +70,7 @@ class _SignupScreenState extends State<SignupScreen> {
           Text(_type == 'SHIPPER'
               ? 'Request trucks right away. Payment terms are agreed with our team.'
               : 'Carriers are verified before receiving jobs. After sign-up, upload your CR, Naql card and insurance on the Rahelah carrier web portal.',
-              style: const TextStyle(color: W.muted, fontSize: 13)),
+              style: TextStyle(color: W.muted, fontSize: 13)),
           const SizedBox(height: 16),
           TextFormField(controller: _name, enabled: !_sent, decoration: dec('Your name'), validator: req),
           const SizedBox(height: 12),
@@ -92,7 +92,7 @@ class _SignupScreenState extends State<SignupScreen> {
           if (_sent) ...[
             const SizedBox(height: 12),
             TextFormField(controller: _code, keyboardType: TextInputType.number, maxLength: 6, decoration: dec('Verification code')),
-            if (_hint != null) Text(_hint!, style: const TextStyle(color: W.warn, fontSize: 12)),
+            if (_hint != null) Text(_hint!, style: TextStyle(color: W.warn, fontSize: 12)),
           ],
           const SizedBox(height: 20),
           FilledButton(style: amberButton(), onPressed: _busy ? null : _submit, child: Text(_sent ? t('Create account') : 'Send verification code')),

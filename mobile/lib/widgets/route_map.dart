@@ -75,9 +75,10 @@ class CorridorMap extends StatelessWidget {
       ),
       children: [
         ColorFiltered(
-          colorFilter: const ColorFilter.matrix(<double>[
-            .25, .55, .08, 0, 28, .25, .55, .08, 0, 28, .25, .55, .08, 0, 32, 0, 0, 0, 1, 0,
-          ]),
+          // Greyscale tiles; inverted and dimmed in the dark theme.
+          colorFilter: ColorFilter.matrix(W.dark
+              ? <double>[-.22, -.48, -.07, 0, 200, -.22, -.48, -.07, 0, 206, -.22, -.48, -.07, 0, 202, 0, 0, 0, 1, 0]
+              : <double>[.25, .55, .08, 0, 28, .25, .55, .08, 0, 28, .25, .55, .08, 0, 32, 0, 0, 0, 1, 0]),
           child: TileLayer(urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', userAgentPackageName: 'om.rahela.app'),
         ),
         PolylineLayer(polylines: [
@@ -87,11 +88,11 @@ class CorridorMap extends StatelessWidget {
           Marker(point: a, width: 18, height: 18, child: Container(decoration: BoxDecoration(
               color: Colors.white, shape: BoxShape.circle, border: Border.all(color: W.navy, width: 4)))),
           Marker(point: b, width: 40, height: 48, alignment: Alignment.topCenter,
-              child: const Icon(Icons.location_on, color: W.navy, size: 44)),
+              child: Icon(Icons.location_on, color: W.navy, size: 44)),
           Marker(point: mid, width: 54, height: 36, child: Container(
-            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12),
+            decoration: BoxDecoration(color: W.card, borderRadius: BorderRadius.circular(12),
                 boxShadow: const [BoxShadow(color: Color(0x26176B43), blurRadius: 10, offset: Offset(0, 3))]),
-            child: const Icon(Icons.local_shipping_rounded, color: W.navy, size: 22),
+            child: Icon(Icons.local_shipping_rounded, color: W.navy, size: 22),
           )),
         ]),
       ],

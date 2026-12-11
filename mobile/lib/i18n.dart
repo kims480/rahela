@@ -2,6 +2,10 @@ import 'package:flutter/widgets.dart';
 
 /// Lightweight English/Arabic strings. Add keys here as screens grow.
 const _ar = <String, String>{
+  'Appearance': 'المظهر',
+  'Light': 'فاتح',
+  'Dark': 'داكن',
+  'Same as phone': 'حسب إعداد الهاتف',
   'Car carrier': 'ناقلة سيارات',
   'Dyna': 'دينا',
   'up to 1.5 t': 'حتى 1.5 طن',

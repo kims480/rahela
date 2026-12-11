@@ -20,7 +20,7 @@ class BrandMark extends StatelessWidget {
         const SizedBox(width: 9),
         Text.rich(TextSpan(children: [
           TextSpan(text: 'Rahelah', style: TextStyle(color: color)),
-          const TextSpan(text: '.', style: TextStyle(color: W.amber)),
+          TextSpan(text: '.', style: TextStyle(color: W.amber)),
           if (suffix.isNotEmpty) TextSpan(text: ' $suffix', style: TextStyle(color: color.withValues(alpha: .7), fontWeight: FontWeight.w500)),
         ]), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700, letterSpacing: -.2)),
       ]);
@@ -66,7 +66,7 @@ class ShipmentCard extends StatelessWidget {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
                 Expanded(child: Text('${s.ref} · ${s.cargoLabel} ${s.weightT.toStringAsFixed(0)} t',
-                    style: const TextStyle(fontSize: 12, color: W.muted))),
+                    style: TextStyle(fontSize: 12, color: W.muted))),
                 StatusChip(s.status),
               ]),
               const SizedBox(height: 8),
@@ -80,8 +80,8 @@ class ShipmentCard extends StatelessWidget {
               const SizedBox(height: 8),
               Row(children: [
                 Expanded(child: Text([s.truckLabel, if (s.driverName != null) s.driverName].join(' · '),
-                    style: const TextStyle(fontSize: 12, color: W.muted))),
-                Text(dayTime(s.pickupAt), style: const TextStyle(fontSize: 12, color: W.muted)),
+                    style: TextStyle(fontSize: 12, color: W.muted))),
+                Text(dayTime(s.pickupAt), style: TextStyle(fontSize: 12, color: W.muted)),
               ]),
             ]),
           ),
@@ -108,7 +108,7 @@ class Timeline extends StatelessWidget {
                       shape: BoxShape.circle,
                       color: steps[i].$3 == 2 ? (dark ? W.amber : W.navy) : steps[i].$3 == 1 ? W.amber : null,
                       border: steps[i].$3 == 0 ? Border.all(color: const Color(0xFFC3CDD4), width: 2) : null,
-                      boxShadow: steps[i].$3 == 1 ? [const BoxShadow(color: W.warnSoft, spreadRadius: 4)] : null,
+                      boxShadow: steps[i].$3 == 1 ? [BoxShadow(color: W.warnSoft, spreadRadius: 4)] : null,
                     ),
                   ),
                   if (i < steps.length - 1) Expanded(child: Container(width: 2, color: dark ? const Color(0xFF2A4556) : W.line)),
@@ -139,7 +139,7 @@ class KV extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 5),
         child: Row(children: [
-          Expanded(child: Text(k, style: const TextStyle(fontSize: 13, color: W.muted))),
+          Expanded(child: Text(k, style: TextStyle(fontSize: 13, color: W.muted))),
           Text(v, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
         ]),
       );
@@ -176,7 +176,7 @@ class _LoaderState<T> extends State<Loader<T>> {
           if (snap.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
           if (snap.hasError) {
             return Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Text(snap.error is ApiException ? snap.error.toString() : 'Could not reach the server', style: const TextStyle(color: W.muted)),
+              Text(snap.error is ApiException ? snap.error.toString() : 'Could not reach the server', style: TextStyle(color: W.muted)),
               const SizedBox(height: 12),
               TextButton(onPressed: reload, child: const Text('Try again')),
             ]));
@@ -198,7 +198,7 @@ class TruckCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Stack(clipBehavior: Clip.none, children: [
         Material(
-          color: selected ? W.camelSoft : Colors.white,
+          color: selected ? W.camelSoft : W.card,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16),
               side: BorderSide(color: selected ? W.amber : W.line, width: selected ? 1.6 : 1)),
           child: InkWell(
@@ -212,7 +212,7 @@ class TruckCard extends StatelessWidget {
                 const SizedBox(height: 8),
                 Text(t(truckLabels[type] ?? type), maxLines: 1, overflow: TextOverflow.ellipsis,
                     style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: selected ? W.navy : W.ink)),
-                Text(t(truckCaps[type] ?? ''), style: const TextStyle(fontSize: 11, color: W.muted)),
+                Text(t(truckCaps[type] ?? ''), style: TextStyle(fontSize: 11, color: W.muted)),
               ]),
             ),
           ),

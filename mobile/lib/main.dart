@@ -13,18 +13,31 @@ import 'theme.dart';
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   final session = Session(Api())..restore();
+  loadThemeMode();
   runApp(ChangeNotifierProvider.value(value: session, child: const WaslApp()));
 }
 
 class WaslApp extends StatelessWidget {
   const WaslApp({super.key});
   @override
-  Widget build(BuildContext context) => ValueListenableBuilder<Locale>(
+  Widget build(BuildContext context) => ValueListenableBuilder<ThemeMode>(
+        valueListenable: themeMode,
+        builder: (_, mode, __) => ValueListenableBuilder<Locale>(
         valueListenable: L.locale,
         builder: (_, locale, __) => MaterialApp(
           title: 'Rahelah',
           debugShowCheckedModeBanner: false,
-          theme: buildTheme(),
+          theme: buildTheme(false),
+          darkTheme: buildTheme(true),
+          themeMode: mode,
+          builder: (context, child) {
+            final dark = Theme.of(context).brightness == Brightness.dark;
+            if (W.dark != dark) {
+              W.dark = dark;
+              WidgetsBinding.instance.addPostFrameCallback((_) => rebuildAll(context));
+            }
+            return child!;
+          },
           locale: locale,
           supportedLocales: const [Locale('en'), Locale('ar')],
           localizationsDelegates: const [
@@ -34,6 +47,7 @@ class WaslApp extends StatelessWidget {
           ],
           home: const _Root(),
         ),
+      ),
       );
 }
 

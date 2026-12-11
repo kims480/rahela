@@ -5,6 +5,7 @@ import { CompanyType, Role } from '@prisma/client';
 import { AuditService } from '../common/audit.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { MessagingService } from '../notifications/messaging.service';
+import { SettingsService } from '../settings/settings.service';
 import { createHash, randomInt } from 'crypto';
 import { AuthUser, CurrentUser, Public } from '../common/auth';
 import { PrismaService } from '../common/prisma.service';
@@ -36,10 +37,11 @@ const DEV_CODE = '123456';
 
 @Controller('auth')
 export class AuthController {
-  constructor(private prisma: PrismaService, private jwt: JwtService, private audit: AuditService, private notify: NotificationsService, private messaging: MessagingService) {}
+  constructor(private prisma: PrismaService, private jwt: JwtService, private audit: AuditService, private notify: NotificationsService, private messaging: MessagingService, private settings: SettingsService) {}
 
-  private get devMode() {
-    return process.env.OTP_DEV_MODE === 'true';
+  /** Demo codes (123456), switchable by admins under Settings. */
+  private async devMode() {
+    return (await this.settings.get('OTP_DEV_MODE')) === 'true';
   }
 
   @Public()
@@ -48,17 +50,18 @@ export class AuthController {
     const user = await this.prisma.user.findUnique({ where: { phone: dto.phone } });
     // Do not reveal whether the number is registered.
     const allowed = dto.purpose === 'register' ? !user : !!user?.active;
+    const dev = await this.devMode();
     if (allowed) {
-      const code = this.devMode ? DEV_CODE : String(randomInt(100000, 999999));
+      const code = dev ? DEV_CODE : String(randomInt(100000, 999999));
       await this.prisma.otpCode.create({
         data: { phone: dto.phone, codeHash: hash(code), expiresAt: new Date(Date.now() + 5 * 60_000) },
       });
-      if (!this.devMode) {
+      if (!dev) {
         const ok = await this.messaging.otp(dto.phone, code, user?.language);
         if (!ok) throw new BadRequestException('Could not send the code. Please try again shortly.');
       }
     }
-    return { sent: true, devHint: this.devMode ? `Use code ${DEV_CODE}` : undefined };
+    return { sent: true, devHint: dev ? `Use code ${DEV_CODE}` : undefined };
   }
 
   private async checkOtp(dto: VerifyOtpDto) {

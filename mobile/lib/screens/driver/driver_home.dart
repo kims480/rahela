@@ -141,7 +141,7 @@ class _DriverHomeState extends State<DriverHome> {
                             Text(s.acceptedQuote == null ? '—' : omr(s.acceptedQuote!.carrierCost),
                                 style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
                             InkWell(onTap: () => _accept(s, api), child: Padding(padding: const EdgeInsets.only(top: 4),
-                                child: Text(t('Accept'), style: const TextStyle(color: W.amber, fontWeight: FontWeight.w700, fontSize: 15)))),
+                                child: Text(t('Accept'), style: TextStyle(color: W.amber, fontWeight: FontWeight.w700, fontSize: 15)))),
                           ]),
                         ),
                     ]),

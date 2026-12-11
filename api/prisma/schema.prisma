@@ -344,3 +344,12 @@ model MessageLog {
 
   @@index([phone, createdAt])
 }
+
+/// Integration settings managed from the admin console. Secrets are encrypted.
+model Setting {
+  key         String   @id
+  value       String
+  secret      Boolean  @default(false)
+  updatedById String?
+  updatedAt   DateTime @updatedAt
+}

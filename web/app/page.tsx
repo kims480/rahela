@@ -24,14 +24,15 @@ const CARRIER = [
 ];
 
 export default function Home() {
-  const { t, lang, toggle } = useLang();
+  const { t, lang, toggle, dark, setTheme } = useLang();
   return (
     <div className="site">
       <header className="site-head">
-        <Link href="/" className="display" style={{ fontSize: 22, color: '#fff' }}>Rahelah<span style={{ color: 'var(--amber)' }}>.</span></Link>
+        <Link href="/" className="display" style={{ fontSize: 22, color: 'var(--on-brand)', display: 'flex', alignItems: 'center', gap: 10 }}><img src="/logo.png" alt="" width={36} height={36} style={{ borderRadius: 10 }} />Rahelah</Link>
         <nav className="site-nav" aria-label="Main">
           <a href="#how">{t('How it works')}</a><a href="#shippers">{t('For shippers')}</a><a href="#carriers">{t('For carriers')}</a><a href="#contact">{t('Contact us')}</a>
           <button className="link light" onClick={toggle}>{lang === 'ar' ? 'English' : 'العربية'}</button>
+          <button className="iconbtn" onClick={() => setTheme(dark ? 'light' : 'dark')} aria-label={dark ? 'Light theme' : 'Dark theme'}><span className="ms" aria-hidden="true">{dark ? 'light_mode' : 'dark_mode'}</span></button>
           <Link href="/login" className="btn ghost">{t('Sign in')}</Link>
           <Link href="/signup" className="btn amber small">{t('Request a truck')}</Link>
         </nav>
@@ -41,7 +42,7 @@ export default function Home() {
         <div className="hero-copy">
           <span className="eyebrow">Managed B2B freight · Oman</span>
           <h1>{t('Book verified trucks across Oman')}</h1>
-          <p>Flatbeds, trailers and rigid trucks for steel, building materials and industrial loads. One request, a fixed price, live milestones and digital proof of delivery.</p>
+          <p>Pickups, Dynas and car carriers for building materials, palletised goods, steel and vehicles. One request, a fixed price, live milestones and digital proof of delivery.</p>
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
             <Link href="/signup" className="btn amber">{t('Request a truck')}</Link>
             <Link href="/signup?as=carrier" className="btn ghost">Register your trucks</Link>
@@ -50,8 +51,8 @@ export default function Home() {
         </div>
         <div className="hero-card card" aria-label="Example quote">
           <span className="sub">Example quote · Barka → Sohar · 168 km</span>
-          <span className="display" style={{ fontSize: 34 }}>OMR 262.500</span>
-          <span className="sub">Flatbed 12 m · steel 18 t · incl. 5% VAT</span>
+          <span className="display" style={{ fontSize: 34 }}>OMR 167.045</span>
+          <span className="sub">Dyna · steel 6 t · incl. 5% VAT</span>
           <div className="calc" style={{ marginTop: 8 }}>
             <div><span>Arrival window</span><b>07:00–09:00</b></div>
             <div><span>Free loading time</span><b>2 h</b></div>
@@ -76,7 +77,7 @@ export default function Home() {
 
       <section id="carriers" className="band split alt">
         <div><span className="eyebrow dark">{t('For carriers')}</span><h2>More loads, paid on time</h2>
-          <p className="lead">For fleet companies and owner-operators with flatbeds, trailers and rigid trucks who want reliable B2B work.</p>
+          <p className="lead">For fleet companies and owner-operators with pickups, Dynas and car carriers who want reliable B2B work.</p>
           <Link href="/signup?as=carrier" className="btn primary">Register your fleet</Link></div>
         <div className="benefits">{CARRIER.map(([h, p]) => <div key={h} className="card benefit"><b>{h}</b><p>{p}</p></div>)}</div>
       </section>

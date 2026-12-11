@@ -7,19 +7,24 @@ import { useLang } from '../lib/i18n';
 
 export type Area = 'ops' | 'app' | 'carrier';
 
-const NAV: Record<Area, [string, string][]> = {
-  app: [['/app', 'Dashboard'], ['/app/new', 'New request'], ['/app/shipments', 'Shipments'], ['/app/invoices', 'Invoices']],
-  carrier: [['/carrier', 'Dashboard'], ['/carrier/jobs', 'Jobs'], ['/carrier/fleet', 'Fleet'], ['/carrier/drivers', 'Drivers'], ['/carrier/documents', 'Documents'], ['/carrier/payouts', 'Payouts']],
-  ops: [['/ops', 'Dispatch board'], ['/ops/live', 'Live shipments'], ['/ops/carriers', 'Carriers'], ['/ops/shippers', 'Shippers'], ['/ops/finance', 'Invoices & payouts'], ['/ops/reports', 'Reports'], ['/ops/staff', 'Staff & audit']],
+const NAV: Record<Area, [string, string, string][]> = {
+  app: [['/app', 'Dashboard', 'space_dashboard'], ['/app/new', 'New request', 'add_road'], ['/app/shipments', 'Shipments', 'local_shipping'], ['/app/invoices', 'Invoices', 'receipt_long']],
+  carrier: [['/carrier', 'Dashboard', 'space_dashboard'], ['/carrier/jobs', 'Jobs', 'work'], ['/carrier/fleet', 'Fleet', 'airport_shuttle'], ['/carrier/drivers', 'Drivers', 'badge'], ['/carrier/documents', 'Documents', 'description'], ['/carrier/payouts', 'Payouts', 'payments']],
+  ops: [['/ops', 'Dispatch board', 'dashboard'], ['/ops/live', 'Live shipments', 'route'], ['/ops/carriers', 'Carriers', 'local_shipping'], ['/ops/shippers', 'Shippers', 'apartment'], ['/ops/finance', 'Invoices & payouts', 'account_balance_wallet'], ['/ops/reports', 'Reports', 'monitoring'], ['/ops/staff', 'Staff & audit', 'manage_accounts']],
 };
 const ROLES: Record<Area, string[]> = { app: ['SHIPPER'], carrier: ['CARRIER_ADMIN'], ops: ['DISPATCHER', 'ADMIN'] };
-const SUFFIX: Record<Area, string> = { app: 'business', carrier: 'carrier', ops: 'ops' };
+const SUFFIX: Record<Area, string> = { app: 'Business', carrier: 'Carrier', ops: 'Operations' };
+
+export const Icon = ({ n, fill, className = '' }: { n: string; fill?: boolean; className?: string }) =>
+  <span className={`ms ${fill ? 'fill' : ''} ${className}`} aria-hidden="true">{n}</span>;
 
 export default function Shell({ area, title, sub, actions, children }: { area: Area; title: string; sub?: ReactNode; actions?: ReactNode; children: ReactNode | ((me: any) => ReactNode) }) {
   const path = usePathname();
   const router = useRouter();
-  const { t, lang, toggle } = useLang();
+  const { t, lang, toggle, dark, setTheme } = useLang();
   const [me, setMe] = useState<any>(null);
+  const [drawer, setDrawer] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
 
   useEffect(() => {
     if (!getToken()) { router.replace('/login'); return; }
@@ -27,33 +32,54 @@ export default function Shell({ area, title, sub, actions, children }: { area: A
       if (!ROLES[area].includes(u?.role)) router.replace(homeFor(u?.role)); else setMe(u);
     }).catch(() => router.replace('/login'));
   }, [router, area]);
+  useEffect(() => { setDrawer(false); }, [path]);
+  useEffect(() => {
+    const on = () => setScrolled(window.scrollY > 4);
+    window.addEventListener('scroll', on, { passive: true });
+    return () => window.removeEventListener('scroll', on);
+  }, []);
 
   if (!me) return null;
+  const nav = [...NAV[area], ...(area === 'ops' && me.role === 'ADMIN' ? [['/ops/settings', 'Settings', 'settings'] as [string, string, string]] : [])];
   const active = (href: string) => (href === `/${area}` ? path === href : path.startsWith(href));
+  const initials = String(me.name ?? '?').split(' ').map((w: string) => w[0]).slice(0, 2).join('').toUpperCase();
   return (
-    <div className="shell">
-      <aside className="side">
-        <Link href="/" className="brand" style={{ color: '#fff', padding: '0 10px 20px', display: 'block' }}>Rahelah<span style={{ color: 'var(--amber)' }}>.</span> {SUFFIX[area]}</Link>
-        {NAV[area].map(([href, label]) => <Link key={href} href={href} className={active(href) ? 'on' : ''}>{t(label)}</Link>)}
+    <div className={`shell ${drawer ? 'drawer' : ''}`}>
+      {drawer && <div className="scrim" onClick={() => setDrawer(false)} />}
+      <aside className="side" aria-label={t('Menu')}>
+        <Link href="/" className="brand"><img src="/logo.png" alt="" /><span>Rahelah<small>{t(SUFFIX[area])}</small></span></Link>
+        {nav.map(([href, label, icon]) => (
+          <Link key={href} href={href} className={`nav ${active(href) ? 'on' : ''}`} aria-current={active(href) ? 'page' : undefined}>
+            <Icon n={icon} /><span className="lbl-t">{t(label)}</span>
+          </Link>
+        ))}
         <div className="foot">
-          <b style={{ color: '#fff', fontSize: 13 }}>{me.company?.name ?? 'Rahelah operations'}</b><br />
-          {me.name}
-          <div style={{ marginTop: 10, display: 'flex', gap: 12 }}>
-            <a href="#" onClick={(e) => { e.preventDefault(); toggle(); }}>{lang === 'ar' ? 'English' : 'العربية'}</a>
-            <a href="#" onClick={(e) => { e.preventDefault(); setToken(null); router.replace('/login'); }}>{t('Sign out')}</a>
-          </div>
+          <span className="avatar">{initials}</span>
+          <span className="who" style={{ minWidth: 0 }}><b>{me.name}</b><br />{me.company?.name ?? t('Operations')}</span>
         </div>
       </aside>
-      <main className="main">
-        <div className="head">
-          <div><h1 style={{ fontSize: 26 }}>{title}</h1>{sub && <span className="sub">{sub}</span>}</div>
-          <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>{actions}<Bell /></div>
-        </div>
-        {me.company?.status === 'PENDING' && area === 'carrier' && (
-          <div className="banner">Your company is waiting for verification. Upload your documents so operations can approve you and start sending jobs.</div>
-        )}
-        {typeof children === 'function' ? children(me) : children}
-      </main>
+      <div className="content">
+        <header className={`topbar ${scrolled ? 'scrolled' : ''}`}>
+          <button className="iconbtn menu" aria-label={t('Menu')} onClick={() => setDrawer(true)}><Icon n="menu" /></button>
+          <div className="title">{title}</div>
+          <button className="iconbtn" onClick={toggle} aria-label={lang === 'ar' ? 'English' : 'العربية'} title={lang === 'ar' ? 'English' : 'العربية'}><Icon n="translate" /></button>
+          <button className="iconbtn" onClick={() => setTheme(dark ? 'light' : 'dark')} aria-label={t(dark ? 'Light theme' : 'Dark theme')} title={t(dark ? 'Light theme' : 'Dark theme')}><Icon n={dark ? 'light_mode' : 'dark_mode'} /></button>
+          <Bell />
+          <button className="iconbtn" onClick={() => { setToken(null); router.replace('/login'); }} aria-label={t('Sign out')} title={t('Sign out')}><Icon n="logout" className="flip" /></button>
+        </header>
+        <main className="main">
+          {(sub || actions) && (
+            <div className="head">
+              <span className="sub" style={{ flex: '1 1 320px' }}>{sub}</span>
+              {actions && <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>{actions}</div>}
+            </div>
+          )}
+          {me.company?.status === 'PENDING' && area === 'carrier' && (
+            <div className="banner"><Icon n="pending" />Your company is waiting for verification. Upload your documents so operations can approve you and start sending jobs.</div>
+          )}
+          {typeof children === 'function' ? children(me) : children}
+        </main>
+      </div>
     </div>
   );
 }
@@ -78,8 +104,8 @@ function Bell() {
   };
   return (
     <div ref={ref} style={{ position: 'relative' }}>
-      <button className="btn icon" aria-label={`${t('Notifications')} (${data.unread} unread)`} onClick={() => setOpen(!open)}>
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" /><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" /></svg>
+      <button className="iconbtn" aria-label={`${t('Notifications')} (${data.unread} unread)`} onClick={() => setOpen(!open)}>
+        <Icon n="notifications" fill={data.unread > 0} />
         {data.unread > 0 && <span className="dot">{data.unread}</span>}
       </button>
       {open && (

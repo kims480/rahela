@@ -37,16 +37,16 @@ class _ShipperHomeState extends State<ShipperHome> {
       bottomNavigationBar: NavigationBar(
         selectedIndex: _tab,
         height: 68,
-        backgroundColor: Colors.white,
-        surfaceTintColor: Colors.white,
+        backgroundColor: W.card,
+        surfaceTintColor: W.card,
         indicatorColor: W.navySoft,
         labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
         onDestinationSelected: (i) => setState(() => _tab = i),
         destinations: [
-          NavigationDestination(icon: const Icon(Icons.today_outlined), selectedIcon: const Icon(Icons.today, color: W.navy), label: t('Today')),
-          NavigationDestination(icon: const Icon(Icons.local_shipping_outlined), selectedIcon: const Icon(Icons.local_shipping, color: W.navy), label: t('Shipments')),
-          NavigationDestination(icon: const Icon(Icons.receipt_long_outlined), selectedIcon: const Icon(Icons.receipt_long, color: W.navy), label: t('Invoices')),
-          NavigationDestination(icon: const Icon(Icons.person_outline), selectedIcon: const Icon(Icons.person, color: W.navy), label: t('Account')),
+          NavigationDestination(icon: const Icon(Icons.today_outlined), selectedIcon: Icon(Icons.today, color: W.navy), label: t('Today')),
+          NavigationDestination(icon: const Icon(Icons.local_shipping_outlined), selectedIcon: Icon(Icons.local_shipping, color: W.navy), label: t('Shipments')),
+          NavigationDestination(icon: const Icon(Icons.receipt_long_outlined), selectedIcon: Icon(Icons.receipt_long, color: W.navy), label: t('Invoices')),
+          NavigationDestination(icon: const Icon(Icons.person_outline), selectedIcon: Icon(Icons.person, color: W.navy), label: t('Account')),
         ],
       ),
     );
@@ -125,7 +125,7 @@ class _TodayState extends State<_Today> {
           child: ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 28), children: [
             CalmHeader(overline: context.read<Session>().isDemo ? '${t('Demo')} · ${dateTitle()}' : dateTitle(), title: t('Today'), actions: [
               HeaderIcon(Icons.add_rounded, onTap: widget.onNew),
-              const NotificationBell(color: W.navy),
+              NotificationBell(color: W.navy),
             ]),
             for (final s in recentDone)
               QuietLine(L.isAr
@@ -190,7 +190,7 @@ class _TodayState extends State<_Today> {
         if (quoted.length > 1)
           Padding(padding: const EdgeInsets.fromLTRB(58, 0, 20, 4),
               child: Text(L.isAr ? 'و${quoted.length - 1} عروض أخرى في الشحنات' : '${quoted.length - 1} more quotes in Shipments',
-                  style: const TextStyle(fontSize: 13, color: W.muted))),
+                  style: TextStyle(fontSize: 13, color: W.muted))),
       ],
       secondary: t('Decline'),
       primary: t('Approve & book'),
@@ -249,7 +249,7 @@ class _ShipmentsState extends State<_Shipments> {
           onRefresh: reload,
           child: ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 28), children: [
             CalmHeader(overline: L.isAr ? '${open.length} مفتوحة' : '${open.length} open', title: t('Shipments')),
-            if (list.isEmpty) Padding(padding: const EdgeInsets.all(20), child: Text(t('No shipments yet'), style: const TextStyle(color: W.muted))),
+            if (list.isEmpty) Padding(padding: const EdgeInsets.all(20), child: Text(t('No shipments yet'), style: TextStyle(color: W.muted))),
             if (open.isNotEmpty) ...[
               SectionTitle(t('Open')),
               Group(children: [for (final s in open) row(s)]),
@@ -329,7 +329,7 @@ class _InvoicesState extends State<_Invoices> {
                     icon: Icons.receipt_long_outlined, iconColor: W.navy, title: omr(double.parse('${i['total']}')),
                     sentence: pending(i) ? '${route(i)} · ${t('transfer being confirmed')}' : '${route(i)} · ${t('due')} ${due(i)}',
                     trailingWidget: pending(i) ? null : TextButton(onPressed: () => _pay(i),
-                        child: Text(t('Pay'), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16, color: W.navy))),
+                        child: Text(t('Pay'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16, color: W.navy))),
                   ),
               ]),
             ],
@@ -359,7 +359,11 @@ class _Account extends StatelessWidget {
       Group(children: [
         Row2(icon: Icons.phone_outlined, title: t('Mobile number'), sentence: '${s.user?['phone'] ?? ''}'),
         Row2(icon: Icons.translate, title: t('Language'), sentence: L.isAr ? 'العربية' : 'English', onTap: L.toggle,
-            trailingWidget: const Icon(Icons.chevron_right, color: W.muted)),
+            trailingWidget: Icon(Icons.chevron_right, color: W.muted)),
+        Row2(icon: W.dark ? Icons.dark_mode_outlined : Icons.light_mode_outlined, title: t('Appearance'),
+            sentence: t(switch (themeMode.value) { ThemeMode.light => 'Light', ThemeMode.dark => 'Dark', _ => 'Same as phone' }),
+            onTap: () => setThemeMode(switch (themeMode.value) { ThemeMode.system => ThemeMode.light, ThemeMode.light => ThemeMode.dark, _ => ThemeMode.system }),
+            trailingWidget: Icon(Icons.chevron_right, color: W.muted)),
       ]),
       const SizedBox(height: 16),
       Group(children: [

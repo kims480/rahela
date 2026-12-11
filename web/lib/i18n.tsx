@@ -10,19 +10,36 @@ const AR: Record<string, string> = {
   'Dispatch board': 'لوحة التوزيع', 'Live shipments': 'الشحنات المباشرة', 'Carriers': 'شركات النقل', 'Shippers': 'الشاحنون',
   'Invoices & payouts': 'الفواتير والمدفوعات', 'Reports': 'التقارير', 'Staff & audit': 'الموظفون والسجل',
   'Mark all read': 'تحديد الكل كمقروء', 'No notifications': 'لا توجد إشعارات',
+  'Settings': 'الإعدادات', 'Light theme': 'الوضع الفاتح', 'Dark theme': 'الوضع الداكن', 'Menu': 'القائمة', 'Operations': 'العمليات', 'Business': 'الأعمال', 'Carrier': 'شركة النقل',
 };
 
 type Lang = 'en' | 'ar';
-const Ctx = createContext<{ lang: Lang; toggle: () => void; t: (s: string) => string }>({ lang: 'en', toggle: () => {}, t: (s) => s });
+export type Theme = 'light' | 'dark' | 'system';
+type CtxT = { lang: Lang; toggle: () => void; t: (s: string) => string; theme: Theme; setTheme: (t: Theme) => void; dark: boolean };
+const Ctx = createContext<CtxT>({ lang: 'en', toggle: () => {}, t: (s) => s, theme: 'system', setTheme: () => {}, dark: false });
+
+/** Runs before first paint (see layout.tsx) so the page never flashes the wrong theme. */
+export const THEME_SCRIPT = `(function(){try{var t=localStorage.getItem('rahelah_theme')||'system';var d=t==='dark'||(t==='system'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.dataset.theme=d?'dark':'light';var l=localStorage.getItem('wasl_lang');if(l==='ar'){document.documentElement.lang='ar';document.documentElement.dir='rtl';}}catch(e){}})();`;
 
 export function LangProvider({ children }: { children: ReactNode }) {
   const [lang, setLang] = useState<Lang>('en');
-  useEffect(() => { const l = localStorage.getItem('wasl_lang'); if (l === 'ar') setLang('ar'); }, []);
+  const [theme, setThemeState] = useState<Theme>('system');
+  const [sysDark, setSysDark] = useState(false);
+  useEffect(() => {
+    const l = localStorage.getItem('wasl_lang'); if (l === 'ar') setLang('ar');
+    const t = localStorage.getItem('rahelah_theme') as Theme | null; if (t) setThemeState(t);
+    const mq = matchMedia('(prefers-color-scheme: dark)'); setSysDark(mq.matches);
+    const on = (e: MediaQueryListEvent) => setSysDark(e.matches); mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  }, []);
   useEffect(() => {
     document.documentElement.lang = lang;
     document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
     localStorage.setItem('wasl_lang', lang);
   }, [lang]);
-  return <Ctx.Provider value={{ lang, toggle: () => setLang(lang === 'ar' ? 'en' : 'ar'), t: (s) => (lang === 'ar' ? AR[s] ?? s : s) }}>{children}</Ctx.Provider>;
+  const dark = theme === 'dark' || (theme === 'system' && sysDark);
+  useEffect(() => { document.documentElement.dataset.theme = dark ? 'dark' : 'light'; }, [dark]);
+  const setTheme = (t: Theme) => { setThemeState(t); localStorage.setItem('rahelah_theme', t); };
+  return <Ctx.Provider value={{ lang, toggle: () => setLang(lang === 'ar' ? 'en' : 'ar'), t: (s) => (lang === 'ar' ? AR[s] ?? s : s), theme, setTheme, dark }}>{children}</Ctx.Provider>;
 }
 export const useLang = () => useContext(Ctx);

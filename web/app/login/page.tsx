@@ -28,7 +28,7 @@ export default function Login() {
   return (
     <div className="login">
       <form className="box" onSubmit={submit}>
-        <Link href="/" className="display" style={{ fontSize: 22, color: 'var(--ink)' }}>Rahelah<span style={{ color: 'var(--amber)' }}>.</span></Link>
+        <Link href="/" className="display" style={{ fontSize: 22, color: 'var(--md-on-surface)', display: 'flex', alignItems: 'center', gap: 10 }}><img src="/logo.png" alt="" width={40} height={40} style={{ borderRadius: 12 }} />Rahelah</Link>
         <h2 style={{ fontSize: 22 }}>Sign in</h2>
         <span className="sub">Shippers, carriers and the operations team all sign in here.</span>
         {otp.fields()}

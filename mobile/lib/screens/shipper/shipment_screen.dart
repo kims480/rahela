@@ -43,14 +43,14 @@ class _ShipmentScreenState extends State<ShipmentScreen> {
         final q = s.openQuote;
         final canCancel = const ['REQUESTED', 'QUOTED', 'BOOKED', 'ASSIGNED'].contains(s.status);
         return Scaffold(
-          appBar: AppBar(backgroundColor: W.bg, surfaceTintColor: W.bg, title: Text(s.ref, style: const TextStyle(fontSize: 15, color: W.muted))),
+          appBar: AppBar(backgroundColor: W.bg, surfaceTintColor: W.bg, title: Text(s.ref, style: TextStyle(fontSize: 15, color: W.muted))),
           body: RefreshIndicator(
             onRefresh: reload,
             child: ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 32), children: [
               CalmHeader(overline: '${s.cargoLabel} · ${s.weightT.toStringAsFixed(0)} t · ${s.truckLabel}', title: s.route),
               if (s.status != 'QUOTED') Padding(
                 padding: const EdgeInsets.fromLTRB(4, 0, 4, 14),
-                child: Text(shipmentSentence(s), style: const TextStyle(fontSize: 16, color: W.ink, height: 1.35)),
+                child: Text(shipmentSentence(s), style: TextStyle(fontSize: 16, color: W.ink, height: 1.35)),
               ),
               if (s.status == 'QUOTED' && q != null) ..._quote(s, q, api) else ..._journey(s),
               if (s.status == 'DELIVERED') ...[const SizedBox(height: 12), _RateCard(s: s, onRated: () => setState(() => _v++))],
@@ -68,7 +68,7 @@ class _ShipmentScreenState extends State<ShipmentScreen> {
                   padding: const EdgeInsets.only(top: 18),
                   child: Center(child: TextButton(
                     onPressed: _busy ? null : () => _confirmCancel(s.id),
-                    child: Text(t('Cancel shipment'), style: const TextStyle(color: W.muted, fontWeight: FontWeight.w600)),
+                    child: Text(t('Cancel shipment'), style: TextStyle(color: W.muted, fontWeight: FontWeight.w600)),
                   )),
                 ),
             ]),
@@ -104,7 +104,7 @@ class _ShipmentScreenState extends State<ShipmentScreen> {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(omr(q.total), style: const TextStyle(fontSize: 34, fontWeight: FontWeight.w700, letterSpacing: -.6)),
                 Text(L.isAr ? 'سعر ثابت شامل ضريبة ٥٪. بدون رسوم مفاجئة.' : 'Fixed price including 5% VAT. No surprise charges.',
-                    style: const TextStyle(fontSize: 13.5, color: W.muted)),
+                    style: TextStyle(fontSize: 13.5, color: W.muted)),
                 const SizedBox(height: 14),
                 _sentence(Icons.schedule_rounded, L.isAr
                     ? 'تصل الشاحنة بين ${hm(q.arrivalFrom)} و${hm(q.arrivalTo)}، ${dayTime(q.arrivalFrom).split(' · ').first}.'
@@ -156,10 +156,10 @@ class _ShipmentScreenState extends State<ShipmentScreen> {
           rows: [
             Row2(icon: Icons.person_outline, iconColor: W.navy, title: s.driverName!, sentence: '${s.carrierName ?? ''} · ${s.truckLabel}',
                 trailingWidget: s.status == 'DELIVERED' ? null : IconButton.filled(
-                  style: IconButton.styleFrom(backgroundColor: W.navy),
+                  style: IconButton.styleFrom(backgroundColor: W.navy, foregroundColor: W.onNavy),
                   tooltip: t('Call driver'),
                   onPressed: () => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${t('Call driver')} ${s.driverPhone ?? ''}'))),
-                  icon: const Icon(Icons.phone, color: Colors.white, size: 20),
+                  icon: Icon(Icons.phone, color: W.onNavy, size: 20),
                 )),
           ],
         ),
@@ -167,7 +167,7 @@ class _ShipmentScreenState extends State<ShipmentScreen> {
         const SizedBox(height: 12),
         Container(
           padding: const EdgeInsets.fromLTRB(18, 10, 18, 10),
-          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
+          decoration: BoxDecoration(color: W.card, borderRadius: BorderRadius.circular(20)),
           child: CalmSteps([
             for (var i = 0; i < steps.length; i++)
               (t(steps[i].$2), ev[steps[i].$1] == null ? null : whenLabel(ev[steps[i].$1]!.at),
@@ -194,7 +194,7 @@ class _RateCardState extends State<_RateCard> {
   Widget build(BuildContext context) {
     final rated = widget.s.rating;
     return Container(
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
+      decoration: BoxDecoration(color: W.card, borderRadius: BorderRadius.circular(20)),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -222,7 +222,7 @@ class _RateCardState extends State<_RateCard> {
               child: const Text('Submit rating'),
             ),
           ] else if (widget.s.ratingComment != null)
-            Text('“${widget.s.ratingComment}”', style: const TextStyle(color: W.muted)),
+            Text('“${widget.s.ratingComment}”', style: TextStyle(color: W.muted)),
         ]),
       ),
     );
