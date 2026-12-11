@@ -54,14 +54,14 @@ export class NotificationsService {
     const carrier = (roles?: Role[]) => this.usersOf(s.carrierId, roles);
     switch (status) {
       case S.REQUESTED:
-        return this.send(await this.staff(), `New request ${s.ref}`, `${route}, needs a quote`, `/ops?select=${s.id}`);
+        return this.send(await this.staff(), `New request ${s.ref}`, `${route}, needs a quote`, `/ops/dispatch?select=${s.id}`);
       case S.QUOTED: {
         const to = await shipper();
         await this.send(to, 'Your quote is ready', `${s.ref} ${route}. Review and approve to book.`, link);
         return this.text(to, s.ref, `Your quote for ${route} is ready. Open the app to approve it.`, `عرض السعر لرحلة ${route} جاهز. افتح التطبيق للموافقة.`);
       }
       case S.BOOKED: {
-        await this.send(await this.staff(), `Quote accepted ${s.ref}`, `${route} is booked`, `/ops?select=${s.id}`);
+        await this.send(await this.staff(), `Quote accepted ${s.ref}`, `${route} is booked`, `/ops/dispatch?select=${s.id}`);
         const to = await carrier([Role.DRIVER, Role.CARRIER_ADMIN]);
         await this.send(to, `New job offer ${s.ref}`, `${route}. Accept it in the app.`, `/jobs/${s.id}`);
         return this.text(to, s.ref, `New job offer ${route}. Accept it in the app.`, `عرض مهمة جديد ${route}. اقبله من التطبيق.`);

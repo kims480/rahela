@@ -191,6 +191,51 @@ export class OpsController {
     return this.prisma.payout.findMany({ include: { carrier: { select: { name: true } }, shipment: { select: { ref: true } } }, orderBy: { scheduledOn: 'asc' } });
   }
 
+  /** Executive dashboard: KPIs, trends, funnel, lanes, fleet mix and daily activity in one call. */
+  @Get('dashboard')
+  async dashboard() {
+    const day = 86_400_000;
+    const now = new Date();
+    const since84 = new Date(now.getTime() - 83 * day); since84.setHours(0, 0, 0, 0);
+    const since30 = new Date(now.getTime() - 30 * day);
+    const [kpis, reports, recent, mix, waitingQuote, awaitingShipper, carriers, shippers] = await Promise.all([
+      this.kpis(), this.reports(),
+      this.prisma.shipment.findMany({ where: { createdAt: { gte: since84 } }, select: { createdAt: true, updatedAt: true, status: true } }),
+      this.prisma.shipment.groupBy({ by: ['truckType'], _count: { _all: true }, where: { createdAt: { gte: new Date(now.getTime() - 183 * day) }, status: { not: 'CANCELLED' } } }),
+      this.prisma.shipment.count({ where: { status: 'REQUESTED' } }),
+      this.prisma.shipment.count({ where: { status: 'QUOTED' } }),
+      this.prisma.company.count({ where: { type: 'CARRIER', status: 'APPROVED' } }),
+      this.prisma.company.count({ where: { type: 'SHIPPER' } }),
+    ]);
+    // Daily requests and deliveries for the last 12 weeks.
+    const daily = new Map<string, { date: string; requests: number; delivered: number }>();
+    for (let i = 0; i < 84; i++) {
+      const d = new Date(since84.getTime() + i * day);
+      const k = d.toISOString().slice(0, 10);
+      daily.set(k, { date: k, requests: 0, delivered: 0 });
+    }
+    const ORDER = ['REQUESTED', 'QUOTED', 'BOOKED', 'ASSIGNED', 'AT_PICKUP', 'LOADED', 'IN_TRANSIT', 'AT_DROPOFF', 'DELIVERED'];
+    const funnel = { requested: 0, quoted: 0, booked: 0, delivered: 0 };
+    for (const s of recent) {
+      const a = daily.get(s.createdAt.toISOString().slice(0, 10)); if (a) a.requests++;
+      if (s.status === 'DELIVERED') { const b = daily.get(s.updatedAt.toISOString().slice(0, 10)); if (b) b.delivered++; }
+      if (s.createdAt >= since30) {
+        const i = ORDER.indexOf(s.status);
+        funnel.requested++;
+        if (i >= 1) funnel.quoted++;
+        if (i >= 2) funnel.booked++;
+        if (i >= 8) funnel.delivered++;
+      }
+    }
+    const lanes = reports.lanes.map((l) => { const [from, to] = l.lane.split(' → '); return { from, to, jobs: l.jobs, gmv: Math.round(l.gmv * 1000) / 1000 }; });
+    return {
+      kpis, months: reports.months, lanes, funnel,
+      truckMix: mix.map((m) => ({ type: m.truckType, jobs: m._count._all })).sort((a, b) => b.jobs - a.jobs),
+      daily: [...daily.values()],
+      now: { moving: kpis.live, waitingQuote, awaitingShipper, carriers, shippers },
+    };
+  }
+
   /** Operations KPIs from the strategy report's dashboard. */
   @Get('kpis')
   async kpis() {

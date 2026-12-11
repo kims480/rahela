@@ -11,7 +11,7 @@ export type Area = 'ops' | 'app' | 'carrier';
 const NAV: Record<Area, [string, string, string][]> = {
   app: [['/app', 'Dashboard', 'space_dashboard'], ['/app/new', 'New request', 'add_road'], ['/app/shipments', 'Shipments', 'local_shipping'], ['/app/invoices', 'Invoices', 'receipt_long']],
   carrier: [['/carrier', 'Dashboard', 'space_dashboard'], ['/carrier/jobs', 'Jobs', 'work'], ['/carrier/fleet', 'Fleet', 'airport_shuttle'], ['/carrier/drivers', 'Drivers', 'badge'], ['/carrier/documents', 'Documents', 'description'], ['/carrier/payouts', 'Payouts', 'payments']],
-  ops: [['/ops', 'Dispatch board', 'dashboard'], ['/ops/live', 'Live shipments', 'route'], ['/ops/carriers', 'Carriers', 'local_shipping'], ['/ops/shippers', 'Shippers', 'apartment'], ['/ops/finance', 'Invoices & payouts', 'account_balance_wallet'], ['/ops/reports', 'Reports', 'monitoring'], ['/ops/staff', 'Staff & audit', 'manage_accounts']],
+  ops: [['/ops', 'Overview', 'insights'], ['/ops/dispatch', 'Dispatch board', 'dashboard'], ['/ops/live', 'Live shipments', 'route'], ['/ops/carriers', 'Carriers', 'local_shipping'], ['/ops/shippers', 'Shippers', 'apartment'], ['/ops/finance', 'Invoices & payouts', 'account_balance_wallet'], ['/ops/reports', 'Reports', 'monitoring'], ['/ops/staff', 'Staff & audit', 'manage_accounts']],
 };
 const ROLES: Record<Area, string[]> = { app: ['SHIPPER'], carrier: ['CARRIER_ADMIN'], ops: ['DISPATCHER', 'ADMIN'] };
 const SUFFIX: Record<Area, string> = { app: 'Business', carrier: 'Carrier', ops: 'Operations' };
@@ -132,6 +132,7 @@ function Bell() {
 function webLink(link: string) {
   if (link.startsWith('/shipments/')) return `/app${link}`;
   if (link.startsWith('/jobs/')) return '/carrier/jobs';
+  if (link.startsWith('/ops?')) return link.replace('/ops?', '/ops/dispatch?');
   return link;
 }
 

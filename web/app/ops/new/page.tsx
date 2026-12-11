@@ -11,7 +11,7 @@ export default function OpsNew() {
   useEffect(() => { api('/ops/shippers').then(setShippers); }, []);
   return (
     <Shell area="ops" title="New manual RFQ" sub="For orders that arrive by phone or WhatsApp. The shipper sees it in their app.">
-      {shippers && <RequestForm shippers={shippers} onCreated={() => router.push('/ops')} />}
+      {shippers && <RequestForm shippers={shippers} onCreated={() => router.push('/ops/dispatch')} />}
     </Shell>
   );
 }
