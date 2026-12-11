@@ -5,6 +5,7 @@ import { AuthUser } from '../common/auth';
 import { priceQuote } from '../common/pricing';
 import { PrismaService } from '../common/prisma.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { ComplianceService } from '../compliance/compliance.service';
 import { WaybillService } from '../waybill/waybill.service';
 
 /** Allowed status moves. Anything else is rejected. */
@@ -52,7 +53,7 @@ const addDays = (d: Date, n: number) => new Date(d.getTime() + n * 86_400_000);
 
 @Injectable()
 export class ShipmentsService {
-  constructor(private waybill: WaybillService, private prisma: PrismaService, private audit: AuditService, private notify: NotificationsService) {}
+  constructor(private compliance: ComplianceService, private waybill: WaybillService, private prisma: PrismaService, private audit: AuditService, private notify: NotificationsService) {}
 
   async get(id: string, user: AuthUser) {
     const s = await this.prisma.shipment.findUnique({ where: { id }, include: shipmentInclude });
@@ -196,6 +197,7 @@ export class ShipmentsService {
     if (!carrier || carrier.type !== 'CARRIER' || carrier.status !== 'APPROVED') {
       throw new BadRequestException('Carrier must be an approved carrier company');
     }
+    await this.compliance.enforce({ carrierId: carrier.id });
     const p = priceQuote(input.carrierCost, input.takeRate);
     await this.prisma.$transaction(async (tx) => {
       await tx.quote.updateMany({ where: { shipmentId: id, status: 'SENT' }, data: { status: 'EXPIRED' } });
@@ -219,6 +221,7 @@ export class ShipmentsService {
     if (!driver || driver.role !== Role.DRIVER || driver.companyId !== s.carrierId) throw new BadRequestException('Driver must belong to the booked carrier');
     if (!vehicle || vehicle.carrierId !== s.carrierId) throw new BadRequestException('Vehicle must belong to the booked carrier');
     if (vehicle.truckType !== s.truckType) throw new BadRequestException(`Vehicle type ${vehicle.truckType} does not match requested ${s.truckType}`);
+    await this.compliance.enforce({ carrierId: s.carrierId, vehicleId, driverId });
     await this.move(id, S.ASSIGNED, u.sub, { note: `${driver.name} · ${vehicle.plate}` }, { driverId, vehicleId });
     return this.get(id, u);
   }

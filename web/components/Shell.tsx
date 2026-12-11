@@ -2,7 +2,7 @@
 import FeedbackDialog from './FeedbackDialog';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { ReactNode, useEffect, useRef, useState } from 'react';
+import { Fragment, ReactNode, useEffect, useRef, useState } from 'react';
 import { api, getToken, homeFor, setToken, when } from '../lib/api';
 import { useLang } from '../lib/i18n';
 import { noteText } from '../lib/notes';
@@ -45,8 +45,10 @@ export default function Shell({ area, title, sub, actions, children }: { area: A
   }, []);
 
   if (!me) return null;
-  const nav = [...NAV[area], ...(area === 'ops' && me.role === 'ADMIN' ? ([['/ops/data', 'Data manager', 'database'], ['/ops/integrations', 'Integrations & API', 'hub'], ['/ops/settings', 'Settings', 'settings']] as [string, string, string][]) : [])];
-  const active = (href: string) => (href === `/${area}` ? path === href : path.startsWith(href));
+  const nav = [...NAV[area], ...(area === 'ops' && me.role === 'ADMIN' ? ([['/ops/data', 'Data manager', 'database'], ['/ops/integrations', 'Integrations & API', 'hub'], ['/ops/mtcit', 'Policies', 'gavel'], ['/ops/mtcit/registrations', 'Registrations', 'verified'], ['/ops/settings', 'Settings', 'settings']] as [string, string, string][]) : [])];
+  // The longest matching entry wins, so /ops/mtcit/registrations does not also light up /ops/mtcit.
+  const best = nav.map(([h]) => h).filter((h) => (h === `/${area}` ? path === h : path === h || path.startsWith(`${h}/`))).sort((a, b) => b.length - a.length)[0];
+  const active = (href: string) => href === best;
   const initials = String(me.name ?? '?').split(' ').map((w: string) => w[0]).slice(0, 2).join('').toUpperCase();
   return (
     <div className={`shell ${drawer ? 'drawer' : ''}`}>
@@ -54,11 +56,13 @@ export default function Shell({ area, title, sub, actions, children }: { area: A
       {drawer && <div className="scrim" onClick={() => setDrawer(false)} />}
       <aside className="side" aria-label={t('Menu')}>
         <Link href="/" className="brand"><img src="/logo.png" alt="" /><span>{t('Rahelah')}<small>{t(SUFFIX[area])}</small></span></Link>
-        {nav.map(([href, label, icon]) => (
-          <Link key={href} href={href} className={`nav ${active(href) ? 'on' : ''}`} aria-current={active(href) ? 'page' : undefined}>
+        {nav.map(([href, label, icon]) => (<Fragment key={href}>
+          {href === '/ops/mtcit' && <div className="nav-group">{t('MTCIT')}</div>}
+          <Link href={href} className={`nav ${active(href) ? 'on' : ''}`} aria-current={active(href) ? 'page' : undefined}>
             <Icon n={icon} /><span className="lbl-t">{t(label)}</span>
           </Link>
-        ))}
+          {href === '/ops/mtcit/registrations' && <div className="nav-sep" />}
+        </Fragment>))}
         <button type="button" className="foot" onClick={() => setAccount(true)} title={t('Sign-in and security')}>
           <span className="avatar">{initials}</span>
           <span className="who" style={{ minWidth: 0, textAlign: 'start' }}><b>{me.name}</b><br />{me.company?.name ?? t('Operations')}</span>

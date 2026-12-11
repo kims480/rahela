@@ -18,6 +18,7 @@ const STATE: Record<string, Record<string, [string, string]>> = {
   email: { ready: ['Ready', 'ok'], off: ['Not set up', 'muted'] },
   github: { on: ['Sending', 'ok'], incomplete: ['Needs token', 'warn'], off: ['Off', 'muted'] },
   naql: { on: ['Registering on Naql', 'ok'], incomplete: ['Needs details', 'warn'], off: ['Rahelah numbers only', 'muted'] },
+  mtcit: { block: ['Blocking expired records', 'ok'], warn: ['Warn only', 'warn'], off: ['Off', 'muted'] },
 };
 const PROVIDER: Record<string, string> = { twilio: 'Twilio', meta: 'Meta', infobip: 'Infobip', vonage: 'Vonage', unifonic: 'Unifonic', http: 'the local gateway' };
 const SOURCE: Record<string, string> = { saved: 'Saved here', server: 'From server file', default: 'Default', unset: '' };

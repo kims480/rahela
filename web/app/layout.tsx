@@ -1,3 +1,7 @@
+import '@fontsource-variable/inter';
+import '@fontsource-variable/readex-pro';
+import '@fontsource-variable/alexandria';
+import 'material-symbols/rounded.css';
 import './globals.css';
 import 'leaflet/dist/leaflet.css';
 import type { Metadata, Viewport } from 'next';

@@ -125,6 +125,15 @@ export const GROUPS: Group[] = [
     ],
   },
   {
+    id: 'mtcit', title: 'MTCIT compliance', ready: true,
+    description: 'Ministerial Decision 114/2021. Choose how expired or missing carrier licences, contracts, vehicle operating cards and driver training are handled when quoting and assigning.',
+    fields: [
+      { key: 'MTCIT_ENFORCEMENT', label: 'Expired or missing provider records', type: 'select', options: [['warn', 'Warn only (show on MTCIT > Policies)'], ['block', 'Block quotes and assignments'], ['off', 'Off']] },
+      { key: 'MTCIT_DOC_FEE', label: 'Government fee per transport document (OMR)', type: 'text', placeholder: '1.000' },
+      { key: 'HOSTING_IN_OMAN', label: 'Production data hosted in Oman', type: 'select', options: [['no', 'No'], ['yes', 'Yes, approved Oman data centre']] },
+    ],
+  },
+  {
     id: 'push', title: 'Push notifications', ready: false,
     description: 'Firebase Cloud Messaging for app notifications. Saved now, used once push is switched on in the app.',
     fields: [
@@ -136,7 +145,7 @@ export const GROUPS: Group[] = [
 
 export const FIELDS = new Map(GROUPS.flatMap((g) => g.fields.map((f) => [f.key, f] as const)));
 const DEFAULTS: Record<string, string> = {
-  MESSAGING_CHANNELS: 'whatsapp,sms', SMSGW_METHOD: 'POST', SMTP_PORT: '587', COMPANY_LEGAL_NAME: 'Rahelah', COMPANY_ADDRESS: 'Muscat, Sultanate of Oman', GITHUB_ISSUES: 'off', NAQL_MODE: 'off', GITHUB_REPO: 'kims480/rahela', GITHUB_LABELS: 'bug,from-app', META_GRAPH_VERSION: 'v21.0', OTP_DEV_MODE: 'false', PAYMENT_PROVIDER: 'demo', THAWANI_ENV: 'uat',
+  MESSAGING_CHANNELS: 'whatsapp,sms', SMSGW_METHOD: 'POST', SMTP_PORT: '587', COMPANY_LEGAL_NAME: 'Rahelah', COMPANY_ADDRESS: 'Muscat, Sultanate of Oman', GITHUB_ISSUES: 'off', NAQL_MODE: 'off', MTCIT_ENFORCEMENT: 'warn', MTCIT_DOC_FEE: '1.000', HOSTING_IN_OMAN: 'no', GITHUB_REPO: 'kims480/rahela', GITHUB_LABELS: 'bug,from-app', META_GRAPH_VERSION: 'v21.0', OTP_DEV_MODE: 'false', PAYMENT_PROVIDER: 'demo', THAWANI_ENV: 'uat',
 };
 
 @Injectable()

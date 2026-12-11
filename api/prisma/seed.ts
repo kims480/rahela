@@ -9,7 +9,7 @@ const at = (days: number, hour = 8) => { const d = new Date(Date.now() + days * 
 
 async function main() {
   await prisma.$transaction([
-    prisma.shipmentCharge.deleteMany(), prisma.locationPing.deleteMany(), prisma.apiCall.deleteMany(), prisma.apiClient.deleteMany(),
+    prisma.shipmentCharge.deleteMany(), prisma.registrationDocument.deleteMany(), prisma.registration.deleteMany(), prisma.compliancePolicy.deleteMany(), prisma.locationPing.deleteMany(), prisma.apiCall.deleteMany(), prisma.apiClient.deleteMany(),
     prisma.auditLog.deleteMany(), prisma.notification.deleteMany(), prisma.device.deleteMany(), prisma.payment.deleteMany(), prisma.payout.deleteMany(), prisma.invoice.deleteMany(),
     prisma.proofOfDelivery.deleteMany(), prisma.shipmentEvent.deleteMany(), prisma.quote.deleteMany(),
     prisma.shipment.deleteMany(), prisma.document.deleteMany(), prisma.vehicle.deleteMany(),
@@ -41,8 +41,11 @@ async function main() {
     const co = await prisma.company.create({ data: {
       type: 'CARRIER', name: c.name, city: c.city, crNumber: `2${i}23456`, rating: c.rating, status: 'APPROVED',
       licenseNo: `LTL-${4410 + i}`, licenseExpiry: new Date(Date.now() + (300 + i * 40) * day),
+      // MD 114/2021: contracts within licence validity (the third carrier has none yet, to show the warning).
+      ...(i < 2 ? { contractNo: `RHL-C-${2026}-${String(i + 1).padStart(3, '0')}`, contractStart: new Date(Date.now() - 60 * day), contractEnd: new Date(Date.now() + 280 * day) } : {}),
       users: { create: [{ phone: `+9689000003${i}`, name: `${c.name} Admin`, role: 'CARRIER_ADMIN' },
-        ...c.drivers.map(([phone, name]) => ({ phone, name, role: 'DRIVER' as const }))] },
+        ...c.drivers.map(([phone, name], k) => ({ phone, name, role: 'DRIVER' as const,
+          ...(i === 2 ? {} : { trainingCompletedAt: new Date(Date.now() - (40 + k * 9) * day), trainingRef: `TRN-${100 + i * 10 + k}` }) }))] },
       vehicles: { create: c.vehicles.map(([truckType, plate, capacityT]) => ({ truckType, plate, capacityT })) },
       documents: { create: [
         { kind: 'CR', status: 'APPROVED', number: `2${i}23456` },
@@ -50,6 +53,9 @@ async function main() {
         { kind: 'NAQL_CARD', status: 'APPROVED', expiresAt: at(300) },
       ] },
     }, include: { users: true, vehicles: true } });
+    // Vehicle operating cards (the Sur Line pickup's card has expired, to show the check).
+    for (const [k, v] of co.vehicles.entries()) await prisma.document.create({ data: { kind: 'OPERATING_CARD', vehicleId: v.id, companyId: co.id, status: 'APPROVED',
+      number: `OC-${v.plate.replace(/\D/g, '')}`, expiresAt: at(i === 2 ? -12 : 150 + k * 30) } });
     carriers.push(co);
   }
   // One applicant waiting for verification.

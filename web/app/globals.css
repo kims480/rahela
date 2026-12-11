@@ -1,5 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Readex+Pro:wght@300..700&family=Alexandria:wght@500..800&display=swap');
-@import url('https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,400,0..1,0&display=block');
 
 /*
  * Rahelah design system: Material Design 3, generated from the brand green #176B43
@@ -52,10 +50,10 @@
 
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
-body { margin:0; font-family: Inter, 'Readex Pro', system-ui, sans-serif; color: var(--md-on-surface); background: var(--md-surface); font-size:14px; line-height:1.45; transition: background .2s; }
+body { margin:0; font-family: 'Inter Variable', Inter, 'Readex Pro Variable', 'Readex Pro', system-ui, sans-serif; color: var(--md-on-surface); background: var(--md-surface); font-size:14px; line-height:1.45; transition: background .2s; }
 /* Arabic: Readex Pro for text and UI, Alexandria for display headings. Arabic never takes negative tracking or uppercase. */
-[dir="rtl"] body { font-family: 'Readex Pro', Inter, system-ui, sans-serif; line-height:1.6; }
-[dir="rtl"] h1, [dir="rtl"] h2, [dir="rtl"] .display, [dir="rtl"] .stat-v, [dir="rtl"] .hero3d-copy h1 { font-family: 'Alexandria', 'Readex Pro', sans-serif; letter-spacing:0; }
+[dir="rtl"] body { font-family: 'Readex Pro Variable', 'Readex Pro', Inter, system-ui, sans-serif; line-height:1.6; }
+[dir="rtl"] h1, [dir="rtl"] h2, [dir="rtl"] .display, [dir="rtl"] .stat-v, [dir="rtl"] .hero3d-copy h1 { font-family: 'Alexandria Variable', 'Alexandria', 'Readex Pro Variable', 'Readex Pro', sans-serif; letter-spacing:0; }
 [dir="rtl"] h1, [dir="rtl"] h2 { line-height:1.35; }
 [dir="rtl"] * { letter-spacing:0 !important; text-transform:none !important; }
 h1,h2,h3,.display { font-family: inherit; font-weight: 600; margin: 0; letter-spacing:-.01em; }
@@ -73,6 +71,8 @@ button { font-family: inherit; cursor: pointer; color: inherit; }
 .side .brand img { width:36px; height:36px; border-radius:10px; }
 .side .brand small { display:block; font-size:12px; font-weight:500; color: var(--md-on-surface-variant); }
 .side a.nav { height:56px; padding: 0 16px; border-radius: var(--r-full); display:flex; align-items:center; gap:12px; font-size:14px; font-weight:500; color: var(--md-on-surface-variant); position:relative; }
+.side .nav-group { margin: 12px 16px 4px; padding-top: 12px; border-top: 1px solid var(--md-outline-variant); font-size: 11.5px; font-weight: 700; letter-spacing: .08em; color: var(--md-primary); }
+.side .nav-sep { margin: 8px 16px; border-top: 1px solid var(--md-outline-variant); }
 .side a.nav:hover { background: var(--state-hover); }
 .side a.nav.on { background: var(--md-secondary-container); color: var(--md-on-secondary-container); font-weight:600; }
 .side a.nav.on .ms { font-variation-settings: 'FILL' 1, 'wght' 500, 'GRAD' 0, 'opsz' 24; }
@@ -595,20 +595,20 @@ input::placeholder, textarea::placeholder { color: var(--md-on-surface-variant);
 .file .acts { display:flex; justify-content:space-between; align-items:center; padding:0 6px 6px 12px; }
 
 /* ---------- Printable invoice (A4) ---------- */
-.inv-page { min-height:100vh; background: var(--md-surface-container, #EEF2EF); padding: 20px 12px 60px; font-family: Inter, 'Readex Pro', sans-serif; }
+.inv-page { min-height:100vh; background: var(--md-surface-container, #EEF2EF); padding: 20px 12px 60px; font-family: 'Inter Variable', Inter, 'Readex Pro Variable', 'Readex Pro', sans-serif; }
 .inv-tools { max-width: 210mm; margin: 0 auto 14px; display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
 .inv { max-width: 210mm; margin: 0 auto; background:#fff; color:#17231d; border-radius: 6px; box-shadow: 0 10px 40px rgba(16,75,53,.12); padding: 16mm 15mm; font-size: 13.5px; line-height:1.45; }
-.inv i { font-style: normal; color:#7a8a81; font-family: 'Readex Pro', sans-serif; font-size: .92em; margin-inline-start: 6px; }
+.inv i { font-style: normal; color:#7a8a81; font-family: 'Readex Pro Variable', 'Readex Pro', sans-serif; font-size: .92em; margin-inline-start: 6px; }
 .inv .sub { color:#5b6b63; }
 .inv-head { display:flex; justify-content:space-between; align-items:flex-start; gap:20px; border-bottom: 3px solid #176B43; padding-bottom: 14px; }
 .inv-brand { display:flex; gap:12px; align-items:center; } .inv-brand img { border-radius: 14px; }
-.inv-brand b { display:block; font-size: 20px; color:#104B35; } .inv-brand span { font-family: Alexandria, 'Readex Pro', sans-serif; color:#176B43; font-size: 16px; }
+.inv-brand b { display:block; font-size: 20px; color:#104B35; } .inv-brand span { font-family: Alexandria, 'Readex Pro Variable', 'Readex Pro', sans-serif; color:#176B43; font-size: 16px; }
 .inv-title { text-align:right; } .inv-title h1 { margin:0; font-size: 22px; color:#104B35; } .inv-title h1 span { font-family: Alexandria, sans-serif; font-size: 17px; margin-inline-start: 8px; color:#176B43; }
 .inv-no { font-size: 16px; font-weight: 700; margin-top: 4px; letter-spacing: .02em; }
 .inv-stamp { display:inline-block; margin-top: 8px; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; border: 1.5px solid currentColor; }
 .inv-stamp.s-PAID { color:#176B43; } .inv-stamp.s-ISSUED { color:#2F6FB0; } .inv-stamp.s-OVERDUE { color:#B3261E; } .inv-stamp.s-VOID { color:#7a8a81; }
 .inv-parties { display:grid; grid-template-columns: 1fr 1fr 0.9fr; gap: 18px; margin: 18px 0; }
-.inv-parties h4, .inv-pay h4 { margin:0 0 4px; font-size: 11.5px; text-transform: uppercase; letter-spacing: .06em; color:#5b6b63; } .inv-parties h4 span, .inv-pay h4 span { text-transform:none; letter-spacing:0; margin-inline-start: 6px; font-family:'Readex Pro',sans-serif; }
+.inv-parties h4, .inv-pay h4 { margin:0 0 4px; font-size: 11.5px; text-transform: uppercase; letter-spacing: .06em; color:#5b6b63; } .inv-parties h4 span, .inv-pay h4 span { text-transform:none; letter-spacing:0; margin-inline-start: 6px; font-family:'Readex Pro Variable', 'Readex Pro',sans-serif; }
 .inv-parties p { margin: 1px 0; color:#3c4a43; }
 .inv-dates p { display:flex; justify-content:space-between; align-items:baseline; gap: 8px; margin: 0 0 6px; } .inv-dates span { color:#5b6b63; } .inv-dates b { white-space:nowrap; }
 .inv-dates i { display:block; margin:0; }
@@ -654,12 +654,12 @@ input::placeholder, textarea::placeholder { color: var(--md-on-surface-variant);
 
 /* ---------- Transport document (وثيقة النقل) ---------- */
 .wb + .wb { margin-top: 24px; }
-.wb-orig { margin-top: 6px; font-size: 12.5px; font-weight: 700; color:#C77A1E; } .wb-orig span { font-family:'Readex Pro',sans-serif; margin-inline-start: 6px; }
+.wb-orig { margin-top: 6px; font-size: 12.5px; font-weight: 700; color:#C77A1E; } .wb-orig span { font-family:'Readex Pro Variable', 'Readex Pro',sans-serif; margin-inline-start: 6px; }
 .wb-meta { display:grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 14px 0; padding: 10px 12px; background:#F3F7F4; border-radius: 8px; }
 .wb-meta span { display:flex; flex-direction:column; gap:2px; } .wb-meta i { margin:0; font-size: 11px; } .wb-meta b { font-size: 13px; }
 .wb-grid { display:grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 12px; } .wb-grid.two { grid-template-columns: 1fr 1fr; margin-top: 12px; }
 .wb-box { border:1px solid #E3E9E5; border-radius: 8px; padding: 10px 12px; } .wb-box h4 { margin:0 0 6px; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color:#5b6b63; }
-.wb-box h4 span { text-transform:none; letter-spacing:0; font-family:'Readex Pro',sans-serif; margin-inline-start: 6px; } .wb-box p { margin: 2px 0; }
+.wb-box h4 span { text-transform:none; letter-spacing:0; font-family:'Readex Pro Variable', 'Readex Pro',sans-serif; margin-inline-start: 6px; } .wb-box p { margin: 2px 0; }
 .wb-res { color:#8a4b0f; font-weight:600; }
 .wb-haz { margin: 10px 0; padding: 8px 12px; border-radius: 8px; border:1.5px dashed #9fb3a8; font-size: 12.5px; color:#3c4a43; } .wb-haz.yes { border:2px solid #B3261E; color:#B3261E; font-weight:800; background:#FDECEA; }
 .wb-charges { margin-top: 4px; } .wb-charges td:first-child { text-align:left !important; }
@@ -680,3 +680,50 @@ input::placeholder, textarea::placeholder { color: var(--md-on-surface-variant);
   .wb-meta, .wb-haz.yes { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
 @media (max-width: 640px) { .wb-meta, .wb-grid, .wb-grid.two, .wb-sign { grid-template-columns: 1fr 1fr; } }
+
+/* ---------- MTCIT policies and registrations ---------- */
+.b-bad { background: var(--md-error-container); color: var(--md-on-error-container); }
+.mt { display:flex; flex-direction:column; gap:16px; }
+.mt-sum { padding:20px; display:flex; flex-direction:column; gap:14px; }
+.mt-score { display:flex; align-items:baseline; gap:12px; }
+.mt-big { font-size: clamp(32px, 4vw, 44px); font-weight:600; letter-spacing:-.02em; color: var(--md-primary); }
+.mt-bar { display:flex; gap:2px; height:12px; border-radius:6px; overflow:hidden; background: var(--md-surface-container-highest); }
+.mt-bar span { display:block; height:100%; }
+.seg-COMPLIANT { background:#176B43; } .seg-PARTIAL { background:#C77A1E; } .seg-NOT_YET { background:#2F6FB0; } .seg-NOT_MET { background:#B3261E; } .seg-EXTERNAL { background:#7A4FA8; }
+[data-theme="dark"] .seg-COMPLIANT { background:#35A86B; } [data-theme="dark"] .seg-PARTIAL { background:#C98326; } [data-theme="dark"] .seg-NOT_YET { background:#6A9BE0; } [data-theme="dark"] .seg-NOT_MET { background:#FF8A80; } [data-theme="dark"] .seg-EXTERNAL { background:#B38DE0; }
+.mt-tiles { display:grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap:10px; }
+.mt-tile { position:relative; text-align:start; display:flex; flex-direction:column; gap:2px; padding:12px 14px; border-radius: var(--r-m); border:1px solid var(--md-outline-variant); background: var(--md-surface-container-low); color: var(--md-on-surface); }
+button.mt-tile:hover { background: var(--state-hover); } .mt-tile.on { border-color: var(--md-primary); box-shadow: inset 0 0 0 1px var(--md-primary); }
+.mt-tile .mt-dot { position:absolute; top:14px; inset-inline-end:14px; width:10px; height:10px; border-radius:50%; }
+.mt-n { font-size:24px; font-weight:600; } .mt-l { display:flex; align-items:center; gap:6px; font-size:13px; color: var(--md-on-surface-variant); } .mt-l .ms { font-size:18px; }
+.mt-tile.fee { background: var(--md-surface-container); } .mt-tile.fee .mt-n { font-size:20px; }
+.mt-filter { display:flex; flex-wrap:wrap; align-items:center; gap:12px; } .mt-filter input { max-width: 320px; height:40px; }
+.mt-filter .sub:last-child { margin-inline-start:auto; }
+.mt-sec { padding-bottom:6px; }
+.mt-rows { display:flex; flex-direction:column; }
+.mt-row { display:grid; grid-template-columns: 96px 1fr 190px; gap:16px; padding:14px 20px; border-top:1px solid var(--md-outline-variant); align-items:start; }
+.mt-id { display:flex; flex-direction:column; gap:2px; } .mt-id code { font-family: ui-monospace, Menlo, monospace; font-size:12.5px; font-weight:700; color: var(--md-primary); }
+.mt-main { min-width:0; display:flex; flex-direction:column; gap:4px; } .mt-main p { margin:0; font-size:13.5px; line-height:1.45; }
+.mt-ic { font-size:16px !important; vertical-align:-3px; margin-inline-end:6px; color: var(--md-on-surface-variant); }
+.mt-live.ok .mt-ic { color:#176B43; } .mt-live.warn { color: var(--warn-fg); } .mt-live.warn .mt-ic { color:#C77A1E; } .mt-live.bad { color: var(--md-error); } .mt-live.bad .mt-ic { color: var(--md-error); }
+.mt-act { font-weight:600; color: var(--md-on-surface); }
+.mt-side { display:flex; flex-direction:column; align-items:flex-end; gap:4px; text-align:end; } .mt-side .badge .ms { font-size:16px; }
+.mt-fees { width:100%; min-width:0; border-collapse:collapse; font-size:13.5px; } .mt-fees td:first-child { white-space: normal; } .mt-fees td { padding:7px 0; border-bottom:1px solid var(--md-outline-variant); } .mt-fees .r { text-align:end; white-space:nowrap; font-variant-numeric: tabular-nums; }
+.mt-owed { display:grid; grid-template-columns: 1fr 1fr; gap:10px; } .mt-owed span { display:flex; flex-direction:column; padding:10px 12px; border-radius: var(--r-m); background: var(--md-surface-container); } .mt-owed b { font-size:18px; }
+.mt-src { margin:0; }
+@media (max-width: 760px) { .mt-row { grid-template-columns: 1fr; gap:8px; } .mt-side { align-items:flex-start; text-align:start; flex-direction:row; flex-wrap:wrap; } .mt-filter .sub:last-child { margin-inline-start:0; } }
+@media print { .shell .side, .topbar, .no-print { display:none !important; } .mt-row { break-inside: avoid; } .mt-sec { break-inside: auto; } .seg-COMPLIANT, .seg-PARTIAL, .seg-NOT_YET, .seg-NOT_MET, .seg-EXTERNAL, .badge { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+.rg-grid { display:grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap:12px; }
+.rg-card { padding:16px 18px; display:flex; flex-direction:column; gap:8px; text-align:start; border:1px solid var(--md-outline-variant); background: var(--md-surface); color: var(--md-on-surface); border-radius: var(--r-l, 16px); cursor:pointer; }
+.rg-card:hover { background: var(--state-hover); }
+.rg-card .rg-top { display:flex; justify-content:space-between; gap:10px; align-items:flex-start; } .rg-card b { font-size:15px; }
+.rg-meta { display:flex; flex-wrap:wrap; gap:6px 14px; font-size:12.5px; color: var(--md-on-surface-variant); } .rg-meta span { display:inline-flex; align-items:center; gap:4px; } .rg-meta .ms { font-size:16px; }
+.rg-exp.warn { color: var(--warn-fg); font-weight:600; } .rg-exp.bad { color: var(--md-error); font-weight:600; }
+.rg-tabs { display:flex; gap:8px; flex-wrap:wrap; }
+.rg-docs { display:flex; flex-direction:column; gap:6px; margin-top:6px; } .rg-docs div { display:flex; align-items:center; gap:10px; padding:8px 12px; border:1px solid var(--md-outline-variant); border-radius: var(--r-m); }
+.rg-docs a { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.rg-req { display:flex; flex-wrap:wrap; gap:6px; } .rg-req span { font-size:12px; padding:3px 10px; border-radius: var(--r-full); background: var(--md-surface-container); }
+.rg-req span.have { background: var(--ok-bg); color: var(--ok-fg); }
+.rg-hist { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:6px; font-size:13px; } .rg-hist li { display:flex; gap:10px; } .rg-hist .sub { white-space:nowrap; }
+.issue-list { display:flex; flex-direction:column; gap:2px; } .issue-list span { color: var(--md-error); font-size:12.5px; } .ok-line { color:#176B43; font-size:12.5px; font-weight:600; }
+[data-theme="dark"] .ok-line { color:#35A86B; }

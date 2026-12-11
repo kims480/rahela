@@ -1,0 +1,225 @@
+/**
+ * Ministerial Decision 114/2021 (MTCIT, smart-application land transport dispatch),
+ * Articles 13, 14 and 20 bis, as summarised in Rahelah's regulatory addendum (12 Dec 2026),
+ * with the PRD compliance requirements REG-001 … REG-024.
+ *
+ * `status` is the built-in assessment against the code. A live check (compliance.service.ts)
+ * can refine it, and an admin can override it from MTCIT > Policies.
+ * This is a working summary for the compliance team, not legal advice.
+ */
+export type Status = 'COMPLIANT' | 'PARTIAL' | 'NOT_YET' | 'NOT_MET' | 'EXTERNAL';
+export const STATUSES: Status[] = ['COMPLIANT', 'PARTIAL', 'NOT_YET', 'NOT_MET', 'EXTERNAL'];
+
+export interface Policy {
+  id: string; section: string; article: string;
+  title: string; titleAr: string;
+  requirement: string; requirementAr: string;
+  status: Status;
+  evidence: string; evidenceAr: string;
+  action?: string; actionAr?: string;
+  /** Screen in the console that shows the evidence. */
+  link?: string;
+  /** Registration that carries the paperwork for this item. */
+  registration?: string;
+}
+
+export const SECTIONS: { id: string; title: string; titleAr: string; article: string }[] = [
+  { id: 'licensing', title: 'Business registration and licensing', titleAr: 'التسجيل التجاري والترخيص', article: 'Article 13' },
+  { id: 'operations', title: 'Application and operations', titleAr: 'التطبيق والتشغيل', article: 'Article 14' },
+  { id: 'data', title: 'Data hosting, cybersecurity and privacy', titleAr: 'استضافة البيانات والأمن السيبراني والخصوصية', article: 'Article 14' },
+  { id: 'document', title: 'Transportation document', titleAr: 'وثيقة النقل', article: 'Article 20 bis' },
+  { id: 'fees', title: 'Fees, penalties and reporting', titleAr: 'الرسوم والمخالفات والتقارير', article: '2021 schedule' },
+];
+
+export const POLICIES: Policy[] = [
+  // ---- Article 13
+  { id: 'ART13-1', section: 'licensing', article: 'Art. 13', registration: 'MTCIT_LICENCE', link: '/ops/mtcit/registrations',
+    title: 'Smart-application dispatch licence', titleAr: 'ترخيص الوساطة الذكية للنقل البري',
+    requirement: 'Obtain an MTCIT smart-application transport dispatch licence before operating.', requirementAr: 'الحصول على ترخيص من الوزارة لمزاولة نشاط الوساطة عبر التطبيقات الذكية قبل التشغيل.',
+    status: 'EXTERNAL', evidence: 'Tracked in Registrations with number, dates, fee and documents.', evidenceAr: 'يُتابع في التسجيلات برقمه وتواريخه ورسومه ومستنداته.',
+    action: 'Apply to MTCIT and record the licence number and expiry.', actionAr: 'التقديم للوزارة وتسجيل رقم الترخيص وتاريخ انتهائه.' },
+  { id: 'ART13-2', section: 'licensing', article: 'Art. 13', registration: 'CR', link: '/ops/mtcit/registrations',
+    title: 'Omani applicant in the Commercial Register', titleAr: 'مقدم طلب عماني مقيد في السجل التجاري',
+    requirement: 'The applicant must be Omani and registered in the Commercial Register.', requirementAr: 'أن يكون مقدم الطلب عمانياً ومقيداً في السجل التجاري.',
+    status: 'EXTERNAL', evidence: 'CR certificate kept in Registrations.', evidenceAr: 'شهادة السجل التجاري محفوظة في التسجيلات.',
+    action: 'Upload the CR certificate.', actionAr: 'رفع شهادة السجل التجاري.' },
+  { id: 'ART13-3', section: 'licensing', article: 'Art. 13', registration: 'TECH_DESCRIPTION', link: '/ops/mtcit/registrations',
+    title: 'Technical description and diagrams', titleAr: 'الوصف الفني والمخططات',
+    requirement: 'Submit the application technical description, diagrams and any requested technical information.', requirementAr: 'تقديم الوصف الفني للتطبيق والمخططات وأي معلومات فنية تطلبها الوزارة.',
+    status: 'PARTIAL', evidence: 'System design document prepared (architecture, data flows, security).', evidenceAr: 'وثيقة تصميم النظام جاهزة (البنية وتدفق البيانات والأمن).',
+    action: 'Submit it to MTCIT and record the submission.', actionAr: 'تقديمها للوزارة وتسجيل التقديم.' },
+  { id: 'ART13-4', section: 'licensing', article: 'Art. 13', registration: 'FIN_TECH_STUDY', link: '/ops/mtcit/registrations',
+    title: 'Financial and technical study', titleAr: 'الدراسة المالية والفنية',
+    requirement: 'Submit a financial and technical study covering transport mechanism, fares and operating procedures.', requirementAr: 'تقديم دراسة مالية وفنية تشمل آلية النقل والأجور وإجراءات التشغيل.',
+    status: 'EXTERNAL', evidence: 'Pricing model and operating procedures exist in the platform and strategy paper.', evidenceAr: 'نموذج التسعير وإجراءات التشغيل موجودة في المنصة وورقة الاستراتيجية.',
+    action: 'Compile the study, including the OMR 1 per document fee, and submit it.', actionAr: 'إعداد الدراسة متضمنة رسم ١ ر.ع لكل وثيقة وتقديمها.' },
+  { id: 'ART13-5', section: 'licensing', article: 'Art. 13', registration: 'MTCIT_LICENCE', link: '/ops/mtcit/registrations',
+    title: 'Licensing fees', titleAr: 'رسوم الترخيص',
+    requirement: 'Pay the applicable licensing fees (OMR 300 issue or renewal).', requirementAr: 'سداد رسوم الترخيص المقررة (٣٠٠ ر.ع للإصدار أو التجديد).',
+    status: 'EXTERNAL', evidence: 'Fee and payment flag on the licence registration.', evidenceAr: 'الرسم وحالة السداد في تسجيل الترخيص.' },
+
+  // ---- Article 14, operations
+  { id: 'ART14-TM', section: 'operations', article: 'Art. 14', registration: 'TRADEMARK', link: '/ops/mtcit/registrations',
+    title: 'Trademark registration certificate', titleAr: 'شهادة تسجيل العلامة التجارية',
+    requirement: 'Submit the application trademark registration certificate.', requirementAr: 'تقديم شهادة تسجيل العلامة التجارية للتطبيق.',
+    status: 'EXTERNAL', evidence: 'Name Rahelah | راحلة and camel logo in use.', evidenceAr: 'الاسم راحلة والشعار مستخدمان.',
+    action: 'Register the trademark with the Ministry of Commerce and upload the certificate.', actionAr: 'تسجيل العلامة لدى وزارة التجارة ورفع الشهادة.' },
+  { id: 'REG-001', section: 'operations', article: 'Art. 14', registration: 'NAQL_ONBOARDING', link: '/ops/settings',
+    title: 'Naql platform integration', titleAr: 'الربط مع منصة نقل',
+    requirement: 'Integrate with Naql and provide driver, vehicle, trip and other requested data.', requirementAr: 'الربط مع منصة نقل وتزويدها ببيانات السائقين والمركبات والرحلات وغيرها.',
+    status: 'PARTIAL', evidence: 'Naql adapter built; switch in Settings > Naql. Ministry read-only API is live.', evidenceAr: 'وحدة الربط جاهزة ويُفعّل من الإعدادات > نقل. واجهة الوزارة للقراءة تعمل.',
+    action: 'Obtain the Naql API specification, credentials and onboarding procedure.', actionAr: 'الحصول على مواصفات واجهة نقل وبيانات الدخول وإجراءات الانضمام.' },
+  { id: 'REG-003', section: 'operations', article: 'Art. 14', link: '/ops/mtcit/registrations?tab=carriers',
+    title: 'Government licence management', titleAr: 'إدارة التراخيص الحكومية',
+    requirement: 'Contract only with licensed land transport establishments or individuals.', requirementAr: 'التعاقد فقط مع منشآت أو أفراد مرخصين للنقل البري.',
+    status: 'PARTIAL', evidence: 'Carrier CR, insurance and land transport licence number with expiry are recorded and reviewed.', evidenceAr: 'يُسجل السجل التجاري والتأمين ورقم ترخيص النقل وتاريخ انتهائه لكل ناقل ويُراجع.',
+    action: 'Complete licence numbers and expiry for every approved carrier.', actionAr: 'استكمال أرقام التراخيص وتواريخها لكل ناقل معتمد.' },
+  { id: 'REG-004', section: 'operations', article: 'Art. 14', link: '/ops/mtcit/registrations?tab=vehicles',
+    title: 'Vehicle operating card management', titleAr: 'إدارة بطاقات تشغيل المركبات',
+    requirement: 'Each vehicle in service holds a valid operating card.', requirementAr: 'أن تحمل كل مركبة في الخدمة بطاقة تشغيل سارية.',
+    status: 'PARTIAL', evidence: 'Operating card number, expiry and copy per vehicle in Registrations > Vehicles.', evidenceAr: 'رقم بطاقة التشغيل وتاريخها ونسختها لكل مركبة في التسجيلات > المركبات.',
+    action: 'Enter the operating card for every active vehicle.', actionAr: 'إدخال بطاقة التشغيل لكل مركبة نشطة.' },
+  { id: 'REG-005', section: 'operations', article: 'Art. 14', link: '/ops/settings',
+    title: 'Automatic suspension on expiry', titleAr: 'الإيقاف التلقائي عند انتهاء الصلاحية',
+    requirement: 'Suspend providers with expired licences and vehicles with expired operating cards.', requirementAr: 'إيقاف مقدمي الخدمة منتهية تراخيصهم والمركبات منتهية بطاقات تشغيلها.',
+    status: 'PARTIAL', evidence: 'Quotes and assignments check licence, contract, operating card and training. Mode in Settings > MTCIT compliance.', evidenceAr: 'تتحقق عروض الأسعار والإسناد من الترخيص والعقد وبطاقة التشغيل والتدريب. الوضع في الإعدادات > امتثال الوزارة.',
+    action: 'Switch enforcement to Block once provider records are complete.', actionAr: 'تحويل التطبيق إلى منع بعد استكمال سجلات مقدمي الخدمة.' },
+  { id: 'REG-006', section: 'operations', article: 'Art. 14', link: '/ops/mtcit/registrations?tab=carriers',
+    title: 'Provider contract management', titleAr: 'إدارة عقود مقدمي الخدمة',
+    requirement: 'Contracts with providers must not exceed the validity of their licence.', requirementAr: 'ألا تتجاوز مدة العقد مع مقدم الخدمة مدة سريان ترخيصه.',
+    status: 'PARTIAL', evidence: 'Contract number and dates per carrier; an end date after licence expiry is refused.', evidenceAr: 'رقم العقد وتواريخه لكل ناقل، ويُرفض تاريخ انتهاء بعد انتهاء الترخيص.',
+    action: 'Record a signed contract for every carrier.', actionAr: 'تسجيل عقد موقع لكل ناقل.' },
+  { id: 'REG-007', section: 'operations', article: 'Art. 14', link: '/ops/mtcit/registrations?tab=drivers',
+    title: 'Driver training records', titleAr: 'سجلات تدريب السائقين',
+    requirement: 'Drivers must complete the application training.', requirementAr: 'أن يكمل السائقون التدريب على التطبيق.',
+    status: 'PARTIAL', evidence: 'Training date and reference per driver; checked at assignment.', evidenceAr: 'تاريخ التدريب ومرجعه لكل سائق، ويُتحقق منه عند الإسناد.',
+    action: 'Run the training and record completion for each driver.', actionAr: 'تنفيذ التدريب وتسجيل إتمامه لكل سائق.' },
+  { id: 'REG-023', section: 'operations', article: 'Art. 14', link: '/app/shipments',
+    title: 'Driver, vehicle and trip visibility', titleAr: 'إظهار بيانات السائق والمركبة والرحلة',
+    requirement: 'Show trip, driver and vehicle data throughout the trip.', requirementAr: 'عرض بيانات الرحلة والسائق والمركبة طوال الرحلة.',
+    status: 'COMPLIANT', evidence: 'Shipment page shows driver, plate and live location from pickup to delivery.', evidenceAr: 'تعرض صفحة الشحنة السائق واللوحة والموقع المباشر من الاستلام حتى التسليم.',
+    action: 'Confirm with MTCIT how passenger rules apply to cargo.', actionAr: 'التأكد من الوزارة من انطباق أحكام الركاب على البضائع.' },
+  { id: 'REG-012', section: 'operations', article: 'Art. 14',
+    title: 'Vehicle logo and barcode', titleAr: 'شعار التطبيق والباركود على المركبة',
+    requirement: 'Display the application logo with a barcode prominently on the vehicle during service.', requirementAr: 'وضع شعار التطبيق مع باركود بشكل واضح على المركبة أثناء الخدمة.',
+    status: 'NOT_YET', evidence: 'Not built yet.', evidenceAr: 'لم يُنفذ بعد.',
+    action: 'Printable QR sticker per vehicle linking to a public verification page.', actionAr: 'ملصق QR قابل للطباعة لكل مركبة يفتح صفحة تحقق عامة.' },
+  { id: 'REG-016', section: 'operations', article: 'Art. 14', registration: 'EPAYMENT_APPROVAL', link: '/ops/settings',
+    title: 'Electronic payment compliance', titleAr: 'الالتزام بتعليمات الدفع الإلكتروني',
+    requirement: 'Follow the competent authorities\' electronic payment instructions.', requirementAr: 'اتباع تعليمات الجهات المختصة عند استخدام الدفع الإلكتروني.',
+    status: 'PARTIAL', evidence: 'Payment providers configurable (Thawani ready); demo provider active.', evidenceAr: 'مزودو الدفع قابلون للإعداد (ثواني جاهز) والمزود التجريبي مفعل.',
+    action: 'Go live with a CBO-approved Omani gateway.', actionAr: 'التشغيل الفعلي مع بوابة دفع عمانية معتمدة من البنك المركزي.' },
+  { id: 'REG-013', section: 'operations', article: 'Art. 14', link: '/ops/feedback',
+    title: 'Complaint management', titleAr: 'إدارة الشكاوى',
+    requirement: 'Provide contact channels and complaint and inquiry handling.', requirementAr: 'توفير قنوات تواصل ومعالجة الشكاوى والاستفسارات.',
+    status: 'PARTIAL', evidence: 'In-app feedback and bug reports with triage in Ops > Feedback.', evidenceAr: 'ملاحظات وبلاغات داخل التطبيق مع فرزها في العمليات > الملاحظات.',
+    action: 'Add a complaint type with response times and replies to the customer.', actionAr: 'إضافة نوع شكوى بمهل رد وإجابة للعميل.' },
+  { id: 'REG-014', section: 'operations', article: 'Art. 14', link: '/ops/reports',
+    title: 'Service ratings', titleAr: 'تقييم الخدمة',
+    requirement: 'Allow customers to rate the service.', requirementAr: 'تمكين العملاء من تقييم الخدمة.',
+    status: 'COMPLIANT', evidence: 'Shippers rate each delivered shipment with a comment.', evidenceAr: 'يقيّم الشاحن كل شحنة مسلّمة مع تعليق.' },
+  { id: 'REG-015', section: 'operations', article: 'Art. 14',
+    title: 'Lost property and damaged goods', titleAr: 'المفقودات والبضائع التالفة',
+    requirement: 'Provide a mechanism for the return of lost property.', requirementAr: 'توفير آلية لإعادة المفقودات.',
+    status: 'NOT_YET', evidence: 'Damage and shortage notes are captured on proof of delivery.', evidenceAr: 'تُسجل ملاحظات التلف والنقص في إثبات التسليم.',
+    action: 'Lost or damaged goods claim flow with tracking to closure.', actionAr: 'مسار مطالبات البضائع المفقودة أو التالفة حتى الإغلاق.' },
+
+  // ---- Article 14, data
+  { id: 'REG-008', section: 'data', article: 'Art. 14', registration: 'HOSTING_APPROVAL', link: '/ops/settings',
+    title: 'Oman-based hosting', titleAr: 'الاستضافة داخل عُمان',
+    requirement: 'Keep the centre managing and storing beneficiary and transport movement data inside Oman.', requirementAr: 'إبقاء مركز إدارة وتخزين بيانات المستفيدين وحركة النقل داخل السلطنة.',
+    status: 'NOT_MET', evidence: 'Current server is a Hostinger VPS outside Oman.', evidenceAr: 'الخادم الحالي خادم Hostinger خارج السلطنة.',
+    action: 'Move production and backups to an Oman data centre before launch.', actionAr: 'نقل التشغيل والنسخ الاحتياطية إلى مركز بيانات في عُمان قبل الإطلاق.' },
+  { id: 'REG-009', section: 'data', article: 'Art. 14',
+    title: 'Cross-border transfer controls', titleAr: 'ضوابط نقل البيانات خارج السلطنة',
+    requirement: 'Do not transfer beneficiary and transport data abroad.', requirementAr: 'عدم نقل بيانات المستفيدين وحركة النقل إلى الخارج.',
+    status: 'NOT_MET', evidence: 'Transfer register below lists every outside service the platform uses.', evidenceAr: 'سجل النقل أدناه يبين كل خدمة خارجية تستخدمها المنصة.',
+    action: 'Use Omani or approved providers for messaging, maps and backups.', actionAr: 'استخدام مزودين عمانيين أو معتمدين للرسائل والخرائط والنسخ الاحتياطي.' },
+  { id: 'REG-010', section: 'data', article: 'Art. 14', registration: 'SECURITY_CERT', link: '/ops/mtcit/registrations',
+    title: 'Security assessment certificate', titleAr: 'شهادة التقييم الأمني',
+    requirement: 'Provide data security and a security assessment certificate.', requirementAr: 'توفير أمن البيانات وشهادة تقييم أمني.',
+    status: 'EXTERNAL', evidence: 'Encryption of secrets, role-based access, audit log, firewall and fail2ban.', evidenceAr: 'تشفير الأسرار والصلاحيات حسب الدور وسجل التدقيق والجدار الناري.',
+    action: 'Commission an approved assessor and upload the certificate.', actionAr: 'التعاقد مع جهة تقييم معتمدة ورفع الشهادة.' },
+  { id: 'REG-011', section: 'data', article: 'Art. 14',
+    title: 'Breach reporting', titleAr: 'الإبلاغ عن الاختراقات',
+    requirement: 'Report data breaches to the relevant authorities.', requirementAr: 'إبلاغ الجهات المختصة بأي اختراق للبيانات.',
+    status: 'NOT_YET', evidence: 'Audit log of sensitive actions exists.', evidenceAr: 'يوجد سجل تدقيق للإجراءات الحساسة.',
+    action: 'Incident register and reporting procedure with authority contacts.', actionAr: 'سجل حوادث وإجراء إبلاغ مع جهات الاتصال الرسمية.' },
+  { id: 'REG-024', section: 'data', article: 'Art. 14', link: '/ops/integrations',
+    title: 'Confidentiality and retention', titleAr: 'السرية والاحتفاظ بالبيانات',
+    requirement: 'Preserve confidentiality and retain user data.', requirementAr: 'الحفاظ على سرية بيانات المستخدمين والاحتفاظ بها.',
+    status: 'PARTIAL', evidence: 'Role-based access, encrypted secrets, PDPL flag on API keys, daily backups.', evidenceAr: 'صلاحيات حسب الدور وأسرار مشفرة وعلامة حماية البيانات الشخصية ونسخ يومي.',
+    action: 'Agree the retention period with MTCIT and schedule it.', actionAr: 'الاتفاق مع الوزارة على مدة الاحتفاظ وجدولتها.' },
+  { id: 'REG-019', section: 'data', article: 'Art. 14', registration: 'CHANGE_APPROVAL', link: '/ops/mtcit/registrations',
+    title: 'Ministry approval and change management', titleAr: 'موافقة الوزارة وإدارة التغيير',
+    requirement: 'Obtain written ministry approval before changing the application or the data storage location.', requirementAr: 'الحصول على موافقة كتابية من الوزارة قبل تعديل التطبيق أو تغيير موقع تخزين البيانات.',
+    status: 'NOT_YET', evidence: 'Every change is deployed automatically today.', evidenceAr: 'يُنشر كل تعديل تلقائياً حالياً.',
+    action: 'Confirm which changes need approval; add an approval step before production deploys.', actionAr: 'تحديد التعديلات التي تحتاج موافقة وإضافة خطوة موافقة قبل النشر.' },
+
+  // ---- Article 20 bis
+  { id: 'REG-002', section: 'document', article: 'Art. 20 bis', link: '/ops/dispatch',
+    title: 'Transport document issuance', titleAr: 'إصدار وثيقة النقل',
+    requirement: 'Issue a transport document for each goods transport operation, minimum three originals.', requirementAr: 'إصدار وثيقة نقل لكل عملية نقل بضائع، بثلاث نسخ أصلية على الأقل.',
+    status: 'COMPLIANT', evidence: 'Numbered document issued and frozen at loading; loading is blocked until complete; 3 originals print.', evidenceAr: 'تصدر وثيقة مرقمة وتُثبت عند التحميل ويُمنع التحميل قبل اكتمالها وتُطبع ٣ أصول.',
+    action: 'Register each document on Naql once access is granted.', actionAr: 'تسجيل كل وثيقة في منصة نقل عند منح الصلاحية.' },
+  { id: 'REG-020', section: 'document', article: 'Art. 20 bis', title: 'Hazardous cargo declaration', titleAr: 'التصريح بالبضائع الخطرة',
+    requirement: 'Explicit hazardous cargo declaration when applicable.', requirementAr: 'تصريح صريح بالبضائع الخطرة عند وجودها.',
+    status: 'COMPLIANT', evidence: 'Declaration with UN number and class is required on the request and printed.', evidenceAr: 'التصريح مع رقم الأمم المتحدة والفئة إلزامي في الطلب ويُطبع.' },
+  { id: 'REG-021', section: 'document', article: 'Art. 20 bis', title: 'Sender and recipient information', titleAr: 'بيانات المرسل والمرسل إليه',
+    requirement: 'Sender and recipient names and addresses; carrier name and licence number.', requirementAr: 'أسماء وعناوين المرسل والمرسل إليه واسم الناقل ورقم ترخيصه.',
+    status: 'COMPLIANT', evidence: 'Captured on the request and printed on every original.', evidenceAr: 'تُسجل في الطلب وتُطبع على كل أصل.' },
+  { id: 'REG-022', section: 'document', article: 'Art. 20 bis', title: 'Cargo value and carrier reservations', titleAr: 'قيمة البضاعة وتحفظات الناقل',
+    requirement: 'Cargo quantity and value, charges and payer, and carrier reservations with reasons.', requirementAr: 'كمية البضاعة وقيمتها والأجور والملتزم بالدفع وتحفظات الناقل وأسبابها.',
+    status: 'COMPLIANT', evidence: 'Declared value, quantity, payer, extra charges and reservations recorded at loading.', evidenceAr: 'القيمة والكمية والملتزم والمصاريف الإضافية والتحفظات تُسجل عند التحميل.' },
+
+  // ---- Fees and reporting
+  { id: 'REG-017', section: 'fees', article: '2021 schedule',
+    title: 'Government fee calculation', titleAr: 'احتساب الرسوم الحكومية',
+    requirement: 'OMR 1 per Naql transport document.', requirementAr: '١ ر.ع عن كل وثيقة نقل في منصة نقل.',
+    status: 'PARTIAL', evidence: 'Fees owed are calculated here from documents issued.', evidenceAr: 'تُحتسب الرسوم المستحقة هنا من الوثائق الصادرة.',
+    action: 'Decide whether the fee is passed on in the shipper price.', actionAr: 'تقرير ما إذا كان الرسم يُضاف إلى سعر الشاحن.' },
+  { id: 'REG-018', section: 'fees', article: 'Art. 14', link: '/ops/integrations',
+    title: 'Regulatory reporting', titleAr: 'التقارير التنظيمية',
+    requirement: 'Provide the data and reports the ministry requests.', requirementAr: 'تزويد الوزارة بالبيانات والتقارير المطلوبة.',
+    status: 'COMPLIANT', evidence: 'Ministry API (trucks, tracking, shipments, invoices, transport documents) with keys and call log.', evidenceAr: 'واجهة الوزارة (الشاحنات والتتبع والشحنات والفواتير ووثائق النقل) بمفاتيح وسجل استدعاءات.',
+    action: 'Agree report formats with MTCIT.', actionAr: 'الاتفاق مع الوزارة على صيغ التقارير.' },
+];
+
+export const FEES: { item: string; itemAr: string; omr: number }[] = [
+  { item: 'Licence issuance or renewal', itemAr: 'إصدار الترخيص أو تجديده', omr: 300 },
+  { item: 'Licence cancellation', itemAr: 'إلغاء الترخيص', omr: 50 },
+  { item: 'Naql document per transport operation', itemAr: 'وثيقة نقل لكل عملية نقل', omr: 1 },
+  { item: 'Fine: unlicensed smart dispatch operation', itemAr: 'مخالفة: مزاولة الوساطة الذكية دون ترخيص', omr: 400 },
+  { item: 'Fine: breach of Article 14 obligations', itemAr: 'مخالفة: الإخلال بالتزامات المادة ١٤', omr: 400 },
+  { item: 'Fine: failure to issue a Naql document (doubled on repetition)', itemAr: 'مخالفة: عدم إصدار وثيقة نقل (تتضاعف عند التكرار)', omr: 100 },
+];
+
+/** Registrations every platform needs; created on first use, admins fill them in and can add more. */
+export const REGISTRATIONS: { key: string; title: string; titleAr: string; authority: string; article?: string; requirement: string; required: string[]; fee?: number }[] = [
+  { key: 'MTCIT_LICENCE', title: 'Smart-application transport dispatch licence', titleAr: 'ترخيص الوساطة الذكية للنقل البري', authority: 'MTCIT', article: 'Art. 13', fee: 300,
+    requirement: 'Licence to operate a smart-application land transport dispatch service. Renew before expiry.', required: ['Application form', 'Commercial Register certificate', 'Technical description', 'Financial and technical study', 'Fee receipt'] },
+  { key: 'CR', title: 'Commercial Register', titleAr: 'السجل التجاري', authority: 'Ministry of Commerce, Industry and Investment Promotion', article: 'Art. 13',
+    requirement: 'Omani applicant registered in the Commercial Register with the transport dispatch activity.', required: ['CR certificate', 'Activity list'] },
+  { key: 'TECH_DESCRIPTION', title: 'Technical description and diagrams', titleAr: 'الوصف الفني والمخططات', authority: 'MTCIT', article: 'Art. 13',
+    requirement: 'Application technical description, diagrams and any technical information requested.', required: ['System design document', 'Architecture diagrams'] },
+  { key: 'FIN_TECH_STUDY', title: 'Financial and technical study', titleAr: 'الدراسة المالية والفنية', authority: 'MTCIT', article: 'Art. 13',
+    requirement: 'Study covering the transport mechanism, fares and operating procedures.', required: ['Study document', 'Fare schedule'] },
+  { key: 'TRADEMARK', title: 'Trademark registration certificate', titleAr: 'شهادة تسجيل العلامة التجارية', authority: 'Ministry of Commerce, Industry and Investment Promotion', article: 'Art. 14',
+    requirement: 'Registered trademark for the application name and logo.', required: ['Trademark certificate'] },
+  { key: 'NAQL_ONBOARDING', title: 'Naql integration onboarding', titleAr: 'الانضمام والربط مع منصة نقل', authority: 'MTCIT (Naql platform)', article: 'Art. 14 / 20 bis',
+    requirement: 'Access to Naql for driver, vehicle and trip data and transport documents.', required: ['API specification', 'Test credentials', 'Production credentials', 'Onboarding approval'] },
+  { key: 'HOSTING_APPROVAL', title: 'Oman data hosting approval', titleAr: 'اعتماد موقع استضافة البيانات في عُمان', authority: 'MTCIT', article: 'Art. 14',
+    requirement: 'Data centre in Oman for beneficiary and transport data; approval before changing the location.', required: ['Hosting contract', 'Data centre location letter', 'Ministry approval'] },
+  { key: 'SECURITY_CERT', title: 'Security assessment certificate', titleAr: 'شهادة التقييم الأمني', authority: 'Approved security assessor', article: 'Art. 14',
+    requirement: 'Security assessment of the application and infrastructure.', required: ['Assessment report', 'Certificate'] },
+  { key: 'CHANGE_APPROVAL', title: 'Ministry approval for application changes', titleAr: 'موافقة الوزارة على تعديلات التطبيق', authority: 'MTCIT', article: 'Art. 14',
+    requirement: 'Written approval before changing the application or user data storage location. Keep one record per approved release.', required: ['Change request', 'Approval letter'] },
+  { key: 'EPAYMENT_APPROVAL', title: 'Electronic payment approval', titleAr: 'اعتماد الدفع الإلكتروني', authority: 'Central Bank of Oman / licensed gateway', article: 'Art. 14',
+    requirement: 'Payment gateway licensed in Oman and its merchant agreement.', required: ['Merchant agreement', 'Gateway licence'] },
+  { key: 'VAT', title: 'VAT registration', titleAr: 'التسجيل في ضريبة القيمة المضافة', authority: 'Oman Tax Authority',
+    requirement: 'VAT number printed on invoices (5% VAT).', required: ['VAT certificate'] },
+  { key: 'SENDER_ID', title: 'SMS sender ID "Rahelah"', titleAr: 'اسم المرسل للرسائل النصية', authority: 'TRA / mobile operators',
+    requirement: 'Registered alphanumeric sender for SMS in Oman.', required: ['Sender ID approval'] },
+  { key: 'PDPL', title: 'Personal data protection (PDPL)', titleAr: 'حماية البيانات الشخصية', authority: 'MTCIT (PDPL)',
+    requirement: 'Processing records and any registration or permits the Personal Data Protection Law requires.', required: ['Processing register', 'Privacy notice', 'Permit (if applicable)'] },
+];

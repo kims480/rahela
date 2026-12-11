@@ -66,6 +66,7 @@ export class SettingsController {
       email: (await this.mail.ready()) ? 'ready' : 'off',
       naql: (await s('NAQL_MODE')) === 'on' ? ((await s('NAQL_API_URL')) && (await s('NAQL_API_KEY')) ? 'on' : 'incomplete') : 'off',
       github: (await s('GITHUB_ISSUES')) !== 'on' ? 'off' : (await s('GITHUB_TOKEN')) ? 'on' : 'incomplete',
+      mtcit: (await s('MTCIT_ENFORCEMENT')) ?? 'warn',
       push: (await s('FCM_PROJECT_ID')) && (await s('FCM_SERVICE_ACCOUNT')) ? 'saved' : 'off',
     };
   }
