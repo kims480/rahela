@@ -21,7 +21,12 @@ type CtxT = { lang: Lang; toggle: () => void; t: (s: string) => string; theme: T
 const Ctx = createContext<CtxT>({ lang: 'en', toggle: () => {}, t: (s) => s, theme: 'system', setTheme: () => {}, dark: false });
 
 /** Runs before first paint (see layout.tsx) so the page never flashes the wrong theme. */
-export const THEME_SCRIPT = `(function(){try{var t=localStorage.getItem('rahelah_theme')||'system';var d=t==='dark'||(t==='system'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.dataset.theme=d?'dark':'light';var l=localStorage.getItem('wasl_lang');if(l==='ar'){document.documentElement.lang='ar';document.documentElement.dir='rtl';}}catch(e){}})();`;
+export const THEME_SCRIPT = `(function(){try{var t=localStorage.getItem('rahelah_theme')||'system';var d=t==='dark'||(t==='system'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.dataset.theme=d?'dark':'light';var l=localStorage.getItem('wasl_lang');if(l==='ar'){document.documentElement.lang='ar';document.documentElement.dir='rtl';}}catch(e){}
+/* After a deploy, a page restored from an old tab asks for style and script files that no longer exist. Reload once to get the new version. */
+function stale(){try{var k='rahelah_reload',n=Date.now(),last=+sessionStorage.getItem(k)||0;if(n-last>30000){sessionStorage.setItem(k,n);location.reload();}}catch(e){}}
+addEventListener('error',function(e){var t=e.target;if(t&&((t.tagName==='LINK'&&t.rel==='stylesheet')||(t.tagName==='SCRIPT'&&t.src&&t.src.indexOf('/_next/')>-1)))stale();},true);
+addEventListener('unhandledrejection',function(e){var r=e.reason;if(r&&(r.name==='ChunkLoadError'||/Loading (CSS )?chunk/.test(r.message||'')))stale();});
+})();`;
 
 export function LangProvider({ children }: { children: ReactNode }) {
   const [lang, setLang] = useState<Lang>('en');
