@@ -1,0 +1,23 @@
+# Rahelah | راحلة
+
+> Rahelah is a managed B2B freight marketplace in Oman. Businesses book verified trucks (Pickup up to 1.5 t, Dyna up to 7 t, car carrier up to 20 t) with one request, receive a fixed price including 5% VAT, follow live milestones, and get digital proof of delivery and an invoice. Daily service on the Muscat · Barka · Sohar corridor; other routes in Oman are quoted on a confirmed basis.
+
+## For shippers (businesses that move goods)
+- Request a truck: https://rahela.dandywaves.com/signup — choose pickup and drop-off, vehicle, cargo type and weight, and pickup time.
+- A dispatcher checks verified carriers and sends one clear price with the arrival window and waiting rules.
+- Track milestones: truck confirmed, at pickup, loaded (with photos), in transit, at drop-off, delivered (receiver signature).
+- Pay by bank transfer or card; invoices are issued at delivery.
+- Updates arrive in the app and by WhatsApp or SMS, in English or Arabic.
+
+## For carriers (fleet owners and owner-operators)
+- Register your company and trucks: https://rahela.dandywaves.com/signup — upload CR, Naql card and insurance for verification.
+- Receive job offers in the Rahelah driver app, run jobs step by step, and get paid within 7 days of proof of delivery.
+
+## Cargo handled
+Building materials, palletised goods, steel, pipes, vehicles (car carrier) and other general cargo.
+
+## Languages
+English and Arabic (العربية).
+
+## Contact
+Website: https://rahela.dandywaves.com
