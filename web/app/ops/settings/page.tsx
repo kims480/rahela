@@ -5,7 +5,7 @@ import { api, when } from '../../../lib/api';
 
 type Field = {
   key: string; label: string; type: 'text' | 'secret' | 'select' | 'boolean'; help?: string; placeholder?: string;
-  options?: [string, string][]; value: string; isSet: boolean; hint?: string; source: 'saved' | 'server' | 'default' | 'unset'; updatedAt?: string;
+  options?: [string, string][]; when?: [string, string[]][]; section?: string; value: string; isSet: boolean; hint?: string; source: 'saved' | 'server' | 'default' | 'unset'; updatedAt?: string;
 };
 type Group = { id: string; title: string; description: string; ready: boolean; fields: Field[] };
 
@@ -15,6 +15,7 @@ const STATE: Record<string, Record<string, [string, string]>> = {
   payments: { demo: ['Demo card payments', 'warn'], saved: ['Keys saved', 'info'], incomplete: ['Needs details', 'warn'] },
   push: { saved: ['Keys saved', 'info'], off: ['Not set up', 'muted'] },
 };
+const PROVIDER: Record<string, string> = { twilio: 'Twilio', meta: 'Meta', infobip: 'Infobip', vonage: 'Vonage', unifonic: 'Unifonic', http: 'the local gateway' };
 const SOURCE: Record<string, string> = { saved: 'Saved here', server: 'From server file', default: 'Default', unset: '' };
 
 export default function Settings() {
@@ -33,6 +34,9 @@ export default function Settings() {
   const val = (f: Field) => (f.key in draft ? draft[f.key] : f.type === 'boolean' ? f.value === 'true' : f.value);
   const set = (k: string, v: string | boolean | null) => setDraft({ ...draft, [k]: v });
   const dirty = g ? g.fields.some((f) => f.key in draft) : false;
+  const current = (k: string) => { const f = g?.fields.find((x) => x.key === k); return f ? String(val(f) ?? '') : ''; };
+  const visible = (f: Field) => !f.when || f.when.some(([k, vs]) => vs.includes(current(k)));
+  const shown = g ? g.fields.filter(visible) : [];
 
   const save = async () => {
     if (!g) return;
@@ -50,7 +54,7 @@ export default function Settings() {
     try {
       const phone = test.phone.startsWith('+') ? test.phone.replace(/\s/g, '') : `+968${test.phone.replace(/\D/g, '')}`;
       const r = await api('/admin/settings/test/messaging', { method: 'POST', body: { phone, ...(test.channel ? { channel: test.channel } : {}) } });
-      setMsg({ ok: true, text: r.provider === 'log' ? 'Logged only: the provider is Off. Choose Twilio to send for real.' : `Sent by ${r.channel === 'sms' ? 'SMS' : 'WhatsApp'} to ${phone}.` });
+      setMsg({ ok: true, text: r.provider === 'log' ? 'Logged only: no provider is switched on for this channel. Choose one above to send for real.' : `Sent by ${r.channel === 'sms' ? 'SMS' : 'WhatsApp'} through ${PROVIDER[r.provider] ?? r.provider} to ${phone}.` });
     } catch (e: any) { setMsg({ ok: false, text: `Not sent: ${e.message}` }); } finally { setBusy(false); }
   };
 
@@ -79,7 +83,10 @@ export default function Settings() {
             </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 16 }}>
-              {g.fields.map((f) => (
+              {shown.map((f) => [
+                f.section && (
+                  <h3 key={`${f.key}-h`} className="set-sec">{f.section}</h3>
+                ),
                 <div key={f.key} className="field" style={f.type === 'boolean' ? { gridColumn: '1 / -1' } : undefined}>
                   <label className="lbl" htmlFor={f.key} style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
                     <span>{f.label}</span>
@@ -109,8 +116,8 @@ export default function Settings() {
                       {draft[f.key] === null ? 'Will use the server value after saving' : `Saved ${when(f.updatedAt)} · use server value`}
                     </a>
                   )}
-                </div>
-              ))}
+                </div>,
+              ])}
             </div>
 
             <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>

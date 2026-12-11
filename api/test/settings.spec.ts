@@ -15,7 +15,7 @@ describe('integration settings (e2e)', () => {
     return (await request(http).post('/api/v1/auth/otp/verify').send({ phone, code: '123456' }).expect(201)).body.token;
   };
   const as = (k: string) => ({ Authorization: `Bearer ${tok[k]}` });
-  const KEYS = ['TWILIO_AUTH_TOKEN', 'TWILIO_ACCOUNT_SID', 'MESSAGING_PROVIDER', 'BANK_IBAN', 'OTP_DEV_MODE'];
+  const KEYS = ['TWILIO_AUTH_TOKEN', 'TWILIO_ACCOUNT_SID', 'MESSAGING_PROVIDER', 'WHATSAPP_PROVIDER', 'SMS_PROVIDER', 'UNIFONIC_APP_SID', 'BANK_IBAN', 'OTP_DEV_MODE'];
 
   beforeAll(async () => {
     app = await createApp();
@@ -71,5 +71,16 @@ describe('integration settings (e2e)', () => {
     const r = await request(http).post('/api/v1/admin/settings/test/messaging').set(as('admin')).send({ phone: '+96890000002', channel: 'sms' }).expect(201);
     expect(r.body).toMatchObject({ ok: true, channel: 'sms', provider: 'log' });
     await request(http).post('/api/v1/admin/settings/test/messaging').set(as('dispatcher')).send({ phone: '+96890000002' }).expect(403);
+  });
+
+  it('picks a provider per channel and never lets a log-only channel swallow a code', async () => {
+    const r = await request(http).put('/api/v1/admin/settings').set(as('admin'))
+      .send({ values: { WHATSAPP_PROVIDER: 'log', SMS_PROVIDER: 'unifonic' } }).expect(200);
+    expect(r.body.status.messaging).toBe('incomplete'); // Unifonic chosen but no App SID yet
+    const f = r.body.groups[0].fields.find((x: any) => x.key === 'UNIFONIC_APP_SID');
+    expect(f.when).toEqual([['SMS_PROVIDER', ['unifonic']]]);
+    const t = await request(http).post('/api/v1/admin/settings/test/messaging').set(as('admin')).send({ phone: '+96890000002' }).expect(400);
+    expect(t.body.message).toMatch(/sms is not set up in unifonic/);
+    await request(http).put('/api/v1/admin/settings').set(as('admin')).send({ values: { WHATSAPP_PROVIDER: null, SMS_PROVIDER: null } }).expect(200);
   });
 });

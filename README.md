@@ -89,7 +89,8 @@ Set these in `/opt/rahela/deploy/.env` on the server, then redeploy:
 
 | Variable | Value |
 |---|---|
-| `MESSAGING_PROVIDER` | `twilio` (default `log` only writes to the log) |
+| `MESSAGING_PROVIDER` | Legacy: one provider for both channels (`twilio`; default `log` only writes to the log) |
+| `WHATSAPP_PROVIDER` / `SMS_PROVIDER` | Per channel. WhatsApp: `twilio`, `meta`, `infobip`, `vonage`. SMS: `twilio`, `unifonic`, `infobip`, `vonage`, `http` (local gateway). Usually set in Ops > Settings > WhatsApp and SMS, where each provider's keys appear |
 | `MESSAGING_CHANNELS` | `whatsapp,sms` (order of attempts) |
 | `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` | From the Twilio console |
 | `TWILIO_SMS_FROM` or `TWILIO_MESSAGING_SERVICE_SID` | Registered sender name `Rahelah` (Oman needs pre-registration, about 18 days) |

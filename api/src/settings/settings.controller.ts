@@ -44,12 +44,12 @@ export class SettingsController {
   /** One-line state per integration for the page header. */
   private async status() {
     const s = (k: string) => this.settings.get(k);
-    const provider = await s('MESSAGING_PROVIDER');
-    const msgReady = provider === 'twilio' && !!(await s('TWILIO_ACCOUNT_SID')) && !!(await s('TWILIO_AUTH_TOKEN'))
-      && (!!(await s('TWILIO_WHATSAPP_FROM')) || !!(await s('TWILIO_SMS_FROM')) || !!(await s('TWILIO_MESSAGING_SERVICE_SID')));
+    const { providers } = await this.messaging.current();
+    const real = (['whatsapp', 'sms'] as const).filter((ch) => providers[ch].name !== 'log');
+    const working = real.filter((ch) => providers[ch].supports(ch));
     const pay = await s('PAYMENT_PROVIDER');
     return {
-      messaging: provider !== 'twilio' ? 'off' : msgReady ? 'connected' : 'incomplete',
+      messaging: real.length === 0 ? 'off' : working.length === real.length ? 'connected' : 'incomplete',
       signin: (await s('OTP_DEV_MODE')) === 'true' ? 'demo' : 'live',
       payments: pay === 'thawani' ? ((await s('THAWANI_SECRET_KEY')) ? 'saved' : 'incomplete') : 'demo',
       push: (await s('FCM_PROJECT_ID')) && (await s('FCM_SERVICE_ACCOUNT')) ? 'saved' : 'off',
