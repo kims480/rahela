@@ -1,6 +1,7 @@
 #!/bin/bash
 # Hot standby: on first start, copy the primary with pg_basebackup (-R writes the
 # standby settings), then follow it by streaming replication. Read-only until promoted:
+#   (standby settings must be >= the primary's: max_connections, max_wal_senders, ...)
 #   docker compose -p rahela -f docker-compose.prod.yml exec db-replica su postgres -c "pg_ctl promote"
 set -euo pipefail
 export PGDATA=/var/lib/postgresql/data
@@ -11,4 +12,5 @@ if [ ! -s "$PGDATA/PG_VERSION" ]; then
     echo "standby: primary not ready (or replicator role missing), retrying in 10 s"; rm -rf "${PGDATA:?}"/*; sleep 10
   done
 fi
-exec docker-entrypoint.sh postgres -c hot_standby=on -c hba_file=/etc/postgresql/pg_hba.conf
+exec docker-entrypoint.sh postgres -c hot_standby=on -c hba_file=/etc/postgresql/pg_hba.conf \
+  -c max_connections=200 -c max_wal_senders=5 -c wal_level=replica -c shared_buffers=512MB
