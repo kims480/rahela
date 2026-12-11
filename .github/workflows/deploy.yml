@@ -123,7 +123,12 @@ jobs:
             web=$(curl -s -o /dev/null -w '%{http_code}' "https://$DOMAIN/" || true)
             api=$(curl -s -o /dev/null -w '%{http_code}' "https://$DOMAIN/api/v1/auth/me" || true)
             if [ "$web" = "200" ] && [ "$api" = "401" ]; then
-              echo "Live at https://$DOMAIN"; exit 0
+              # The page must carry its stylesheet, and the stylesheet must load.
+              css=$(curl -s "https://$DOMAIN/" | grep -o '/_next/static/css/[^"]*\.css' | head -1)
+              [ -n "$css" ] || { echo "::error::https://$DOMAIN/ has no stylesheet link (unstyled build)."; exit 1; }
+              code=$(curl -s -o /dev/null -w '%{http_code}' "https://$DOMAIN$css")
+              [ "$code" = "200" ] || { echo "::error::Stylesheet $css answered $code."; exit 1; }
+              echo "Live at https://$DOMAIN with styles"; exit 0
             fi
             sleep 10
           done

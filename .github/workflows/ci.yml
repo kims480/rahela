@@ -47,6 +47,8 @@ jobs:
       - run: npm ci
       - run: npm run build
         env: { NEXT_PUBLIC_API_URL: https://rahela.dandywaves.com/api/v1 }
+      - name: Built pages include the root layout and a stylesheet
+        run: test -n "$(ls .next/static/css/*.css 2>/dev/null)" && grep -q '<html' .next/server/app/index.html
 
   mobile:
     name: Mobile (Flutter)
