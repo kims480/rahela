@@ -107,7 +107,18 @@ jobs:
             printf 'DOMAIN=%s\nDB_PASSWORD=%s\nJWT_SECRET=%s\nOTP_DEV_MODE=true\nPAYMENT_PROVIDER=demo\n' \
               "$DOMAIN" "$(openssl rand -hex 24)" "$(openssl rand -hex 48)" > .env
           fi
+          # Secrets added by later releases (Redis, database standby) are appended once
+          grep -q '^REDIS_PASSWORD=' .env || echo "REDIS_PASSWORD=$(openssl rand -hex 24)" >> .env
+          grep -q '^REPL_PASSWORD=' .env || echo "REPL_PASSWORD=$(openssl rand -hex 24)" >> .env
+          REPL_PASSWORD=$(grep '^REPL_PASSWORD=' .env | cut -d= -f2-)
+          chmod +x postgres/replica-entrypoint.sh
           C="docker compose -p rahela -f docker-compose.prod.yml"
+          # Primary first, so the standby's login exists before the standby clones it
+          $C up -d --build db
+          for i in $(seq 1 30); do $C exec -T db pg_isready -U wasl >/dev/null 2>&1 && break; sleep 2; done
+          $C exec -T db psql -v ON_ERROR_STOP=1 -U wasl -d wasl -c "DO \$\$ BEGIN
+            IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'replicator') THEN CREATE ROLE replicator WITH REPLICATION LOGIN; END IF;
+          END \$\$;" -c "ALTER ROLE replicator WITH PASSWORD '$REPL_PASSWORD'"
           $C up -d --build --remove-orphans
           # Load demo data on the first deploy, or when asked
           if [ ! -f .seeded ] || [ "$RESET" = "1" ]; then
@@ -116,6 +127,8 @@ jobs:
           fi
           docker image prune -f >/dev/null
           $C ps
+          # Replication status (standby should show as streaming within a minute or two)
+          $C exec -T db psql -U wasl -d wasl -tAc "SELECT application_name, state FROM pg_stat_replication" || true
           REMOTE
 
       - name: Health check

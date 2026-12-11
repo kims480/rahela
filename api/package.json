@@ -9,7 +9,7 @@
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
     "db:seed": "ts-node prisma/seed.ts",
-    "test:e2e": "jest --config test/jest-e2e.json --runInBand"
+    "test:e2e": "jest --config test/jest-e2e.json --runInBand --forceExit"
   },
   "prisma": {
     "seed": "ts-node prisma/seed.ts"
@@ -22,8 +22,11 @@
     "@nestjs/platform-express": "^10.4.22",
     "@nestjs/swagger": "^7.4.2",
     "@prisma/client": "^5.22.0",
+    "bullmq": "^5.81.6",
     "class-transformer": "^0.5.1",
     "class-validator": "^0.14.4",
+    "ioredis": "^5.11.1",
+    "nodemailer": "^7.0.13",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2"
   },
@@ -33,6 +36,7 @@
     "@types/jest": "^30.0.0",
     "@types/multer": "^2.3.0",
     "@types/node": "^26.6.11",
+    "@types/nodemailer": "^8.0.2",
     "@types/supertest": "^7.2.1",
     "jest": "^30.5.2",
     "prisma": "^5.22.0",

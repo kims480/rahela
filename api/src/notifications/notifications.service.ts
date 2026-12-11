@@ -1,7 +1,8 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Role, ShipmentStatus as S } from '@prisma/client';
 import { PrismaService } from '../common/prisma.service';
-import { MessagingService } from './messaging.service';
+import { CacheService } from '../common/cache.service';
+import { MessageQueue } from './message-queue.service';
 
 /**
  * In-app notifications, plus WhatsApp/SMS for the key shipment moments (through
@@ -11,7 +12,7 @@ import { MessagingService } from './messaging.service';
 @Injectable()
 export class NotificationsService {
   private log = new Logger('Notify');
-  constructor(private prisma: PrismaService, private messaging: MessagingService) {}
+  constructor(private prisma: PrismaService, private queue: MessageQueue, private cache: CacheService) {}
 
   async send(userIds: string[], title: string, body: string, link?: string) {
     const ids = [...new Set(userIds)];
@@ -30,7 +31,7 @@ export class NotificationsService {
     const ids = [...new Set(userIds)];
     if (!ids.length) return;
     const users = await this.prisma.user.findMany({ where: { id: { in: ids }, active: true, messaging: true }, select: { phone: true, language: true } });
-    await Promise.all(users.map((u) => this.messaging.update(u.phone, ref, u.language === 'ar' ? ar : en, u.language).catch(() => null)));
+    await Promise.all(users.map((u) => this.queue.update(u.phone, ref, u.language === 'ar' ? ar : en, u.language).catch(() => null)));
   }
 
   private async usersOf(companyId: string | null | undefined, roles?: Role[]) {
@@ -46,6 +47,7 @@ export class NotificationsService {
 
   /** Called after every shipment status change. */
   async shipmentChanged(shipmentId: string, status: S) {
+    await this.cache.del('ops:reports', 'ops:dashboard', 'ops:kpis');
     const s = await this.prisma.shipment.findUnique({ where: { id: shipmentId }, include: { driver: true } });
     if (!s) return;
     const route = `${s.pickupCity} → ${s.dropCity}`;

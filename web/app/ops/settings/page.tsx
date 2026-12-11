@@ -15,6 +15,8 @@ const STATE: Record<string, Record<string, [string, string]>> = {
   signin: { live: ['Real codes', 'ok'], demo: ['Demo codes (123456)', 'warn'] },
   payments: { demo: ['Demo card payments', 'warn'], saved: ['Keys saved', 'info'], incomplete: ['Needs details', 'warn'] },
   push: { saved: ['Keys saved', 'info'], off: ['Not set up', 'muted'] },
+  email: { ready: ['Ready', 'ok'], off: ['Not set up', 'muted'] },
+  github: { on: ['Sending', 'ok'], incomplete: ['Needs token', 'warn'], off: ['Off', 'muted'] },
 };
 const PROVIDER: Record<string, string> = { twilio: 'Twilio', meta: 'Meta', infobip: 'Infobip', vonage: 'Vonage', unifonic: 'Unifonic', http: 'the local gateway' };
 const SOURCE: Record<string, string> = { saved: 'Saved here', server: 'From server file', default: 'Default', unset: '' };
@@ -28,6 +30,7 @@ export default function Settings() {
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [test, setTest] = useState({ phone: '', channel: '' });
+  const [mailTo, setMailTo] = useState('');
 
   const apply = (r: any) => { setGroups(r.groups); setStatus(r.status); };
   useEffect(() => { api('/admin/settings').then(apply).catch((e) => setMsg({ ok: false, text: e.message })); }, []);
@@ -58,6 +61,12 @@ export default function Settings() {
       const r = await api('/admin/settings/test/messaging', { method: 'POST', body: { phone, ...(test.channel ? { channel: test.channel } : {}) } });
       setMsg({ ok: true, text: r.provider === 'log' ? t('Logged only: no provider is switched on for this channel. Choose one above to send for real.') : t('Sent by {ch} through {p} to {to}.', { ch: t(r.channel === 'sms' ? 'SMS' : 'WhatsApp'), p: t(PROVIDER[r.provider] ?? r.provider), to: phone }) });
     } catch (e: any) { setMsg({ ok: false, text: `${t('Not sent:')} ${t(e.message)}` }); } finally { setBusy(false); }
+  };
+
+  const sendMail = async (e: React.FormEvent) => {
+    e.preventDefault(); setBusy(true); setMsg(null);
+    try { await api('/admin/settings/test/email', { method: 'POST', body: { to: mailTo } }); setMsg({ ok: true, text: t('Test email sent to {to}.', { to: mailTo }) }); }
+    catch (e: any) { setMsg({ ok: false, text: `${t('Not sent:')} ${t(e.message)}` }); } finally { setBusy(false); }
   };
 
   return (
@@ -128,6 +137,15 @@ export default function Settings() {
               {msg && <span className={msg.ok ? 'sub' : 'err'} role="status">{msg.text}</span>}
             </div>
 
+            {g.id === 'email' && (
+              <form onSubmit={sendMail} style={{ borderTop: '1px solid var(--line)', paddingTop: 18, display: 'flex', gap: 10, alignItems: 'flex-end', flexWrap: 'wrap' }}>
+                <div className="field" style={{ flex: '1 1 260px' }}>
+                  <label className="lbl" htmlFor="tmail">{t('Send a test email to')}</label>
+                  <input id="tmail" type="email" dir="ltr" value={mailTo} onChange={(e) => setMailTo(e.target.value)} required />
+                </div>
+                <button className="btn" disabled={busy || dirty} title={dirty ? t('Save first') : undefined}>{t('Send test')}</button>
+              </form>
+            )}
             {g.id === 'messaging' && (
               <form onSubmit={sendTest} style={{ borderTop: '1px solid var(--line)', paddingTop: 18, display: 'flex', gap: 10, alignItems: 'flex-end', flexWrap: 'wrap' }}>
                 <div className="field" style={{ flex: '1 1 220px' }}>

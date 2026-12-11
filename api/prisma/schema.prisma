@@ -406,3 +406,85 @@ model Setting {
   updatedById String?
   updatedAt   DateTime @updatedAt
 }
+
+/// Every GPS point a driver's phone sends (append-only). Shipment.lastLat/lastLng keep only the latest.
+/// Pulled by the Ministry of Transport API as truck tracking logs. Partition by month once it grows.
+model LocationPing {
+  id         BigInt   @id @default(autoincrement())
+  driverId   String
+  vehicleId  String?
+  shipmentId String?
+  lat        Float
+  lng        Float
+  speedKmh   Float?
+  heading    Float?
+  accuracyM  Float?
+  at         DateTime @default(now())
+
+  @@index([vehicleId, at])
+  @@index([shipmentId, at])
+  @@index([at])
+}
+
+/// Machine access for government bodies, partners and AI agents (MCP). Keys are shown once and stored hashed.
+model ApiClient {
+  id           String    @id @default(cuid())
+  name         String
+  organization String
+  contactEmail String?
+  /// First characters of the key, shown in the console so admins can tell keys apart.
+  keyPrefix    String    @unique
+  keyHash      String
+  /// trucks, tracking, invoices, shipments, track, estimate
+  scopes       String[]
+  /// Empty = any address.
+  ipAllowList  String[]
+  /// Requests per minute.
+  rateLimit    Int       @default(60)
+  /// Share driver name and phone (PDPL: only when the receiving body needs it).
+  personalData Boolean   @default(false)
+  active       Boolean   @default(true)
+  createdById  String?
+  createdAt    DateTime  @default(now())
+  lastUsedAt   DateTime?
+  revokedAt    DateTime?
+  calls        ApiCall[]
+}
+
+/// One row per API or MCP request made with a key (the audit trail admins see).
+model ApiCall {
+  id       BigInt    @id @default(autoincrement())
+  clientId String
+  client   ApiClient @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  method   String
+  path     String
+  status   Int
+  rows     Int?
+  ms       Int?
+  ip       String?
+  at       DateTime  @default(now())
+
+  @@index([clientId, at])
+  @@index([at])
+}
+
+/// Feedback and bug reports sent from the web portals and the mobile app.
+model Feedback {
+  id          String    @id @default(cuid())
+  kind        String    // BUG, IDEA, OTHER
+  message     String
+  page        String?
+  appVersion  String?
+  platform    String?   // web, android, ios
+  device      String?
+  screenshot  String?   // /uploads/… url
+  userId      String?
+  role        String?
+  status      String    @default("NEW") // NEW, TRIAGED, FIXED, CLOSED
+  issueNumber Int?
+  issueUrl    String?
+  issueError  String?
+  createdAt   DateTime  @default(now())
+
+  @@index([status, createdAt])
+}

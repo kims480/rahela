@@ -1,33 +1,86 @@
 # Production stack for rahela.dandywaves.com (Hostinger VPS).
-# Caddy serves HTTPS (automatic Let's Encrypt) and load-balances:
-#   /api/*, /uploads/*  -> NestJS API (2 copies)      everything else -> Next.js web (2 copies)
-# Each copy is health-checked; a copy that fails is taken out until it recovers.
+#
+#   Internet -> Caddy (HTTPS, load balancer)
+#                 /api/*, /uploads/*  -> api   x2  (NestJS)  -> db (PostgreSQL primary) -> db-replica (hot standby)
+#                 everything else     -> web   x2  (Next.js)         redis (cache, queue, pub/sub) -> redis-replica
+#   Backups:  db-backup (daily/weekly/monthly SQL dumps)  +  files-backup (uploads and dumps, nightly, optional S3/R2 copy)
+#   Self-healing: every service has a health check; autoheal restarts any container that turns unhealthy.
+#
+# High availability on ONE server: two copies of api/web behind the balancer, a streaming standby of the
+# database and of Redis, automatic restarts and backups. Surviving the loss of the whole VPS needs a second
+# server (standby promoted there) and an off-site backup bucket. See README "High availability".
 # Secrets live in deploy/.env on the server (created on first deploy, never committed).
+
+x-health: &health
+  interval: 15s
+  timeout: 5s
+  retries: 4
+
 services:
   db:
     image: postgres:16
     restart: unless-stopped
+    command: >-
+      postgres -c hba_file=/etc/postgresql/pg_hba.conf -c wal_level=replica -c max_wal_senders=5
+      -c wal_keep_size=1GB -c hot_standby=on -c shared_buffers=512MB -c max_connections=200
     environment:
       POSTGRES_USER: wasl
       POSTGRES_PASSWORD: ${DB_PASSWORD}
       POSTGRES_DB: wasl
-    volumes: [dbdata:/var/lib/postgresql/data]
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U wasl"]
-      interval: 5s
-      retries: 20
+    volumes:
+      - dbdata:/var/lib/postgresql/data
+      - ./postgres/pg_hba.conf:/etc/postgresql/pg_hba.conf:ro
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U wasl"], interval: 5s, timeout: 5s, retries: 20 }
+    labels: { autoheal: "true" }
+
+  db-replica:
+    image: postgres:16
+    restart: unless-stopped
+    entrypoint: ["/usr/local/bin/replica-entrypoint.sh"]
+    environment:
+      POSTGRES_USER: wasl
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      REPL_PASSWORD: ${REPL_PASSWORD}
+    volumes:
+      - dbreplica:/var/lib/postgresql/data
+      - ./postgres/pg_hba.conf:/etc/postgresql/pg_hba.conf:ro
+      - ./postgres/replica-entrypoint.sh:/usr/local/bin/replica-entrypoint.sh:ro
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U wasl"], <<: *health, start_period: 120s }
+    labels: { autoheal: "true" }
+    depends_on:
+      db: { condition: service_healthy }
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD}", "--maxmemory", "512mb", "--maxmemory-policy", "noeviction"]
+    volumes: [redisdata:/data]
+    healthcheck: { test: ["CMD-SHELL", "redis-cli -a \"$REDIS_PASSWORD\" --no-auth-warning ping | grep -q PONG"], <<: *health }
+    environment: { REDIS_PASSWORD: "${REDIS_PASSWORD}" }
+    labels: { autoheal: "true" }
+
+  redis-replica:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--replicaof", "redis", "6379", "--masterauth", "${REDIS_PASSWORD}", "--requirepass", "${REDIS_PASSWORD}", "--appendonly", "yes"]
+    volumes: [redisreplica:/data]
+    healthcheck: { test: ["CMD-SHELL", "redis-cli -a \"$REDIS_PASSWORD\" --no-auth-warning ping | grep -q PONG"], <<: *health }
+    environment: { REDIS_PASSWORD: "${REDIS_PASSWORD}" }
+    labels: { autoheal: "true" }
+    depends_on: [redis]
 
   api:
     build: ../api
     restart: unless-stopped
     environment:
       DATABASE_URL: postgresql://wasl:${DB_PASSWORD}@db:5432/wasl
+      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
       JWT_SECRET: ${JWT_SECRET}
       OTP_DEV_MODE: ${OTP_DEV_MODE:-true}
       PAYMENT_PROVIDER: ${PAYMENT_PROVIDER:-demo}
       CORS_ORIGIN: https://${DOMAIN}
       UPLOAD_DIR: /data/uploads
-      # SMS / WhatsApp (see README "Notifications"). Unset = log only.
+      # SMS / WhatsApp (see README "Notifications"). Unset = log only. Can also be set in Ops > Settings.
       MESSAGING_PROVIDER: ${MESSAGING_PROVIDER:-log}
       MESSAGING_CHANNELS: ${MESSAGING_CHANNELS:-whatsapp,sms}
       TWILIO_ACCOUNT_SID: ${TWILIO_ACCOUNT_SID:-}
@@ -41,8 +94,14 @@ services:
       TWILIO_WA_UPDATE_SID_AR: ${TWILIO_WA_UPDATE_SID_AR:-}
     volumes: [uploads:/data/uploads]
     deploy: { replicas: 2 }
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/v1/public/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      <<: *health
+      start_period: 90s
+    labels: { autoheal: "true" }
     depends_on:
       db: { condition: service_healthy }
+      redis: { condition: service_healthy }
 
   web:
     build:
@@ -50,6 +109,11 @@ services:
       args: { NEXT_PUBLIC_API_URL: "https://${DOMAIN}/api/v1" }
     restart: unless-stopped
     deploy: { replicas: 2 }
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      <<: *health
+      start_period: 60s
+    labels: { autoheal: "true" }
     depends_on: [api]
 
   caddy:
@@ -63,8 +127,61 @@ services:
       - caddy_config:/config
     depends_on: [api, web]
 
+  # Logical backups: daily dump kept 7 days, weekly kept 4 weeks, monthly kept 6 months.
+  db-backup:
+    image: prodrigestivill/postgres-backup-local:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_HOST: db
+      POSTGRES_DB: wasl
+      POSTGRES_USER: wasl
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_EXTRA_OPTS: "-Z6 --no-owner"
+      SCHEDULE: "0 1 * * *"
+      TZ: Asia/Muscat
+      BACKUP_KEEP_DAYS: 7
+      BACKUP_KEEP_WEEKS: 4
+      BACKUP_KEEP_MONTHS: 6
+      HEALTHCHECK_PORT: 8080
+    volumes: [dbbackups:/backups]
+    labels: { autoheal: "true" }
+    depends_on:
+      db: { condition: service_healthy }
+
+  # Nightly archive of uploaded files and the SQL dumps. Fill BACKUP_S3_* in deploy/.env to also copy
+  # them off the server (any S3-compatible bucket: AWS S3, Cloudflare R2, Wasabi…).
+  files-backup:
+    image: offen/docker-volume-backup:v2
+    restart: unless-stopped
+    environment:
+      BACKUP_CRON_EXPRESSION: "30 1 * * *"
+      BACKUP_FILENAME: rahela-files-%Y-%m-%dT%H-%M.tar.gz
+      BACKUP_RETENTION_DAYS: "14"
+      BACKUP_PRUNING_PREFIX: rahela-files-
+      TZ: Asia/Muscat
+      AWS_S3_BUCKET_NAME: ${BACKUP_S3_BUCKET:-}
+      AWS_ENDPOINT: ${BACKUP_S3_ENDPOINT:-s3.amazonaws.com}
+      AWS_ACCESS_KEY_ID: ${BACKUP_S3_KEY:-}
+      AWS_SECRET_ACCESS_KEY: ${BACKUP_S3_SECRET:-}
+    volumes:
+      - uploads:/backup/uploads:ro
+      - dbbackups:/backup/db:ro
+      - filebackups:/archive
+
+  # Restarts any container whose health check fails (Docker alone only restarts crashed ones).
+  autoheal:
+    image: willfarrell/autoheal:latest
+    restart: unless-stopped
+    environment: { AUTOHEAL_CONTAINER_LABEL: autoheal, AUTOHEAL_INTERVAL: 10, AUTOHEAL_START_PERIOD: 120 }
+    volumes: ["/var/run/docker.sock:/var/run/docker.sock"]
+
 volumes:
   dbdata:
+  dbreplica:
+  redisdata:
+  redisreplica:
   uploads:
+  dbbackups:
+  filebackups:
   caddy_data:
   caddy_config:

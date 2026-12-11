@@ -1,4 +1,5 @@
 'use client';
+import FeedbackDialog from './FeedbackDialog';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { ReactNode, useEffect, useRef, useState } from 'react';
@@ -12,7 +13,7 @@ export type Area = 'ops' | 'app' | 'carrier';
 const NAV: Record<Area, [string, string, string][]> = {
   app: [['/app', 'Dashboard', 'space_dashboard'], ['/app/new', 'New request', 'add_road'], ['/app/shipments', 'Shipments', 'local_shipping'], ['/app/invoices', 'Invoices', 'receipt_long']],
   carrier: [['/carrier', 'Dashboard', 'space_dashboard'], ['/carrier/jobs', 'Jobs', 'work'], ['/carrier/fleet', 'Fleet', 'airport_shuttle'], ['/carrier/drivers', 'Drivers', 'badge'], ['/carrier/documents', 'Documents', 'description'], ['/carrier/payouts', 'Payouts', 'payments']],
-  ops: [['/ops', 'Overview', 'insights'], ['/ops/dispatch', 'Dispatch board', 'dashboard'], ['/ops/live', 'Live shipments', 'route'], ['/ops/carriers', 'Carriers', 'local_shipping'], ['/ops/shippers', 'Shippers', 'apartment'], ['/ops/finance', 'Invoices & payouts', 'account_balance_wallet'], ['/ops/reports', 'Reports', 'monitoring'], ['/ops/staff', 'Staff & audit', 'manage_accounts']],
+  ops: [['/ops', 'Overview', 'insights'], ['/ops/dispatch', 'Dispatch board', 'dashboard'], ['/ops/live', 'Live shipments', 'route'], ['/ops/carriers', 'Carriers', 'local_shipping'], ['/ops/shippers', 'Shippers', 'apartment'], ['/ops/finance', 'Invoices & payouts', 'account_balance_wallet'], ['/ops/reports', 'Reports', 'monitoring'], ['/ops/files', 'Files', 'folder_open'], ['/ops/feedback', 'Feedback', 'feedback'], ['/ops/staff', 'Staff & audit', 'manage_accounts']],
 };
 const ROLES: Record<Area, string[]> = { app: ['SHIPPER'], carrier: ['CARRIER_ADMIN'], ops: ['DISPATCHER', 'ADMIN'] };
 const SUFFIX: Record<Area, string> = { app: 'Business', carrier: 'Carrier', ops: 'Operations' };
@@ -28,6 +29,7 @@ export default function Shell({ area, title, sub, actions, children }: { area: A
   const [drawer, setDrawer] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [account, setAccount] = useState(false);
+  const [feedback, setFeedback] = useState(false);
 
   useEffect(() => {
     if (!getToken()) { router.replace('/login'); return; }
@@ -43,11 +45,12 @@ export default function Shell({ area, title, sub, actions, children }: { area: A
   }, []);
 
   if (!me) return null;
-  const nav = [...NAV[area], ...(area === 'ops' && me.role === 'ADMIN' ? [['/ops/settings', 'Settings', 'settings'] as [string, string, string]] : [])];
+  const nav = [...NAV[area], ...(area === 'ops' && me.role === 'ADMIN' ? ([['/ops/data', 'Data manager', 'database'], ['/ops/integrations', 'Integrations & API', 'hub'], ['/ops/settings', 'Settings', 'settings']] as [string, string, string][]) : [])];
   const active = (href: string) => (href === `/${area}` ? path === href : path.startsWith(href));
   const initials = String(me.name ?? '?').split(' ').map((w: string) => w[0]).slice(0, 2).join('').toUpperCase();
   return (
     <div className={`shell ${drawer ? 'drawer' : ''}`}>
+      <FeedbackDialog open={feedback} onClose={() => setFeedback(false)} />
       {drawer && <div className="scrim" onClick={() => setDrawer(false)} />}
       <aside className="side" aria-label={t('Menu')}>
         <Link href="/" className="brand"><img src="/logo.png" alt="" /><span>{t('Rahelah')}<small>{t(SUFFIX[area])}</small></span></Link>
@@ -68,6 +71,7 @@ export default function Shell({ area, title, sub, actions, children }: { area: A
           <div className="title">{t(title)}</div>
           <button className="iconbtn" onClick={toggle} aria-label={lang === 'ar' ? 'English' : 'العربية'} title={lang === 'ar' ? 'English' : 'العربية'}><Icon n="translate" /></button>
           <button className="iconbtn" onClick={() => setTheme(dark ? 'light' : 'dark')} aria-label={t(dark ? 'Light theme' : 'Dark theme')} title={t(dark ? 'Light theme' : 'Dark theme')}><Icon n={dark ? 'light_mode' : 'dark_mode'} /></button>
+          <button className="iconbtn" onClick={() => setFeedback(true)} aria-label={t('Feedback and problems')} title={t('Feedback and problems')}><Icon n="feedback" /></button>
           <Bell />
           <button className="iconbtn" onClick={() => { setToken(null); router.replace('/login'); }} aria-label={t('Sign out')} title={t('Sign out')}><Icon n="logout" className="flip" /></button>
         </header>

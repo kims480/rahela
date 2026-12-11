@@ -1,8 +1,9 @@
-import { BadRequestException, Body, Controller, Get, Post, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, HttpException, HttpStatus, Post, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { IsBoolean, IsEmail, IsIn, IsOptional, IsString, Matches, MaxLength, MinLength, ValidateIf } from 'class-validator';
 import { asOmanPhone, hashPassword, PASSWORD_RULE, USERNAME_RULE, verifyPassword } from './password';
 import { CompanyType, Role } from '@prisma/client';
+import { CacheService } from '../common/cache.service';
 import { AuditService } from '../common/audit.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { MessagingService } from '../notifications/messaging.service';
@@ -55,7 +56,7 @@ const DEV_CODE = '123456';
 
 @Controller('auth')
 export class AuthController {
-  constructor(private prisma: PrismaService, private jwt: JwtService, private audit: AuditService, private notify: NotificationsService, private messaging: MessagingService, private settings: SettingsService) {}
+  constructor(private prisma: PrismaService, private jwt: JwtService, private audit: AuditService, private notify: NotificationsService, private messaging: MessagingService, private settings: SettingsService, private cache: CacheService) {}
 
   /** Demo codes (123456), switchable by admins under Settings. */
   private async devMode() {
@@ -69,6 +70,8 @@ export class AuthController {
     // Do not reveal whether the number is registered.
     const allowed = dto.purpose === 'register' ? !user : !!user?.active;
     const dev = await this.devMode();
+    // Real codes cost money and can be abused: at most 5 per number per 15 minutes, across all API copies.
+    if (!dev && (await this.cache.hit(`otp:${dto.phone}`, 900)) > 5) throw new HttpException('Too many codes requested. Try again in 15 minutes.', HttpStatus.TOO_MANY_REQUESTS);
     if (allowed) {
       const code = dev ? DEV_CODE : String(randomInt(100000, 999999));
       await this.prisma.otpCode.create({

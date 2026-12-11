@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
-import Shell, { Badge } from '../../../components/Shell';
+import Link from 'next/link';
+import Shell, { Badge, Icon } from '../../../components/Shell';
 import { api, omr, when } from '../../../lib/api';
 import { useLang } from '../../../lib/i18n';
 
@@ -33,7 +34,7 @@ export default function Finance() {
           <div className="sec-h">{t('Invoices')}</div>
           <div className="scroll"><table>
             <thead><tr><th>{t('Number')}</th><th>{t('Shipment')}</th><th>{t('Shipper')}</th><th>{t('Total')}</th><th>{t('Due')}</th><th>{t('Status')}</th><th /></tr></thead>
-            <tbody>{inv.map((i) => <tr key={i.id}><td style={{ fontWeight: 700 }}>{i.number}</td><td>{i.shipment.ref}</td><td>{i.shipment.shipper.name}</td><td>{omr(i.total)}</td><td>{when(i.dueDate)}</td><td><Badge status={i.status} map={INV} />{i.payments?.some((p: any) => p.status === 'PENDING') && i.status !== 'PAID' && <span className="badge b-info" style={{ marginInlineStart: 6 }}>{t('Transfer pending')}</span>}</td><td>{i.status !== 'PAID' && <button className="btn" onClick={() => mark('invoices', i.id, i.number)}>{t('Mark paid')}</button>}</td></tr>)}</tbody>
+            <tbody>{inv.map((i) => <tr key={i.id}><td style={{ fontWeight: 700 }}>{i.number}</td><td>{i.shipment.ref}</td><td>{i.shipment.shipper.name}</td><td>{omr(i.total)}</td><td>{when(i.dueDate)}</td><td><Badge status={i.status} map={INV} />{i.payments?.some((p: any) => p.status === 'PENDING') && i.status !== 'PAID' && <span className="badge b-info" style={{ marginInlineStart: 6 }}>{t('Transfer pending')}</span>}</td><td style={{ whiteSpace: 'nowrap' }}><Link className="btn icon" href={`/invoice/${i.id}`} target="_blank" title={t('Print or email')} aria-label={t('Print or email')}><Icon n="print" /></Link>{' '}{i.status !== 'PAID' && i.status !== 'VOID' && <button className="btn" onClick={() => mark('invoices', i.id, i.number)}>{t('Mark paid')}</button>}</td></tr>)}</tbody>
           </table></div>
         </section>
         <section className="card grow">

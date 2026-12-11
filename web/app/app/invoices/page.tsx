@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import Shell, { Badge, Kpi } from '../../../components/Shell';
+import Shell, { Badge, Icon, Kpi } from '../../../components/Shell';
 import { api, city, omr, when, route } from '../../../lib/api';
 import { useLang } from '../../../lib/i18n';
 
@@ -41,7 +41,7 @@ export default function Invoices() {
                 <td><Link href={`/app/shipments/${i.shipment.id}`}>{i.shipment.ref}</Link> · {route(i.shipment.pickupCity, i.shipment.dropCity)}</td>
                 <td>{omr(i.total)}</td><td>{when(i.issuedAt)}</td><td>{when(i.dueDate)}</td>
                 <td><Badge status={i.status} map={INV} />{pendingTransfer(i) && i.status !== 'PAID' && <span className="badge b-info" style={{ marginInlineStart: 6 }}>{t('Transfer pending')}</span>}</td>
-                <td style={{ whiteSpace: 'nowrap' }}>{i.status !== 'PAID' && i.status !== 'VOID' && (<>
+                <td style={{ whiteSpace: 'nowrap' }}><Link className="btn icon" href={`/invoice/${i.id}`} target="_blank" title={t('Print')} aria-label={t('Print')}><Icon n="print" /></Link>{' '}{i.status !== 'PAID' && i.status !== 'VOID' && (<>
                   <button className="btn primary" disabled={busy === i.id} onClick={() => pay(i, 'card')}>{t('Pay by card')}</button>{' '}
                   {!pendingTransfer(i) && <button className="btn" disabled={busy === i.id} onClick={() => pay(i, 'bank_transfer')}>{t('Bank transfer')}</button>}
                 </>)}</td></tr>))}</tbody>

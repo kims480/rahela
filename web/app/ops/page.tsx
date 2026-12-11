@@ -3,8 +3,19 @@ import Link from 'next/link';
 import { CSSProperties, ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Shell, { Icon } from '../../components/Shell';
 import { EChart, Viz } from '../../components/EChart';
-import { TRUCK, api, cur, omr, route, money } from '../../lib/api';
+import { CITY, TRUCK, api, cur, omr, route, money } from '../../lib/api';
+import GOVS from '../../components/landing/oman-map.json';
 import { locale, tr, useLang } from '../../lib/i18n';
+
+/** Governorate outlines (Natural Earth, public domain) back in lng/lat for the lane map. Bundled, no map server. */
+const K = Math.cos((21 * Math.PI) / 180);
+const OMAN_GEO = { type: 'FeatureCollection', features: (GOVS as any[]).map((g) => ({
+  type: 'Feature', properties: { name: g.id, en: g.en, ar: g.ar },
+  geometry: { type: 'MultiPolygon', coordinates: g.rings.map((r: number[][]) => [r.map(([x, y]) => [+(x / K + 56.6).toFixed(4), +(21 - y).toFixed(4)])]) },
+})) };
+/** Where each city's name sits so neighbours (Barka, Muscat) don't collide. */
+const LABEL_AT: Record<string, string> = { Muscat: 'right', Barka: 'top', Sohar: 'left', Nizwa: 'left', Ibri: 'left', Sur: 'right', Duqm: 'right', Salalah: 'left' };
+const ll = (c: string): [number, number] => { const p = CITY[c] ?? CITY.Other; return [p[1], p[0]]; };
 
 type Dash = {
   kpis: { completedJobsThisMonth: number; onTimeRate: number | null; contributionPerJob: number | null; quoteAcceptanceRate: number | null; openReceivables: number; activeShippers: number; queue: number; live: number };
@@ -109,31 +120,50 @@ export default function Overview() {
   const last30 = useMemo(() => (d ? d.daily.slice(-30).map((x) => x.delivered) : []), [d]);
 
   // ---------- chart options (memoised so charts only re-init on data or theme change) ----------
-  const lanes3d = useCallback((v: Viz, dark: boolean) => {
+  /** Lanes on the Oman map: arc width = delivered jobs, moving arrow = direction, city dot = jobs through it. */
+  const laneMap = useCallback((v: Viz, dark: boolean) => {
     const L = d?.lanes ?? [];
-    const from = [...new Set(L.map((l) => l.from))], to = [...new Set(L.map((l) => l.to))];
-    const fromL = from.map((c) => tr(c)), toL = to.map((c) => tr(c));
     const max = Math.max(1, ...L.map((l) => l.jobs));
+    const cities = [...new Set(L.flatMap((l) => [l.from, l.to]))];
+    const through = (c: string) => L.reduce((n, l) => n + (l.from === c || l.to === c ? l.jobs : 0), 0);
+    const pts = cities.map(ll);
+    const lng = pts.map((p) => p[0]), lat = pts.map((p) => p[1]);
+    const pad = 0.55;
+    const ar = lang === 'ar';
     return {
-      tooltip: { formatter: (p: any) => { const l = L[p.dataIndex]; return `<b>${route(l.from, l.to)}</b><br/>${tr('{n} delivered jobs', { n: l.jobs })}<br/>${omr(l.gmv)} ${tr('GMV')}`; } },
-      visualMap: { show: false, min: 0, max, inRange: { color: v.seq.slice(1) } },
-      xAxis3D: { type: 'category', data: fromL, name: '', axisLabel: { color: v.ink, fontSize: 12 } },
-      yAxis3D: { type: 'category', data: toL, name: '', axisLabel: { color: v.ink, fontSize: 12 } },
-      zAxis3D: { type: 'value', name: '', axisLabel: { color: v.muted, fontSize: 11 }, minInterval: 1 },
-      grid3D: {
-        boxWidth: 150, boxDepth: 110, boxHeight: 80,
-        axisLine: { lineStyle: { color: v.grid } }, splitLine: { lineStyle: { color: v.grid } }, axisPointer: { lineStyle: { color: v.muted } },
-        viewControl: { alpha: 24, beta: 38, distance: 225, center: [0, -8, 0], autoRotate: true, autoRotateSpeed: 6, autoRotateAfterStill: 4, damping: 0.85 },
-        light: { main: { intensity: 1.15, shadow: true, shadowQuality: 'high', alpha: 40, beta: 30 }, ambient: { intensity: dark ? 0.45 : 0.35 } },
-        environment: 'none',
+      tooltip: { trigger: 'item' },
+      geo: {
+        map: 'oman', roam: true, scaleLimit: { min: 0.8, max: 6 },
+        boundingCoords: [[Math.min(...lng) - pad, Math.max(...lat) + pad], [Math.max(...lng) + pad, Math.min(...lat) - pad]],
+        itemStyle: { areaColor: dark ? '#1C2620' : '#EEF4F0', borderColor: dark ? '#3A4A40' : '#C9D8CF', borderWidth: 1 },
+        emphasis: { disabled: false, label: { show: false }, itemStyle: { areaColor: dark ? '#24332A' : '#E1EDE5' } },
+        label: { show: false },
+        tooltip: { show: true, formatter: (p: any) => { const g = (GOVS as any[]).find((x) => x.id === p.name); return g ? (ar ? g.ar : g.en) : ''; } },
+        select: { disabled: true },
       },
-      series: [{
-        type: 'bar3D', shading: 'lambert', bevelSize: 0.35, bevelSmoothness: 4, barSize: 18,
-        data: L.map((l) => [from.indexOf(l.from), to.indexOf(l.to), l.jobs]),
-        label: { show: true, distance: 2, formatter: (p: any) => String(p.value[2]), textStyle: { color: v.ink, fontSize: 13, fontWeight: 700, backgroundColor: 'transparent' } },
-        emphasis: { label: { show: true }, itemStyle: { color: v.series[1] } },
-        animationDurationUpdate: 900,
-      }],
+      series: [
+        {
+          type: 'lines', coordinateSystem: 'geo', zlevel: 1,
+          data: L.map((l) => ({ coords: [ll(l.from), ll(l.to)], lane: l,
+            lineStyle: { width: 2 + (l.jobs / max) * 7 } })),
+          lineStyle: { color: v.series[0], opacity: 0.85, curveness: 0.28, cap: 'round' },
+          effect: { show: true, period: 4, trailLength: 0, symbol: 'arrow', symbolSize: 9, color: v.series[1] },
+          emphasis: { lineStyle: { color: v.series[1], opacity: 1 } },
+          label: { show: true, position: 'middle', color: v.ink, fontWeight: 700, fontSize: 12,
+            backgroundColor: v.surface, borderColor: v.grid, borderWidth: 1, borderRadius: 8, padding: [3, 7],
+            formatter: (p: any) => String(p.data.lane.jobs) },
+          tooltip: { formatter: (p: any) => { const l = p.data.lane; return `<b>${route(l.from, l.to)}</b><br/>${tr('{n} delivered jobs', { n: l.jobs })}<br/>${omr(l.gmv)} ${tr('GMV')}`; } },
+        },
+        {
+          type: 'effectScatter', coordinateSystem: 'geo', zlevel: 2, rippleEffect: { scale: 2.2, brushType: 'stroke' },
+          data: cities.map((c) => ({ name: tr(c), value: [...ll(c), through(c)], label: { position: LABEL_AT[c] ?? 'left' } })),
+          symbolSize: (val: number[]) => 8 + Math.sqrt(val[2] / max) * 8,
+          itemStyle: { color: v.series[0], borderColor: v.surface, borderWidth: 2 },
+          label: { show: true, position: 'right', formatter: '{b}', color: v.ink, fontWeight: 600, fontSize: 12,
+            textBorderColor: v.surface, textBorderWidth: 3 },
+          tooltip: { formatter: (p: any) => `<b>${p.name}</b><br/>${tr('{n} jobs', { n: p.value[2] })}` },
+        },
+      ],
     };
   }, [d, lang]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -210,8 +240,8 @@ export default function Overview() {
           {/* ---------- 3D lanes + funnel ---------- */}
           <div className="dash-row">
             <section className="card panel rise grow2" style={{ '--i': 5 } as CSSProperties}>
-              <div className="panel-h"><div><b>{t('Lane volume')}</b><span className="sub">{t('Delivered jobs from each origin (front) to each destination (side), last 6 months · drag to turn')}</span></div><span className="tag3d">3D</span></div>
-              {d.lanes.length ? <EChart gl option={lanes3d} height={330} label={`${t('Delivered jobs by lane')}: ${d.lanes.map((l) => `${route(l.from, l.to)} ${l.jobs}`).join(', ')}`} />
+              <div className="panel-h"><div><b>{t('Lane volume')}</b><span className="sub">{t('Delivered jobs on each route across Oman, last 6 months · thicker line, more jobs · pinch or scroll to zoom')}</span></div><span className="tag3d"><Icon n="map" /></span></div>
+              {d.lanes.length ? <EChart maps={{ oman: OMAN_GEO }} option={laneMap} height={360} label={`${t('Delivered jobs by lane')}: ${d.lanes.map((l) => `${route(l.from, l.to)} ${l.jobs}`).join(', ')}`} />
                 : <div className="empty">{t('No delivered jobs yet.')}</div>}
               <div className="lane-list">{d.lanes.slice(0, 4).map((l, i) => (
                 <span key={i}><b>{route(l.from, l.to)}</b> {t('{n} jobs', { n: l.jobs })} · {omr(l.gmv)}</span>

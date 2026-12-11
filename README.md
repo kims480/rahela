@@ -129,6 +129,34 @@ cd "D:\Web Developing\xamp\htdocs\Rahela"
 git pull   # whenever you want the latest
 ```
 
+## High availability and backups
+
+Everything runs in containers on the VPS (`deploy/docker-compose.prod.yml`):
+
+| Service | Copies | Role | Backup / failover |
+|---|---|---|---|
+| caddy | 1 | HTTPS, load balancer (least connections, retries, benches failing copies) | restarted by Docker |
+| api | 2 | NestJS API | the balancer skips an unhealthy copy; autoheal restarts it |
+| web | 2 | Next.js portals | same |
+| db | 1 | PostgreSQL 16 primary | `db-replica` hot standby (streaming replication) |
+| db-replica | 1 | read-only standby | promote: `docker compose -p rahela -f docker-compose.prod.yml exec db-replica su postgres -c "pg_ctl promote"`, then point `DATABASE_URL` at `db-replica` |
+| redis | 1 | cache, message queue (BullMQ), pub/sub between API copies | `redis-replica`; the API falls back to direct sending if Redis is down |
+| redis-replica | 1 | replica of redis | `redis-cli -a $REDIS_PASSWORD replicaof no one` to promote |
+| db-backup | 1 | SQL dumps at 01:00 Muscat: 7 daily, 4 weekly, 6 monthly | volume `dbbackups` |
+| files-backup | 1 | uploads + SQL dumps archived at 01:30, kept 14 days | volume `filebackups`; set `BACKUP_S3_BUCKET`, `BACKUP_S3_ENDPOINT`, `BACKUP_S3_KEY`, `BACKUP_S3_SECRET` in `deploy/.env` for an off-site copy (S3, Cloudflare R2, Wasabi) |
+| autoheal | 1 | restarts any container whose health check fails | |
+
+Restore a dump: `gunzip -c <dump>.sql.gz | docker compose -p rahela -f docker-compose.prod.yml exec -T db psql -U wasl -d wasl`.
+
+Limits: this is high availability **within one server**. Losing the whole VPS needs (1) the off-site bucket above and (2) a second VPS running `db-replica` (and copies of api/web) with a floating IP or DNS failover. The standby is promoted by hand on purpose, so a network blip cannot create two primaries.
+
+## Government API, MCP and bug reports
+
+- Ministry and partner access: Ops > Integrations & API issues read-only keys (scopes, IP allow-list, rate limit, call log). Docs at `/developers`, OpenAPI at `/api/v1/docs`.
+- MCP server for AI agents: `POST /api/v1/mcp` with `X-API-Key`.
+- Every driver GPS point during a job is kept in `LocationPing` (tracking log).
+- Feedback and bug reports from the portals go to Ops > Feedback; with Ops > Settings > Bug reports to GitHub switched on, problems become issues labelled `bug` + `from-app` (personal data removed). `.github/workflows/fix-reported-bugs.yml` lets the Claude GitHub Action propose a fix as a pull request (needs the Claude GitHub App and the `ANTHROPIC_API_KEY` secret). It never merges; merging to main deploys.
+
 ## Android release signing
 Every Rahela APK must be signed with the same key, otherwise phones refuse the update ("App not installed").
 The release workflow reads four repository secrets: `ANDROID_KEYSTORE_BASE64` (the `.jks` file, base64), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_PASSWORD` and `ANDROID_KEY_ALIAS`. Keep the original keystore backed up offline: it is also the key Google Play upload will need.

@@ -71,6 +71,9 @@ export class RateDto {
 export class LocationDto {
   @Type(() => Number) @IsNumber() @Min(16) @Max(27) lat: number;
   @Type(() => Number) @IsNumber() @Min(51) @Max(60) lng: number;
+  @IsOptional() @Type(() => Number) @IsNumber() @Min(0) @Max(250) speedKmh?: number;
+  @IsOptional() @Type(() => Number) @IsNumber() @Min(0) @Max(360) heading?: number;
+  @IsOptional() @Type(() => Number) @IsNumber() @Min(0) accuracyM?: number;
 }
 
 export class OpsCreateShipmentDto extends CreateShipmentDto {

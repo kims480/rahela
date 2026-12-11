@@ -12,6 +12,18 @@ import { CarrierController } from './carrier/carrier.controller';
 import { NotificationsController } from './notifications/notifications.controller';
 import { NotificationsService } from './notifications/notifications.service';
 import { MessagingService } from './notifications/messaging.service';
+import { MessageQueue } from './notifications/message-queue.service';
+import { MailService } from './notifications/mail.service';
+import { CacheService } from './common/cache.service';
+import { AdminController } from './admin/admin.controller';
+import { DataController } from './admin/data.controller';
+import { FeedbackController, FeedbackService } from './feedback/feedback';
+import { InvoiceDocService } from './admin/invoice-doc.service';
+import { ApiCallLogger, ApiKeyGuard, ApiKeyService } from './integrations/api-keys';
+import { ApiClientsController } from './integrations/api-clients.controller';
+import { GovController } from './integrations/gov.controller';
+import { GovService } from './integrations/gov.service';
+import { McpController } from './integrations/mcp.controller';
 import { SettingsController } from './settings/settings.controller';
 import { SettingsService } from './settings/settings.service';
 import { PaymentProvider, PaymentsController, PaymentsService } from './payments/payments';
@@ -23,7 +35,7 @@ import { ShipmentsService } from './shipments/shipments.service';
     PrismaModule,
     JwtModule.register({ global: true, secret: process.env.JWT_SECRET ?? 'dev-secret', signOptions: { expiresIn: '30d' } }),
   ],
-  controllers: [AuthController, ShipmentsController, OpsController, InvoicesController, PaymentsController, DriverController, CarrierController, NotificationsController, PublicController, FilesController, SettingsController],
-  providers: [ShipmentsService, AuditService, NotificationsService, MessagingService, SettingsService, PaymentProvider, PaymentsService, { provide: APP_GUARD, useClass: AuthGuard }],
+  controllers: [AuthController, ShipmentsController, OpsController, InvoicesController, PaymentsController, DriverController, CarrierController, NotificationsController, PublicController, FilesController, SettingsController, AdminController, DataController, FeedbackController, ApiClientsController, GovController, McpController],
+  providers: [CacheService, FeedbackService, InvoiceDocService, ApiKeyService, ApiKeyGuard, ApiCallLogger, GovService, MessageQueue, MailService, ShipmentsService, AuditService, NotificationsService, MessagingService, SettingsService, PaymentProvider, PaymentsService, { provide: APP_GUARD, useClass: AuthGuard }],
 })
 export class AppModule {}

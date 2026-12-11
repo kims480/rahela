@@ -13,7 +13,7 @@ export type Viz = typeof VIZ.light;
  * Client-only ECharts mount. `option` is a function of the theme colours so light and
  * dark are each chosen, not flipped. `gl` loads echarts-gl for 3D series.
  */
-export function EChart({ option, height = 300, gl = false, label }: { option: (v: Viz, dark: boolean) => any; height?: number; gl?: boolean; label: string }) {
+export function EChart({ option, height = 300, gl = false, label, maps }: { option: (v: Viz, dark: boolean) => any; height?: number; gl?: boolean; label: string; maps?: Record<string, any> }) {
   const el = useRef<HTMLDivElement>(null);
   const chart = useRef<any>(null);
   const { dark } = useLang();
@@ -24,6 +24,7 @@ export function EChart({ option, height = 300, gl = false, label }: { option: (v
     (async () => {
       const echarts = await import('echarts');
       if (gl) await import('echarts-gl');
+      if (maps) for (const [name, json] of Object.entries(maps)) if (!echarts.getMap(name)) echarts.registerMap(name, json);
       if (disposed || !el.current) return;
       chart.current?.dispose();
       const c = echarts.init(el.current, undefined, { renderer: 'canvas' });

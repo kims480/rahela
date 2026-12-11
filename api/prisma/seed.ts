@@ -8,6 +8,7 @@ const at = (days: number, hour = 8) => { const d = new Date(Date.now() + days * 
 
 async function main() {
   await prisma.$transaction([
+    prisma.locationPing.deleteMany(), prisma.apiCall.deleteMany(), prisma.apiClient.deleteMany(),
     prisma.auditLog.deleteMany(), prisma.notification.deleteMany(), prisma.device.deleteMany(), prisma.payment.deleteMany(), prisma.payout.deleteMany(), prisma.invoice.deleteMany(),
     prisma.proofOfDelivery.deleteMany(), prisma.shipmentEvent.deleteMany(), prisma.quote.deleteMany(),
     prisma.shipment.deleteMany(), prisma.document.deleteMany(), prisma.vehicle.deleteMany(),
@@ -61,6 +62,7 @@ async function main() {
     ['Ghala Industrial Area', 'Muscat', 'Barka Industrial Area', 'Barka', 75, 'PALLETISED', 1.2, 'PICKUP', 45],
   ] as const;
 
+  const GPS: Record<string, [number, number]> = { Muscat: [23.588, 58.383], Barka: [23.679, 57.886], Sohar: [24.347, 56.709], Nizwa: [22.933, 57.533] };
   let ref = 1001;
   const mk = async (r: (typeof routes)[number], shipperIdx: number, status: S, dayOffset: number) => {
     const [pa, pc, da, dc, km, cargo, w, truck, cost] = r;
@@ -91,6 +93,22 @@ async function main() {
       DELIVERED: new Date(pickupAt.getTime() + 4.5 * 3600_000),
     };
     for (const st of reached) await prisma.shipmentEvent.create({ data: { shipmentId: s.id, status: st, at: eventTimes[st] } });
+    // Tracking log: a GPS point every 6 minutes from loading to drop-off (or to now, for live jobs).
+    if (reached.includes('IN_TRANSIT')) {
+      const a = GPS[pc], b = GPS[dc];
+      const t0 = eventTimes.LOADED.getTime(), t1 = status === 'IN_TRANSIT' ? Math.min(Date.now(), t0 + 3 * 3600_000) : eventTimes.AT_DROPOFF.getTime();
+      const span = eventTimes.AT_DROPOFF.getTime() - t0, pts = [];
+      for (let t = t0; t <= t1; t += 6 * 60_000) {
+        const f = Math.min(1, (t - t0) / span), wob = Math.sin(f * Math.PI * 3) * 0.02;
+        pts.push({ driverId: driver.id, vehicleId: vehicle.id, shipmentId: s.id, lat: a[0] + (b[0] - a[0]) * f + wob, lng: a[1] + (b[1] - a[1]) * f - wob,
+          speedKmh: f > 0 && f < 1 ? 70 + Math.round(Math.sin(t / 7e5) * 15) : 0, at: new Date(t) });
+      }
+      await prisma.locationPing.createMany({ data: pts });
+      if (status === 'IN_TRANSIT' && pts.length) {
+        const l = pts[pts.length - 1];
+        await prisma.shipment.update({ where: { id: s.id }, data: { lastLat: l.lat, lastLng: l.lng, lastLocationAt: l.at } });
+      }
+    }
     if (reached.includes('QUOTED')) {
       await prisma.quote.create({ data: { shipmentId: s.id, carrierId: carrier.id, carrierCost: p.carrierCost, takeRate: p.takeRate,
         price: p.price, vat: p.vat, total: p.total, arrivalFrom: pickupAt, arrivalTo: new Date(pickupAt.getTime() + 2 * 3600_000),

@@ -21,3 +21,9 @@ English and Arabic (العربية).
 
 ## Contact
 Website: https://rahela.dandywaves.com
+
+## For government bodies, partners and AI agents
+- Developer docs (API and MCP): https://rahela.dandywaves.com/developers
+- OpenAPI reference: https://rahela.dandywaves.com/api/v1/docs (JSON: /api/v1/docs-json)
+- Government data API (read-only, API key): /api/v1/gov/trucks, /gov/tracking, /gov/shipments, /gov/invoices
+- MCP server (Streamable HTTP, API key in X-API-Key): https://rahela.dandywaves.com/api/v1/mcp — tools: track_shipment, estimate_price, list_vehicle_types, service_coverage, and scoped government tools.

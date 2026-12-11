@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'crypto';
+import { CacheService } from '../common/cache.service';
 import { PrismaService } from '../common/prisma.service';
 
 /**
@@ -88,6 +89,33 @@ export const GROUPS: Group[] = [
     ],
   },
   {
+    id: 'email', title: 'Email and invoices', ready: true,
+    description: 'Mail account used to email invoices, and the company details printed on every invoice.',
+    fields: [
+      { section: 'Mail server (SMTP)', key: 'SMTP_HOST', label: 'SMTP host', type: 'text', placeholder: 'smtp.gmail.com, smtp.office365.com, smtp-relay.brevo.com', help: 'Google Workspace, Microsoft 365, Brevo, Postmark or Amazon SES all work.' },
+      { key: 'SMTP_PORT', label: 'Port', type: 'select', options: [['587', '587 (STARTTLS)'], ['465', '465 (SSL)'], ['25', '25']] },
+      { key: 'SMTP_USER', label: 'Username', type: 'text', placeholder: 'billing@company.om' },
+      { key: 'SMTP_PASS', label: 'Password or app password', type: 'secret' },
+      { key: 'MAIL_FROM', label: 'Send as', type: 'text', placeholder: 'Rahelah Billing <billing@company.om>' },
+      { key: 'MAIL_BCC', label: 'Copy every invoice email to (optional)', type: 'text', placeholder: 'accounts@company.om' },
+      { section: 'Printed on invoices', key: 'COMPANY_LEGAL_NAME', label: 'Legal name', type: 'text', placeholder: 'Rahelah LLC' },
+      { key: 'COMPANY_VAT_NO', label: 'VAT number', type: 'text', placeholder: 'OM1100…' },
+      { key: 'COMPANY_CR', label: 'CR number', type: 'text' },
+      { key: 'COMPANY_ADDRESS', label: 'Address', type: 'text', placeholder: 'Muscat, Sultanate of Oman' },
+      { key: 'COMPANY_PHONE', label: 'Phone', type: 'text', placeholder: '+968 …' },
+    ],
+  },
+  {
+    id: 'github', title: 'Bug reports to GitHub', ready: true,
+    description: 'Bug reports from the apps become GitHub issues (personal data removed) so a coding agent can propose a fix as a pull request for review.',
+    fields: [
+      { key: 'GITHUB_ISSUES', label: 'Send bug reports to GitHub', type: 'select', options: [['off', 'Off'], ['on', 'On']] },
+      { key: 'GITHUB_REPO', label: 'Repository', type: 'text', placeholder: 'kims480/rahela' },
+      { key: 'GITHUB_TOKEN', label: 'Fine-grained token (Issues: read and write, this repository only)', type: 'secret', help: 'GitHub > Settings > Developer settings > Fine-grained tokens.' },
+      { key: 'GITHUB_LABELS', label: 'Labels', type: 'text', placeholder: 'bug,from-app' },
+    ],
+  },
+  {
     id: 'push', title: 'Push notifications', ready: false,
     description: 'Firebase Cloud Messaging for app notifications. Saved now, used once push is switched on in the app.',
     fields: [
@@ -99,7 +127,7 @@ export const GROUPS: Group[] = [
 
 export const FIELDS = new Map(GROUPS.flatMap((g) => g.fields.map((f) => [f.key, f] as const)));
 const DEFAULTS: Record<string, string> = {
-  MESSAGING_CHANNELS: 'whatsapp,sms', SMSGW_METHOD: 'POST', META_GRAPH_VERSION: 'v21.0', OTP_DEV_MODE: 'false', PAYMENT_PROVIDER: 'demo', THAWANI_ENV: 'uat',
+  MESSAGING_CHANNELS: 'whatsapp,sms', SMSGW_METHOD: 'POST', SMTP_PORT: '587', COMPANY_LEGAL_NAME: 'Rahelah', COMPANY_ADDRESS: 'Muscat, Sultanate of Oman', GITHUB_ISSUES: 'off', GITHUB_REPO: 'kims480/rahela', GITHUB_LABELS: 'bug,from-app', META_GRAPH_VERSION: 'v21.0', OTP_DEV_MODE: 'false', PAYMENT_PROVIDER: 'demo', THAWANI_ENV: 'uat',
 };
 
 @Injectable()
@@ -108,7 +136,10 @@ export class SettingsService {
   private loadedAt = 0;
   private key = createHash('sha256').update(process.env.SETTINGS_KEY ?? process.env.JWT_SECRET ?? 'dev-secret').digest();
 
-  constructor(private prisma: PrismaService) {}
+  constructor(private prisma: PrismaService, private shared: CacheService) {
+    // Another API copy saved settings: reload on next read.
+    shared.on('settings', () => { this.cache = null; });
+  }
 
   private encrypt(plain: string) {
     const iv = randomBytes(12);
@@ -198,6 +229,7 @@ export class SettingsService {
       changed.push(key);
     }
     this.cache = null;
+    if (changed.length) await this.shared.publish('settings');
     return changed;
   }
 }

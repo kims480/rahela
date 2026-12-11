@@ -46,6 +46,6 @@ export class DriverController {
 
   @Post('location')
   location(@CurrentUser() u: AuthUser, @Body() dto: LocationDto) {
-    return this.svc.updateLocation(u, dto.lat, dto.lng);
+    return this.svc.updateLocation(u, dto.lat, dto.lng, dto);
   }
 }

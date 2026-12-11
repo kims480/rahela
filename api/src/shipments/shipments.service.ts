@@ -169,12 +169,23 @@ export class ShipmentsService {
   }
 
   /** Driver phone reports its position; stored on the driver's active shipments. */
-  async updateLocation(u: AuthUser, lat: number, lng: number) {
-    const res = await this.prisma.shipment.updateMany({
-      where: { driverId: u.sub, status: { in: [S.ASSIGNED, S.AT_PICKUP, S.LOADED, S.IN_TRANSIT, S.AT_DROPOFF] } },
-      data: { lastLat: lat, lastLng: lng, lastLocationAt: new Date() },
-    });
-    return { updated: res.count };
+  /**
+   * Latest position on the job (shown on maps) plus one row in the tracking log per point.
+   * Points are only kept while the driver is on an active job (PDPL: no off-duty tracking).
+   */
+  async updateLocation(u: AuthUser, lat: number, lng: number, extra: { speedKmh?: number; heading?: number; accuracyM?: number } = {}) {
+    const where = { driverId: u.sub, status: { in: [S.ASSIGNED, S.AT_PICKUP, S.LOADED, S.IN_TRANSIT, S.AT_DROPOFF] } };
+    const jobs = await this.prisma.shipment.findMany({ where, select: { id: true, vehicleId: true } });
+    if (!jobs.length) return { updated: 0 };
+    const at = new Date();
+    await this.prisma.$transaction([
+      this.prisma.shipment.updateMany({ where: { id: { in: jobs.map((j) => j.id) } }, data: { lastLat: lat, lastLng: lng, lastLocationAt: at } }),
+      this.prisma.locationPing.createMany({ data: jobs.map((j) => ({
+        driverId: u.sub, vehicleId: j.vehicleId, shipmentId: j.id, lat, lng, at,
+        speedKmh: extra.speedKmh ?? null, heading: extra.heading ?? null, accuracyM: extra.accuracyM ?? null,
+      })) }),
+    ]);
+    return { updated: jobs.length };
   }
 
   // ---------- Dispatcher ----------

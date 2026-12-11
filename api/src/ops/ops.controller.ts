@@ -7,6 +7,8 @@ import { Public } from '../common/auth';
 import { AuditService } from '../common/audit.service';
 import { AuthUser, CurrentUser, Roles } from '../common/auth';
 import { priceQuote } from '../common/pricing';
+import { InvoiceDocService } from '../admin/invoice-doc.service';
+import { CacheService } from '../common/cache.service';
 import { PrismaService } from '../common/prisma.service';
 import { AssignDto, OpsCreateShipmentDto, SendQuoteDto } from '../shipments/dto';
 import { ShipmentsService, shipmentInclude } from '../shipments/shipments.service';
@@ -34,11 +36,13 @@ class VerifyDto {
 
 const ACTIVE: ShipmentStatus[] = ['ASSIGNED', 'AT_PICKUP', 'LOADED', 'IN_TRANSIT', 'AT_DROPOFF'];
 
+export const OPS_CACHE = ['ops:reports', 'ops:dashboard', 'ops:kpis'];
+
 /** Operations console endpoints (dispatchers and admins). */
 @Roles(Role.DISPATCHER)
 @Controller('ops')
 export class OpsController {
-  constructor(private prisma: PrismaService, private svc: ShipmentsService, private audit: AuditService, private payments: PaymentsService) {}
+  constructor(private prisma: PrismaService, private svc: ShipmentsService, private audit: AuditService, private payments: PaymentsService, private cache: CacheService) {}
 
   @Get('shipments')
   shipments(@Query('status') status?: string, @Query('view') view?: 'queue' | 'live' | 'all') {
@@ -124,7 +128,7 @@ export class OpsController {
 
   @Get('invoices')
   invoices() {
-    return this.prisma.invoice.findMany({ include: { shipment: { select: { ref: true, shipper: { select: { name: true } } } }, payments: true }, orderBy: { issuedAt: 'desc' } });
+    return this.prisma.invoice.findMany({ include: { shipment: { select: { id: true, ref: true, pickupCity: true, dropCity: true, shipper: { select: { name: true } }, carrier: { select: { name: true } } } }, payments: true }, orderBy: { issuedAt: 'desc' } });
   }
 
   @Post('invoices/:id/mark-paid')
@@ -159,8 +163,11 @@ export class OpsController {
   }
 
   /** Monthly volume, GMV and revenue for the last 6 months, plus top lanes. */
+  /** Heavy aggregates are cached in Redis for 20 s and dropped whenever a shipment changes. */
   @Get('reports')
-  async reports() {
+  reports() { return this.cache.wrap(OPS_CACHE[0], 20, () => this.reportsLive()); }
+
+  private async reportsLive() {
     const since = new Date(new Date().getFullYear(), new Date().getMonth() - 5, 1);
     const rows = await this.prisma.shipment.findMany({
       where: { status: 'DELIVERED', updatedAt: { gte: since } },
@@ -193,7 +200,9 @@ export class OpsController {
 
   /** Executive dashboard: KPIs, trends, funnel, lanes, fleet mix and daily activity in one call. */
   @Get('dashboard')
-  async dashboard() {
+  dashboard() { return this.cache.wrap(OPS_CACHE[1], 20, () => this.dashboardLive()); }
+
+  private async dashboardLive() {
     const day = 86_400_000;
     const now = new Date();
     const since84 = new Date(now.getTime() - 83 * day); since84.setHours(0, 0, 0, 0);
@@ -238,7 +247,9 @@ export class OpsController {
 
   /** Operations KPIs from the strategy report's dashboard. */
   @Get('kpis')
-  async kpis() {
+  kpis() { return this.cache.wrap(OPS_CACHE[2], 20, () => this.kpisLive()); }
+
+  private async kpisLive() {
     const now = new Date();
     const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
     const delivered = await this.prisma.shipment.findMany({
@@ -277,7 +288,13 @@ export class OpsController {
 /** Invoices visible to the shipper that owes them. */
 @Controller('invoices')
 export class InvoicesController {
-  constructor(private prisma: PrismaService) {}
+  constructor(private prisma: PrismaService, private docs: InvoiceDocService) {}
+
+  @Roles(Role.SHIPPER)
+  @Get(':id')
+  one(@Param('id') id: string, @CurrentUser() u: AuthUser) {
+    return this.docs.detail(id, u.companyId ?? '-');
+  }
 
   @Roles(Role.SHIPPER)
   @Get()
