@@ -1,7 +1,8 @@
 'use client';
 import { useEffect, useState } from 'react';
 import Shell, { Badge } from '../../../components/Shell';
-import { api, fileUrl, upload, when } from '../../../lib/api';
+import { api, day, fileUrl, upload } from '../../../lib/api';
+import { useLang } from '../../../lib/i18n';
 
 const DOC: Record<string, string> = { CR: 'Commercial registration', NAQL_CARD: 'Naql operating card', INSURANCE: 'Insurance (goods in transit and liability)', VEHICLE_REG: 'Vehicle registration', DRIVER_LICENSE: 'Driver licence', ID: 'ID' };
 const V: Record<string, [string, string]> = { PENDING: ['Pending review', 'warn'], APPROVED: ['Approved', 'ok'], REJECTED: ['Rejected · upload again', 'purple'], SUSPENDED: ['Suspended', 'muted'] };
@@ -18,6 +19,7 @@ export default function Documents() {
 }
 
 function DocCard({ d, onDone }: { d: any; onDone: () => void }) {
+  const { t } = useLang();
   const [num, setNum] = useState(d.number ?? '');
   const [exp, setExp] = useState(d.expiresAt ? d.expiresAt.slice(0, 10) : '');
   const [file, setFile] = useState<File | null>(null);
@@ -34,16 +36,16 @@ function DocCard({ d, onDone }: { d: any; onDone: () => void }) {
   };
   return (
     <div className="card scard">
-      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}><b>{DOC[d.kind] ?? d.kind}</b><Badge status={d.status} map={V} /></div>
-      <span className="sub">{d.vehicle ? `Truck ${d.vehicle.plate}` : d.user ? `Driver ${d.user.name}` : 'Company'}{d.expiresAt ? ` · expires ${when(d.expiresAt).split(',')[0]}` : ''}{days != null && days < 45 && <span className="warnline"> · renew soon</span>}</span>
-      {d.fileUrl && <a href={fileUrl(d.fileUrl)} target="_blank" className="sub">View current file</a>}
+      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}><b>{t(DOC[d.kind] ?? d.kind)}</b><Badge status={d.status} map={V} /></div>
+      <span className="sub">{d.vehicle ? `${t('Truck')} ${d.vehicle.plate}` : d.user ? `${t('Driver')} ${d.user.name}` : t('Company')}{d.expiresAt ? ` · ${t('expires')} ${day(d.expiresAt)}` : ''}{days != null && days < 45 && <span className="warnline"> · {t('renew soon')}</span>}</span>
+      {d.fileUrl && <a href={fileUrl(d.fileUrl)} target="_blank" className="sub">{t('View current file')}</a>}
       <div className="grid2" style={{ gap: 8 }}>
-        <input aria-label="Document number" placeholder="Number" value={num} onChange={(e) => setNum(e.target.value)} />
-        <input aria-label="Expiry date" type="date" value={exp} onChange={(e) => setExp(e.target.value)} />
+        <input aria-label={t('Document number')} placeholder={t('Number')} value={num} onChange={(e) => setNum(e.target.value)} />
+        <input aria-label={t('Expiry date')} type="date" value={exp} onChange={(e) => setExp(e.target.value)} />
       </div>
-      <input aria-label="File" type="file" accept="image/*,application/pdf" onChange={(e) => setFile(e.target.files?.[0] ?? null)} style={{ height: 'auto', padding: 8 }} />
-      {err && <span className="err">{err}</span>}
-      <button className="btn primary" disabled={busy || (!file && !d.fileUrl && !num)} onClick={save}>{d.fileUrl || d.number ? 'Update' : 'Submit for review'}</button>
+      <input aria-label={t('File')} type="file" accept="image/*,application/pdf" onChange={(e) => setFile(e.target.files?.[0] ?? null)} style={{ height: 'auto', padding: 8 }} />
+      {err && <span className="err">{t(err)}</span>}
+      <button className="btn primary" disabled={busy || (!file && !d.fileUrl && !num)} onClick={save}>{t(d.fileUrl || d.number ? 'Update' : 'Submit for review')}</button>
     </div>
   );
 }

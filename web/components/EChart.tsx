@@ -32,7 +32,7 @@ export function EChart({ option, height = 300, gl = false, label }: { option: (v
       const v = dark ? VIZ.dark : VIZ.light;
       c.setOption({
         animation: !reduce, animationDuration: 1100, animationEasing: 'cubicOut',
-        textStyle: { fontFamily: 'Inter, "IBM Plex Sans Arabic", system-ui, sans-serif', color: v.ink },
+        textStyle: { fontFamily: document.documentElement.dir === 'rtl' ? '"Readex Pro", Inter, sans-serif' : 'Inter, "Readex Pro", system-ui, sans-serif', color: v.ink },
         tooltip: { backgroundColor: dark ? '#1E2621' : '#FFFFFF', borderColor: v.grid, textStyle: { color: v.ink, fontSize: 12 }, extraCssText: 'border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.18);' },
         ...option(v, dark),
       });

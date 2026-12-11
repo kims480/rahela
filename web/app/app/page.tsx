@@ -21,19 +21,19 @@ export default function ShipperDashboard() {
           <Kpi l="Loads this month" v={sum?.loadsThisMonth ?? '—'} />
           <Kpi l="Delivered this month" v={sum?.deliveredThisMonth ?? '—'} />
           <Kpi l="Spend this month" v={sum ? omr(sum.spendThisMonth) : '—'} n="incl. VAT" />
-          <Kpi l="Open shipments" v={open.length} n={needs.length ? `${needs.length} quote(s) waiting for you` : 'Nothing waiting for you'} />
+          <Kpi l="Open shipments" v={open.length} n={needs.length ? t('{n} quote(s) waiting for you', { n: needs.length }) : 'Nothing waiting for you'} />
         </div>
-        {needs.length > 0 && <div className="banner">You have {needs.length} quote(s) ready. <Link href={`/app/shipments/${needs[0].id}`} style={{ fontWeight: 700 }}>Review {needs[0].ref}</Link></div>}
+        {needs.length > 0 && <div className="banner">{t('You have {n} quote(s) ready.', { n: needs.length })} <Link href={`/app/shipments/${needs[0].id}`} style={{ fontWeight: 700 }}>{t('Review {ref}', { ref: needs[0].ref })}</Link></div>}
         <div className="row">
           <section className="grow" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <h3 style={{ fontSize: 16 }}>Active shipments</h3>
-            {list && open.length === 0 && <div className="card empty">No active shipments. <Link href="/app/new">Request a truck</Link></div>}
+            <h3 style={{ fontSize: 16 }}>{t('Active shipments')}</h3>
+            {list && open.length === 0 && <div className="card empty">{t('No active shipments.')} <Link href="/app/new">{t('Request a truck')}</Link></div>}
             <div className="cards">{open.map((s) => <ShipmentCard key={s.id} s={s} />)}</div>
           </section>
           <section className="card panel">
-            <b>Live map</b>
+            <b>{t('Live map')}</b>
             <RouteMap shipments={open.filter((s) => !['REQUESTED', 'QUOTED'].includes(s.status))} height={300} />
-            <span className="sub">{me.company?.name} · trucks report their position while on a job.</span>
+            <span className="sub">{me.company?.name} · {t('trucks report their position while on a job.')}</span>
           </section>
         </div>
       </>)}

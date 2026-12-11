@@ -76,46 +76,53 @@ enum PayoutStatus {
 }
 
 model Company {
-  id           String             @id @default(cuid())
-  type         CompanyType
-  name         String
-  crNumber     String?            @unique
-  city         String?
-  status       VerificationStatus @default(PENDING)
-  rating       Decimal?           @db.Decimal(2, 1)
-  creditLimit  Decimal            @default(0) @db.Decimal(12, 3)
-  createdAt    DateTime           @default(now())
-  users        User[]
-  vehicles     Vehicle[]
-  documents    Document[]
-  shipments    Shipment[]         @relation("ShipperShipments")
-  carrierJobs  Shipment[]         @relation("CarrierShipments")
-  quotes       Quote[]
-  payouts      Payout[]
+  id          String             @id @default(cuid())
+  type        CompanyType
+  name        String
+  crNumber    String?            @unique
+  city        String?
+  status      VerificationStatus @default(PENDING)
+  rating      Decimal?           @db.Decimal(2, 1)
+  creditLimit Decimal            @default(0) @db.Decimal(12, 3)
+  createdAt   DateTime           @default(now())
+  users       User[]
+  vehicles    Vehicle[]
+  documents   Document[]
+  shipments   Shipment[]         @relation("ShipperShipments")
+  carrierJobs Shipment[]         @relation("CarrierShipments")
+  quotes      Quote[]
+  payouts     Payout[]
+
+  // Foreign keys and list filters used by the portals (review 11 Dec 2026).
+  @@index([type, status])
 }
 
 model User {
-  id         String    @id @default(cuid())
-  phone      String    @unique
+  id            String          @id @default(cuid())
+  phone         String          @unique
   /// Optional sign-in alternatives to phone + code (lower-case).
-  username   String?   @unique
-  email      String?   @unique
-  name       String
-  role       Role
-  language   String    @default("en")
+  username      String?         @unique
+  email         String?         @unique
+  name          String
+  role          Role
+  language      String          @default("en")
   /// Shipment updates by WhatsApp/SMS (codes are always sent). PDPL opt-out.
-  messaging  Boolean   @default(true)
-  companyId  String?
-  company    Company?  @relation(fields: [companyId], references: [id])
-  active     Boolean   @default(true)
-  createdAt  DateTime  @default(now())
-  driverJobs Shipment[] @relation("DriverShipments")
-  dispatched Shipment[] @relation("DispatcherShipments")
-  events     ShipmentEvent[]
-  documents  Document[]
+  messaging     Boolean         @default(true)
+  companyId     String?
+  company       Company?        @relation(fields: [companyId], references: [id])
+  active        Boolean         @default(true)
+  createdAt     DateTime        @default(now())
+  driverJobs    Shipment[]      @relation("DriverShipments")
+  dispatched    Shipment[]      @relation("DispatcherShipments")
+  events        ShipmentEvent[]
+  documents     Document[]
   notifications Notification[]
-  devices    Device[]
-  credential Credential?
+  devices       Device[]
+  credential    Credential?
+
+  // Foreign keys and list filters used by the portals (review 11 Dec 2026).
+  @@index([companyId])
+  @@index([role])
 }
 
 /// Password for username/email sign-in, kept apart from User so it never leaks in API responses.
@@ -140,15 +147,18 @@ model OtpCode {
 }
 
 model Vehicle {
-  id         String    @id @default(cuid())
-  carrierId  String
-  carrier    Company   @relation(fields: [carrierId], references: [id])
-  truckType  TruckType
-  plate      String    @unique
-  capacityT  Decimal   @db.Decimal(5, 1)
-  active     Boolean   @default(true)
-  shipments  Shipment[]
-  documents  Document[]
+  id        String     @id @default(cuid())
+  carrierId String
+  carrier   Company    @relation(fields: [carrierId], references: [id])
+  truckType TruckType
+  plate     String     @unique
+  capacityT Decimal    @db.Decimal(5, 1)
+  active    Boolean    @default(true)
+  shipments Shipment[]
+  documents Document[]
+
+  // Foreign keys and list filters used by the portals (review 11 Dec 2026).
+  @@index([carrierId])
 }
 
 model Document {
@@ -166,54 +176,64 @@ model Document {
   userId     String?
   user       User?              @relation(fields: [userId], references: [id])
   createdAt  DateTime           @default(now())
+
+  // Foreign keys and list filters used by the portals (review 11 Dec 2026).
+  @@index([companyId])
+  @@index([vehicleId])
+  @@index([userId])
+  @@index([status])
 }
 
 model Shipment {
-  id            String         @id @default(cuid())
-  ref           String         @unique
-  status        ShipmentStatus @default(REQUESTED)
-  shipperId     String
-  shipper       Company        @relation("ShipperShipments", fields: [shipperId], references: [id])
-  pickupAddress String
-  pickupCity    String
-  pickupLat     Float?
-  pickupLng     Float?
-  dropAddress   String
-  dropCity      String
-  dropLat       Float?
-  dropLng       Float?
-  distanceKm    Int?
-  cargoType     CargoType
-  cargoNotes    String?
-  weightT       Decimal        @db.Decimal(5, 1)
-  truckType     TruckType
-  pickupAt      DateTime
-  photoUrls     String[]
-  contactName   String?
-  contactPhone  String?
-  carrierId     String?
-  carrier       Company?       @relation("CarrierShipments", fields: [carrierId], references: [id])
-  driverId      String?
-  driver        User?          @relation("DriverShipments", fields: [driverId], references: [id])
-  vehicleId     String?
-  vehicle       Vehicle?       @relation(fields: [vehicleId], references: [id])
-  dispatcherId  String?
-  dispatcher    User?          @relation("DispatcherShipments", fields: [dispatcherId], references: [id])
-  lastLat       Float?
-  lastLng       Float?
+  id             String           @id @default(cuid())
+  ref            String           @unique
+  status         ShipmentStatus   @default(REQUESTED)
+  shipperId      String
+  shipper        Company          @relation("ShipperShipments", fields: [shipperId], references: [id])
+  pickupAddress  String
+  pickupCity     String
+  pickupLat      Float?
+  pickupLng      Float?
+  dropAddress    String
+  dropCity       String
+  dropLat        Float?
+  dropLng        Float?
+  distanceKm     Int?
+  cargoType      CargoType
+  cargoNotes     String?
+  weightT        Decimal          @db.Decimal(5, 1)
+  truckType      TruckType
+  pickupAt       DateTime
+  photoUrls      String[]
+  contactName    String?
+  contactPhone   String?
+  carrierId      String?
+  carrier        Company?         @relation("CarrierShipments", fields: [carrierId], references: [id])
+  driverId       String?
+  driver         User?            @relation("DriverShipments", fields: [driverId], references: [id])
+  vehicleId      String?
+  vehicle        Vehicle?         @relation(fields: [vehicleId], references: [id])
+  dispatcherId   String?
+  dispatcher     User?            @relation("DispatcherShipments", fields: [dispatcherId], references: [id])
+  lastLat        Float?
+  lastLng        Float?
   lastLocationAt DateTime?
-  rating        Int?
-  ratingComment String?
-  createdAt     DateTime       @default(now())
-  updatedAt     DateTime       @updatedAt
-  quotes        Quote[]
-  events        ShipmentEvent[]
-  pod           ProofOfDelivery?
-  invoice       Invoice?
-  payout        Payout?
+  rating         Int?
+  ratingComment  String?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+  quotes         Quote[]
+  events         ShipmentEvent[]
+  pod            ProofOfDelivery?
+  invoice        Invoice?
+  payout         Payout?
 
   @@index([status])
   @@index([shipperId])
+  // Foreign keys and list filters used by the portals (review 11 Dec 2026).
+  @@index([carrierId, status])
+  @@index([driverId, status])
+  @@index([createdAt])
 }
 
 model Quote {
@@ -234,6 +254,10 @@ model Quote {
   validUntil   DateTime
   status       QuoteStatus @default(SENT)
   createdAt    DateTime    @default(now())
+
+  // Foreign keys and list filters used by the portals (review 11 Dec 2026).
+  @@index([shipmentId, status])
+  @@index([carrierId])
 }
 
 model ShipmentEvent {
@@ -277,6 +301,9 @@ model Invoice {
   issuedAt   DateTime      @default(now())
   paidAt     DateTime?
   payments   Payment[]
+
+  // Foreign keys and list filters used by the portals (review 11 Dec 2026).
+  @@index([status, dueDate])
 }
 
 model Payout {
@@ -289,18 +316,24 @@ model Payout {
   scheduledOn DateTime
   status      PayoutStatus @default(SCHEDULED)
   paidAt      DateTime?
+
+  // Foreign keys and list filters used by the portals (review 11 Dec 2026).
+  @@index([carrierId, status])
+  @@index([status, scheduledOn])
 }
 
 model AuditLog {
-  id        String   @id @default(cuid())
-  actorId   String?
-  action    String
-  entity    String
-  entityId  String
-  data      Json?
-  at        DateTime @default(now())
+  id       String   @id @default(cuid())
+  actorId  String?
+  action   String
+  entity   String
+  entityId String
+  data     Json?
+  at       DateTime @default(now())
 
   @@index([entity, entityId])
+  // Foreign keys and list filters used by the portals (review 11 Dec 2026).
+  @@index([at])
 }
 
 model Notification {
@@ -323,6 +356,9 @@ model Device {
   token     String   @unique
   platform  String
   createdAt DateTime @default(now())
+
+  // Foreign keys and list filters used by the portals (review 11 Dec 2026).
+  @@index([userId])
 }
 
 enum PaymentStatus {
@@ -342,6 +378,9 @@ model Payment {
   status      PaymentStatus @default(PENDING)
   createdAt   DateTime      @default(now())
   completedAt DateTime?
+
+  // Foreign keys and list filters used by the portals (review 11 Dec 2026).
+  @@index([invoiceId])
 }
 
 /// Every outbound SMS / WhatsApp attempt, for operations and cost tracking.

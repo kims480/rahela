@@ -1,10 +1,31 @@
+# Front door and load balancer. Docker's DNS returns every running copy of a service;
+# Caddy refreshes that list, spreads requests across copies, retries on another copy if one
+# is down, and benches a copy for 30 s after 3 failures. /api/v1/public/health reports API + database status.
 {$DOMAIN} {
 	encode gzip
 	@api path /api/* /uploads/*
 	handle @api {
-		reverse_proxy api:3000
+		reverse_proxy {
+			dynamic a api 3000 {
+				refresh 5s
+			}
+			lb_policy least_conn
+			lb_try_duration 5s
+			fail_duration 30s
+			max_fails 3
+			unhealthy_status 502 503 504
+		}
 	}
 	handle {
-		reverse_proxy web:3001
+		reverse_proxy {
+			dynamic a web 3001 {
+				refresh 5s
+			}
+			lb_policy least_conn
+			lb_try_duration 5s
+			fail_duration 30s
+			max_fails 3
+			unhealthy_status 502 503 504
+		}
 	}
 }

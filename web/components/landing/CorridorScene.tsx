@@ -209,9 +209,12 @@ export default function CorridorScene({ lang = 'en' }: { lang?: string }) {
         raf = 0;
         const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now; time += dt;
         // Gentle sway rather than a full orbit, so the corridor stays framed.
-        const orbit = face + Math.sin(time * 0.06) * 0.14 + px * 0.12;
-        const r = small ? 40 : 58;
-        camera.position.set(target.x + Math.sin(orbit) * r, (small ? 52 : 76) - py * 5, target.z + Math.cos(orbit) * r);
+        // Scrolling past the hero flies the camera down into the corridor and swings it along the coast.
+        const sp = Math.min(1, Math.max(0, window.scrollY / Math.max(1, el!.clientHeight)));
+        const ease = sp * sp * (3 - 2 * sp);
+        const orbit = face + Math.sin(time * 0.06) * 0.14 + px * 0.12 + ease * (rtl ? -0.55 : 0.55);
+        const r = (small ? 40 : 58) * (1 - ease * 0.38);
+        camera.position.set(target.x + Math.sin(orbit) * r, ((small ? 52 : 76) - py * 5) * (1 - ease * 0.55), target.z + Math.cos(orbit) * r);
         camera.lookAt(target);
 
         for (let i = 0; i < seaPos.count; i++) {

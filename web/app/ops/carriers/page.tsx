@@ -1,12 +1,14 @@
 'use client';
 import { useEffect, useState } from 'react';
 import Shell, { Badge } from '../../../components/Shell';
-import { TRUCK, api, fileUrl } from '../../../lib/api';
+import { TRUCK, api, city, fileUrl } from '../../../lib/api';
+import { useLang } from '../../../lib/i18n';
 
 const V: Record<string, [string, string]> = { PENDING: ['Pending review', 'warn'], APPROVED: ['Approved', 'ok'], REJECTED: ['Rejected', 'muted'], SUSPENDED: ['Suspended', 'purple'] };
 const DOC: Record<string, string> = { CR: 'Commercial registration', INSURANCE: 'Insurance', NAQL_CARD: 'Naql operating card', VEHICLE_REG: 'Vehicle registration', DRIVER_LICENSE: 'Driver licence', ID: 'ID' };
 
 export default function Carriers() {
+  const { t } = useLang();
   const [rows, setRows] = useState<any[]>([]);
   const [sel, setSel] = useState<any>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -22,11 +24,11 @@ export default function Carriers() {
       <div className="row">
         <section className="card grow">
           <div className="scroll"><table>
-            <thead><tr><th>Carrier</th><th>City</th><th>Fleet</th><th>Drivers</th><th>Jobs</th><th>Status</th></tr></thead>
+            <thead><tr><th>{t('Carrier')}</th><th>{t('City')}</th><th>{t('Fleet')}</th><th>{t('Drivers')}</th><th>{t('Jobs')}</th><th>{t('Status')}</th></tr></thead>
             <tbody>{rows.map((c) => (
               <tr key={c.id} className={`click ${sel?.id === c.id ? 'sel' : ''}`} onClick={() => setSel(c)}>
-                <td style={{ fontWeight: 700 }}>{c.name}</td><td>{c.city}</td>
-                <td>{c.vehicles.length ? c.vehicles.map((v: any) => TRUCK[v.truckType]).join(', ') : '—'}</td>
+                <td style={{ fontWeight: 700 }}>{c.name}</td><td>{city(c.city)}</td>
+                <td>{c.vehicles.length ? c.vehicles.map((v: any) => t(TRUCK[v.truckType])).join('، ') : '—'}</td>
                 <td>{c.users.length}</td><td>{c._count.carrierJobs}</td><td><Badge status={c.status} map={V} /></td>
               </tr>))}</tbody>
           </table></div>
@@ -34,27 +36,27 @@ export default function Carriers() {
         {sel && (
           <section className="card panel">
             <h3 style={{ fontSize: 18 }}>{sel.name}</h3>
-            <span className="sub">CR {sel.crNumber ?? 'not provided'} · rating {sel.rating ?? '—'}</span>
-            <span className="lbl">Documents</span>
+            <span className="sub">{t('CR')} {sel.crNumber ?? t('not provided')} · {t('rating')} {sel.rating ?? '—'}</span>
+            <span className="lbl">{t('Documents')}</span>
             {sel.documents.map((d: any) => {
               const left = days(d.expiresAt);
               return (
                 <div key={d.id} className="opt" style={{ cursor: 'default' }}>
-                  <span><b style={{ fontSize: 13 }}>{DOC[d.kind] ?? d.kind}</b>
-                    <small>{d.number ? `No. ${d.number} · ` : ''}{d.fileUrl ? <a href={fileUrl(d.fileUrl)} target="_blank">view file · </a> : 'no file yet · '}{d.expiresAt ? `Expires in ${left} days` : 'No expiry'}{left != null && left < 45 && <span className="warnline"> · renew soon</span>}</small></span>
+                  <span><b style={{ fontSize: 13 }}>{t(DOC[d.kind] ?? d.kind)}</b>
+                    <small>{d.number ? `${t('No.')} ${d.number} · ` : ''}{d.fileUrl ? <a href={fileUrl(d.fileUrl)} target="_blank">{t('view file')} · </a> : `${t('no file yet')} · `}{d.expiresAt ? t('Expires in {n} days', { n: left ?? 0 }) : t('No expiry')}{left != null && left < 45 && <span className="warnline"> · {t('renew soon')}</span>}</small></span>
                   {d.status === 'PENDING'
-                    ? <span style={{ display: 'flex', gap: 6 }}><button className="btn" onClick={() => act(`/ops/documents/${d.id}/verify`, 'REJECTED')}>Reject</button><button className="btn primary" onClick={() => act(`/ops/documents/${d.id}/verify`, 'APPROVED')}>Approve</button></span>
+                    ? <span style={{ display: 'flex', gap: 6 }}><button className="btn" onClick={() => act(`/ops/documents/${d.id}/verify`, 'REJECTED')}>{t('Reject')}</button><button className="btn primary" onClick={() => act(`/ops/documents/${d.id}/verify`, 'APPROVED')}>{t('Approve')}</button></span>
                     : <Badge status={d.status} map={V} />}
                 </div>);
             })}
-            <span className="lbl">Fleet</span>
-            {sel.vehicles.length === 0 ? <span className="sub">No vehicles registered yet.</span> :
-              sel.vehicles.map((v: any) => <span key={v.id} className="sub">{v.plate} · {TRUCK[v.truckType]} · {Number(v.capacityT)} t</span>)}
-            {err && <span className="err">{err}</span>}
+            <span className="lbl">{t('Fleet')}</span>
+            {sel.vehicles.length === 0 ? <span className="sub">{t('No vehicles registered yet.')}</span> :
+              sel.vehicles.map((v: any) => <span key={v.id} className="sub">{v.plate} · {t(TRUCK[v.truckType])} · {Number(v.capacityT)} {t('t')}</span>)}
+            {err && <span className="err">{t(err)}</span>}
             {sel.status !== 'APPROVED'
               ? <button className="btn amber" disabled={sel.documents.some((d: any) => d.status !== 'APPROVED')} onClick={() => act(`/ops/carriers/${sel.id}/verify`, 'APPROVED')}>
-                  {sel.documents.some((d: any) => d.status !== 'APPROVED') ? 'Approve all documents first' : 'Approve carrier'}</button>
-              : <button className="btn" onClick={() => act(`/ops/carriers/${sel.id}/verify`, 'SUSPENDED')}>Suspend carrier</button>}
+                  {t(sel.documents.some((d: any) => d.status !== 'APPROVED') ? 'Approve all documents first' : 'Approve carrier')}</button>
+              : <button className="btn" onClick={() => act(`/ops/carriers/${sel.id}/verify`, 'SUSPENDED')}>{t('Suspend carrier')}</button>}
           </section>
         )}
       </div>

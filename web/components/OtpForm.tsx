@@ -1,9 +1,11 @@
 'use client';
 import { ReactNode, useState } from 'react';
 import { api } from '../lib/api';
+import { useLang } from '../lib/i18n';
 
 /** Phone + one-time code step used by both sign-in and sign-up. */
 export function useOtp(purpose: 'login' | 'register') {
+  const { t } = useLang();
   const [phone, setPhone] = useState('');
   const [code, setCode] = useState('');
   const [sent, setSent] = useState(false);
@@ -15,14 +17,14 @@ export function useOtp(purpose: 'login' | 'register') {
     setSent(true);
   };
   const fields = (extra?: ReactNode): ReactNode => (<>
-    <div className="field"><label className="lbl" htmlFor="phone">Mobile number (+968)</label>
+    <div className="field"><label className="lbl" htmlFor="phone">{t('Mobile number (+968)')}</label>
       <input id="phone" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="9XXX XXXX" disabled={sent} inputMode="tel" required /></div>
     {extra}
     {sent && (
-      <div className="field"><label className="lbl" htmlFor="code">Verification code sent by SMS</label>
+      <div className="field"><label className="lbl" htmlFor="code">{t('Verification code sent by SMS')}</label>
         <input id="code" value={code} onChange={(e) => setCode(e.target.value)} maxLength={6} inputMode="numeric" autoFocus required />
-        {hint && <span className="sub">{hint}</span>}
-        <button type="button" className="link" style={{ alignSelf: 'flex-start' }} onClick={() => setSent(false)}>Change number</button>
+        {hint && <span className="sub">{t(hint)}</span>}
+        <button type="button" className="link" style={{ alignSelf: 'flex-start' }} onClick={() => setSent(false)}>{t('Change number')}</button>
       </div>
     )}
   </>);

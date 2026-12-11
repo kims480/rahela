@@ -1,11 +1,13 @@
 'use client';
 import { useEffect, useState } from 'react';
 import Shell, { Badge } from '../../../components/Shell';
-import { CARGO, STATUS, TRUCK, api, omr, when } from '../../../lib/api';
+import { CARGO, STATUS, TRUCK, api, city, omr, when, route } from '../../../lib/api';
+import { useLang } from '../../../lib/i18n';
 
 const TABS = [['offers', 'Offers'], ['active', 'Active'], ['done', 'History']] as const;
 
 export default function CarrierJobs() {
+  const { t } = useLang();
   const [tab, setTab] = useState<(typeof TABS)[number][0]>('offers');
   const [rows, setRows] = useState<any[]>([]);
   const [drivers, setDrivers] = useState<any[]>([]);
@@ -15,14 +17,15 @@ export default function CarrierJobs() {
   useEffect(() => { api('/carrier/drivers').then((d) => setDrivers(d.filter((x: any) => x.active))); api('/carrier/vehicles').then((v) => setVehicles(v.filter((x: any) => x.active))); }, []);
   return (
     <Shell area="carrier" title="Jobs" sub="Offers are booked loads for your company. Assign a driver and a matching truck, or let your drivers accept in the app.">
-      <div className="chips">{TABS.map(([k, l]) => <button key={k} className={`chip ${tab === k ? 'on' : ''}`} onClick={() => setTab(k)}>{l}</button>)}</div>
-      {rows.length === 0 && <div className="card empty">Nothing here.</div>}
+      <div className="chips">{TABS.map(([k, l]) => <button key={k} className={`chip ${tab === k ? 'on' : ''}`} onClick={() => setTab(k)}>{t(l)}</button>)}</div>
+      {rows.length === 0 && <div className="card empty">{t('Nothing here.')}</div>}
       <div className="cards">{rows.map((s) => <JobCard key={s.id} s={s} tab={tab} drivers={drivers} vehicles={vehicles.filter((v) => v.truckType === s.truckType)} onDone={load} />)}</div>
     </Shell>
   );
 }
 
 function JobCard({ s, tab, drivers, vehicles, onDone }: { s: any; tab: string; drivers: any[]; vehicles: any[]; onDone: () => void }) {
+  const { t } = useLang();
   const [d, setD] = useState(drivers[0]?.id ?? '');
   const [v, setV] = useState(vehicles[0]?.id ?? '');
   const [err, setErr] = useState<string | null>(null);
@@ -31,20 +34,20 @@ function JobCard({ s, tab, drivers, vehicles, onDone }: { s: any; tab: string; d
   return (
     <div className="card scard">
       <div style={{ display: 'flex', justifyContent: 'space-between' }}><span className="sub">{s.ref} · {when(s.pickupAt)}</span><Badge status={s.status} map={STATUS} /></div>
-      <b className="display" style={{ fontSize: 18 }}>{s.pickupCity} → {s.dropCity}</b>
-      <span className="sub">{CARGO[s.cargoType]} {Number(s.weightT)} t · {TRUCK[s.truckType]}{s.distanceKm ? ` · ${s.distanceKm} km` : ''}</span>
-      <div className="calc"><div><span>You receive</span><b>{omr(q?.carrierCost)}</b></div>
-        {s.driver && <div><span>Driver</span><b>{s.driver.name} · {s.vehicle?.plate}</b></div>}
-        {s.payout && <div><span>Payout</span><b>{s.payout.status === 'PAID' ? 'Paid' : `Scheduled ${when(s.payout.scheduledOn)}`}</b></div>}
+      <b className="display" style={{ fontSize: 18 }}>{route(s.pickupCity, s.dropCity)}</b>
+      <span className="sub">{t(CARGO[s.cargoType])} {Number(s.weightT)} {t('t')} · {t(TRUCK[s.truckType])}{s.distanceKm ? ` · ${s.distanceKm} ${t('km')}` : ''}</span>
+      <div className="calc"><div><span>{t('You receive')}</span><b>{omr(q?.carrierCost)}</b></div>
+        {s.driver && <div><span>{t('Driver')}</span><b>{s.driver.name} · {s.vehicle?.plate}</b></div>}
+        {s.payout && <div><span>{t('Payout')}</span><b>{s.payout.status === 'PAID' ? t('Paid') : `${t('Scheduled')} ${when(s.payout.scheduledOn)}`}</b></div>}
       </div>
       {tab === 'offers' && (<>
-        {vehicles.length === 0 ? <span className="err">No active {TRUCK[s.truckType]} in your fleet.</span> : (
+        {vehicles.length === 0 ? <span className="err">{t('No active {truck} in your fleet.', { truck: t(TRUCK[s.truckType]) })}</span> : (
           <div className="grid2" style={{ gap: 8 }}>
-            <select aria-label="Driver" value={d} onChange={(e) => setD(e.target.value)}>{drivers.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
-            <select aria-label="Truck" value={v} onChange={(e) => setV(e.target.value)}>{vehicles.map((x) => <option key={x.id} value={x.id}>{x.plate}</option>)}</select>
+            <select aria-label={t('Driver')} value={d} onChange={(e) => setD(e.target.value)}>{drivers.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
+            <select aria-label={t('Truck')} value={v} onChange={(e) => setV(e.target.value)}>{vehicles.map((x) => <option key={x.id} value={x.id}>{x.plate}</option>)}</select>
           </div>)}
-        {err && <span className="err">{err}</span>}
-        <button className="btn amber" disabled={!d || !v} onClick={() => api(`/carrier/jobs/${s.id}/assign`, { method: 'POST', body: { driverId: d, vehicleId: v } }).then(onDone).catch((e) => setErr(e.message))}>Assign driver</button>
+        {err && <span className="err">{t(err)}</span>}
+        <button className="btn amber" disabled={!d || !v} onClick={() => api(`/carrier/jobs/${s.id}/assign`, { method: 'POST', body: { driverId: d, vehicleId: v } }).then(onDone).catch((e) => setErr(e.message))}>{t('Assign driver')}</button>
       </>)}
     </div>
   );

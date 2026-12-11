@@ -1,23 +1,23 @@
 'use client';
 import { createContext, ReactNode, useContext, useEffect, useState } from 'react';
+import { AR } from './ar';
 
-const AR: Record<string, string> = {
-  'Book verified trucks across Oman': 'احجز شاحنات موثوقة في جميع أنحاء عُمان',
-  'Request a truck': 'اطلب شاحنة', 'Sign in': 'تسجيل الدخول', 'Sign up': 'إنشاء حساب', 'Sign out': 'تسجيل الخروج',
-  'For shippers': 'للشاحنين', 'For carriers': 'لشركات النقل', 'How it works': 'كيف يعمل', 'Contact us': 'تواصل معنا',
-  'Dashboard': 'لوحة التحكم', 'New request': 'طلب جديد', 'Shipments': 'الشحنات', 'Invoices': 'الفواتير', 'Notifications': 'الإشعارات',
-  'Jobs': 'المهام', 'Fleet': 'الأسطول', 'Drivers': 'السائقون', 'Documents': 'المستندات', 'Payouts': 'المدفوعات',
-  'Dispatch board': 'لوحة التوزيع', 'Live shipments': 'الشحنات المباشرة', 'Carriers': 'شركات النقل', 'Shippers': 'الشاحنون',
-  'Invoices & payouts': 'الفواتير والمدفوعات', 'Reports': 'التقارير', 'Staff & audit': 'الموظفون والسجل',
-  'Mark all read': 'تحديد الكل كمقروء', 'No notifications': 'لا توجد إشعارات',
-  'Sign-in and security': 'الدخول والأمان', 'codes by SMS or WhatsApp always work': 'رموز الرسائل أو واتساب تعمل دائماً', 'Close': 'إغلاق', 'Username': 'اسم المستخدم', 'Email': 'البريد الإلكتروني', 'Password': 'كلمة المرور', 'Set': 'تم التعيين', 'Not set yet. Add one to sign in without a code.': 'غير معيّنة بعد. أضفها لتسجيل الدخول دون رمز.', 'Current password': 'كلمة المرور الحالية', 'New password': 'كلمة المرور الجديدة', 'Choose a password': 'اختر كلمة مرور', 'At least 8 characters, with a letter and a number.': '٨ أحرف على الأقل، تتضمن حرفاً ورقماً.', 'Save': 'حفظ', 'Saved.': 'تم الحفظ.', 'Saved. You can now sign in with your password.': 'تم الحفظ. يمكنك الآن الدخول بكلمة المرور.',
-  'Overview': 'نظرة عامة', 'Good morning': 'صباح الخير', 'Good afternoon': 'مساء الخير', 'Good evening': 'مساء الخير', 'Open dispatch board': 'فتح لوحة الإرسال',
-  'Settings': 'الإعدادات', 'Light theme': 'الوضع الفاتح', 'Dark theme': 'الوضع الداكن', 'Menu': 'القائمة', 'Operations': 'العمليات', 'Business': 'الأعمال', 'Carrier': 'شركة النقل',
-};
+let current: Lang = 'en';
+/** Translate outside React components (dialogs, map tooltips, formatters). Components should use useLang().t so they re-render on switch. */
+export function tr(s: string, v?: Record<string, string | number>): string {
+  let out = current === 'ar' ? AR[s] ?? s : s;
+  if (v) for (const k in v) out = out.split(`{${k}}`).join(String(v[k]));
+  return out;
+}
+export const getLang = () => current;
+/** Route arrow that points the way the language reads. */
+export const arrow = () => (current === 'ar' ? '←' : '→');
+/** Locale for dates: Arabic text with Latin digits, matching the figures in tables. */
+export const locale = () => (current === 'ar' ? 'ar-OM-u-nu-latn' : 'en-GB');
 
 type Lang = 'en' | 'ar';
 export type Theme = 'light' | 'dark' | 'system';
-type CtxT = { lang: Lang; toggle: () => void; t: (s: string) => string; theme: Theme; setTheme: (t: Theme) => void; dark: boolean };
+type CtxT = { lang: Lang; toggle: () => void; t: (s: string, v?: Record<string, string | number>) => string; theme: Theme; setTheme: (t: Theme) => void; dark: boolean };
 const Ctx = createContext<CtxT>({ lang: 'en', toggle: () => {}, t: (s) => s, theme: 'system', setTheme: () => {}, dark: false });
 
 /** Runs before first paint (see layout.tsx) so the page never flashes the wrong theme. */
@@ -44,9 +44,10 @@ export function LangProvider({ children }: { children: ReactNode }) {
     document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
     localStorage.setItem('wasl_lang', lang);
   }, [lang]);
+  current = lang;
   const dark = theme === 'dark' || (theme === 'system' && sysDark);
   useEffect(() => { document.documentElement.dataset.theme = dark ? 'dark' : 'light'; }, [dark]);
   const setTheme = (t: Theme) => { setThemeState(t); localStorage.setItem('rahelah_theme', t); };
-  return <Ctx.Provider value={{ lang, toggle: () => setLang(lang === 'ar' ? 'en' : 'ar'), t: (s) => (lang === 'ar' ? AR[s] ?? s : s), theme, setTheme, dark }}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{ lang, toggle: () => setLang(lang === 'ar' ? 'en' : 'ar'), t: tr, theme, setTheme, dark }}>{children}</Ctx.Provider>;
 }
 export const useLang = () => useContext(Ctx);

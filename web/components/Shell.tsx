@@ -4,6 +4,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { ReactNode, useEffect, useRef, useState } from 'react';
 import { api, getToken, homeFor, setToken, when } from '../lib/api';
 import { useLang } from '../lib/i18n';
+import { noteText } from '../lib/notes';
 import { AccountDialog } from './AccountDialog';
 
 export type Area = 'ops' | 'app' | 'carrier';
@@ -49,7 +50,7 @@ export default function Shell({ area, title, sub, actions, children }: { area: A
     <div className={`shell ${drawer ? 'drawer' : ''}`}>
       {drawer && <div className="scrim" onClick={() => setDrawer(false)} />}
       <aside className="side" aria-label={t('Menu')}>
-        <Link href="/" className="brand"><img src="/logo.png" alt="" /><span>Rahelah<small>{t(SUFFIX[area])}</small></span></Link>
+        <Link href="/" className="brand"><img src="/logo.png" alt="" /><span>{t('Rahelah')}<small>{t(SUFFIX[area])}</small></span></Link>
         {nav.map(([href, label, icon]) => (
           <Link key={href} href={href} className={`nav ${active(href) ? 'on' : ''}`} aria-current={active(href) ? 'page' : undefined}>
             <Icon n={icon} /><span className="lbl-t">{t(label)}</span>
@@ -64,7 +65,7 @@ export default function Shell({ area, title, sub, actions, children }: { area: A
       <div className="content">
         <header className={`topbar ${scrolled ? 'scrolled' : ''}`}>
           <button className="iconbtn menu" aria-label={t('Menu')} onClick={() => setDrawer(true)}><Icon n="menu" /></button>
-          <div className="title">{title}</div>
+          <div className="title">{t(title)}</div>
           <button className="iconbtn" onClick={toggle} aria-label={lang === 'ar' ? 'English' : 'العربية'} title={lang === 'ar' ? 'English' : 'العربية'}><Icon n="translate" /></button>
           <button className="iconbtn" onClick={() => setTheme(dark ? 'light' : 'dark')} aria-label={t(dark ? 'Light theme' : 'Dark theme')} title={t(dark ? 'Light theme' : 'Dark theme')}><Icon n={dark ? 'light_mode' : 'dark_mode'} /></button>
           <Bell />
@@ -73,12 +74,12 @@ export default function Shell({ area, title, sub, actions, children }: { area: A
         <main className="main">
           {(sub || actions) && (
             <div className="head">
-              <span className="sub" style={{ flex: '1 1 320px' }}>{sub}</span>
+              <span className="sub" style={{ flex: '1 1 320px' }}>{typeof sub === 'string' ? t(sub) : sub}</span>
               {actions && <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>{actions}</div>}
             </div>
           )}
           {me.company?.status === 'PENDING' && area === 'carrier' && (
-            <div className="banner"><Icon n="pending" />Your company is waiting for verification. Upload your documents so operations can approve you and start sending jobs.</div>
+            <div className="banner"><Icon n="pending" />{t('Your company is waiting for verification. Upload your documents so operations can approve you and start sending jobs.')}</div>
           )}
           {typeof children === 'function' ? children(me) : children}
         </main>
@@ -108,7 +109,7 @@ function Bell() {
   };
   return (
     <div ref={ref} style={{ position: 'relative' }}>
-      <button className="iconbtn" aria-label={`${t('Notifications')} (${data.unread} unread)`} onClick={() => setOpen(!open)}>
+      <button className="iconbtn" aria-label={t('Notifications ({n} unread)', { n: data.unread })} onClick={() => setOpen(!open)}>
         <Icon n="notifications" fill={data.unread > 0} />
         {data.unread > 0 && <span className="dot">{data.unread}</span>}
       </button>
@@ -119,7 +120,7 @@ function Bell() {
           {data.items.length === 0 && <div className="empty">{t('No notifications')}</div>}
           {data.items.slice(0, 12).map((n) => (
             <button key={n.id} className={`note ${n.readAt ? '' : 'unread'}`} onClick={() => go(n)}>
-              <b>{n.title}</b><span>{n.body}</span><small>{when(n.createdAt)}</small>
+              <b>{noteText(n.title)}</b><span>{noteText(n.body)}</span><small>{when(n.createdAt)}</small>
             </button>
           ))}
         </div>
@@ -137,10 +138,12 @@ function webLink(link: string) {
 }
 
 export function Badge({ status, map }: { status: string; map: Record<string, [string, string]> }) {
+  const { t } = useLang();
   const [label, tone] = map[status] ?? [status, 'muted'];
-  return <span className={`badge b-${tone}`}>{label}</span>;
+  return <span className={`badge b-${tone}`}>{t(label)}</span>;
 }
 
 export function Kpi({ l, v, n }: { l: string; v: ReactNode; n?: ReactNode }) {
-  return <div className="card kpi"><span className="l">{l}</span><span className="v">{v}</span>{n && <span className="n">{n}</span>}</div>;
+  const { t } = useLang();
+  return <div className="card kpi"><span className="l">{t(l)}</span><span className="v">{v}</span>{n != null && n !== '' && <span className="n">{typeof n === 'string' ? t(n) : n}</span>}</div>;
 }

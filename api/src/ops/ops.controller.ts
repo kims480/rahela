@@ -303,4 +303,12 @@ export class PublicController {
     await this.audit.log(null, 'lead', 'Lead', dto.phone, dto);
     return { ok: true };
   }
+
+  /** Load-balancer health check: this API copy is up and can reach the database. */
+  @Public()
+  @Get('health')
+  async health() {
+    await this.prisma.$queryRaw`SELECT 1`;
+    return { ok: true, at: new Date().toISOString() };
+  }
 }

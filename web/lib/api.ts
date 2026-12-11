@@ -1,4 +1,5 @@
 'use client';
+import { arrow, getLang, locale, tr } from './i18n';
 
 export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3000/api/v1';
 
@@ -27,10 +28,20 @@ export async function api<T = any>(path: string, init: { method?: string; body?:
   return data as T;
 }
 
+/** Currency label in the current language (OMR / ر.ع.). */
+export const cur = () => tr('OMR');
 export const omr = (v: number | string | null | undefined) =>
-  v == null ? '—' : `OMR ${Number(v).toLocaleString('en-US', { minimumFractionDigits: 3, maximumFractionDigits: 3 })}`;
+  v == null ? '—' : money(Number(v).toLocaleString('en-US', { minimumFractionDigits: 3, maximumFractionDigits: 3 }));
+/** Amount with the currency where each language puts it: OMR 12.500 / 12.500 ر.ع. */
+export const money = (n: string | number) => (getLang() === 'ar' ? `${n} ${cur()}` : `${cur()} ${n}`);
+export const route = (a?: string | null, b?: string | null) => `${city(a)} ${arrow()} ${city(b)}`;
 export const when = (d?: string | null) =>
-  d ? new Date(d).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—';
+  d ? new Date(d).toLocaleString(locale(), { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—';
+export const day = (d?: string | null) => (d ? new Date(d).toLocaleDateString(locale(), { day: 'numeric', month: 'short', year: 'numeric' }) : '—');
+export const clock = (d?: string | null) => (d ? new Date(d).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' }) : '—');
+/** Translated label for a lookup value (status, truck, cargo, city). */
+export const L = (map: Record<string, string>, k?: string | null) => (k ? tr(map[k] ?? k) : '—');
+export const city = (c?: string | null) => (c ? tr(c) : '—');
 
 export const STATUS: Record<string, [string, string]> = {
   REQUESTED: ['Needs quote', 'warn'], QUOTED: ['Quote sent', 'info'], BOOKED: ['Booked · awaiting driver', 'purple'],
@@ -38,7 +49,7 @@ export const STATUS: Record<string, [string, string]> = {
   IN_TRANSIT: ['In transit', 'info'], AT_DROPOFF: ['At drop-off', 'info'], DELIVERED: ['Delivered', 'ok'], CANCELLED: ['Cancelled', 'muted'],
 };
 // PRD FR-010 vehicle categories, with the maximum load the API enforces (FR-013/FR-015).
-export const TRUCK: Record<string, string> = { PICKUP: 'Pickup', CAR_CARRIER: 'Car carrier', DYNA: 'Dyna' };
+export const TRUCK: Record<string, string> = { PICKUP: 'Pickup truck', CAR_CARRIER: 'Car carrier', DYNA: 'Dyna' };
 export const TRUCK_MAX_T: Record<string, number> = { PICKUP: 1.5, CAR_CARRIER: 20, DYNA: 7 };
 export const CARGO: Record<string, string> = { STEEL: 'Steel', BUILDING_MATERIALS: 'Building materials', PIPES: 'Pipes', PALLETISED: 'Palletised', VEHICLES: 'Vehicles', OTHER: 'Other' };
 

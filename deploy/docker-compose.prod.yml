@@ -1,6 +1,7 @@
 # Production stack for rahela.dandywaves.com (Hostinger VPS).
-# Caddy serves HTTPS (automatic Let's Encrypt) and routes:
-#   /api/*, /uploads/*  -> NestJS API      everything else -> Next.js web
+# Caddy serves HTTPS (automatic Let's Encrypt) and load-balances:
+#   /api/*, /uploads/*  -> NestJS API (2 copies)      everything else -> Next.js web (2 copies)
+# Each copy is health-checked; a copy that fails is taken out until it recovers.
 # Secrets live in deploy/.env on the server (created on first deploy, never committed).
 services:
   db:
@@ -39,6 +40,7 @@ services:
       TWILIO_WA_UPDATE_SID: ${TWILIO_WA_UPDATE_SID:-}
       TWILIO_WA_UPDATE_SID_AR: ${TWILIO_WA_UPDATE_SID_AR:-}
     volumes: [uploads:/data/uploads]
+    deploy: { replicas: 2 }
     depends_on:
       db: { condition: service_healthy }
 
@@ -47,6 +49,7 @@ services:
       context: ../web
       args: { NEXT_PUBLIC_API_URL: "https://${DOMAIN}/api/v1" }
     restart: unless-stopped
+    deploy: { replicas: 2 }
     depends_on: [api]
 
   caddy:

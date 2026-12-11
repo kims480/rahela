@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Readex+Pro:wght@300..700&family=Alexandria:wght@500..800&display=swap');
 @import url('https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,400,0..1,0&display=block');
 
 /*
@@ -52,8 +52,12 @@
 
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
-body { margin:0; font-family: Inter, 'IBM Plex Sans Arabic', system-ui, sans-serif; color: var(--md-on-surface); background: var(--md-surface); font-size:14px; line-height:1.45; transition: background .2s; }
-[dir="rtl"] body { font-family: 'IBM Plex Sans Arabic', Inter, system-ui, sans-serif; }
+body { margin:0; font-family: Inter, 'Readex Pro', system-ui, sans-serif; color: var(--md-on-surface); background: var(--md-surface); font-size:14px; line-height:1.45; transition: background .2s; }
+/* Arabic: Readex Pro for text and UI, Alexandria for display headings. Arabic never takes negative tracking or uppercase. */
+[dir="rtl"] body { font-family: 'Readex Pro', Inter, system-ui, sans-serif; line-height:1.6; }
+[dir="rtl"] h1, [dir="rtl"] h2, [dir="rtl"] .display, [dir="rtl"] .stat-v, [dir="rtl"] .hero3d-copy h1 { font-family: 'Alexandria', 'Readex Pro', sans-serif; letter-spacing:0; }
+[dir="rtl"] h1, [dir="rtl"] h2 { line-height:1.35; }
+[dir="rtl"] * { letter-spacing:0 !important; text-transform:none !important; }
 h1,h2,h3,.display { font-family: inherit; font-weight: 600; margin: 0; letter-spacing:-.01em; }
 a { color: var(--md-primary); text-decoration: none; }
 button { font-family: inherit; cursor: pointer; color: inherit; }
@@ -115,7 +119,7 @@ button { font-family: inherit; cursor: pointer; color: inherit; }
 .kpi { padding:16px 18px; display:flex; flex-direction:column; gap:4px; background: var(--md-surface-container-low); box-shadow:none; }
 [data-theme="dark"] .kpi { background: var(--md-surface-container); }
 .kpi .l { font-size:12px; font-weight:500; color: var(--md-on-surface-variant); }
-.kpi .v { font-size:28px; font-weight:500; letter-spacing:-.02em; }
+.kpi .v { font-size:clamp(20px, 2vw, 28px); white-space:nowrap; font-weight:500; letter-spacing:-.02em; }
 .kpi .n { font-size:12px; color: var(--md-on-surface-variant); }
 .row { display:flex; flex-wrap:wrap; gap:16px; align-items:flex-start; }
 .grow { flex: 999 1 520px; min-width:0; }
@@ -229,7 +233,7 @@ input::placeholder, textarea::placeholder { color: var(--md-on-surface-variant);
 
 /* ---------- Sign-in ---------- */
 .login { min-height:100vh; display:flex; align-items:center; justify-content:center; background: radial-gradient(1200px 600px at 20% -10%, var(--brand) 0%, var(--brand-deep) 70%); padding: 24px 0; }
-.login .box { width: min(420px, 92vw); background: var(--md-surface-container-low); border-radius: var(--r-xl); padding:32px 28px; display:flex; flex-direction:column; gap:16px; box-shadow: var(--elev-3); }
+.login .box { position: relative; width: min(420px, 92vw); background: var(--md-surface-container-low); border-radius: var(--r-xl); padding:32px 28px; display:flex; flex-direction:column; gap:16px; box-shadow: var(--elev-3); }
 
 /* ---------- Public site ---------- */
 .site { background: var(--md-surface); }
@@ -387,7 +391,7 @@ input::placeholder, textarea::placeholder { color: var(--md-on-surface-variant);
 .hero3d-shade { position:absolute; inset:0; z-index: 1; pointer-events:none;
   background: linear-gradient(90deg, rgba(8,42,27,.92) 0%, rgba(8,42,27,.7) 32%, rgba(8,42,27,0) 62%), linear-gradient(0deg, rgba(8,42,27,.75) 0%, rgba(8,42,27,0) 30%); }
 [dir="rtl"] .hero3d-shade { background: linear-gradient(270deg, rgba(8,42,27,.92) 0%, rgba(8,42,27,.7) 32%, rgba(8,42,27,0) 62%), linear-gradient(0deg, rgba(8,42,27,.75) 0%, rgba(8,42,27,0) 30%); }
-.hero3d-copy { position: relative; z-index: 2; display:flex; flex-direction:column; gap: 20px; max-width: 620px; animation: rise .9s .1s cubic-bezier(.2,.8,.2,1) both; }
+.hero3d-copy { position: relative; z-index: 2; display:flex; flex-direction:column; gap: 20px; max-width: 620px; animation: rise .9s .1s cubic-bezier(.2,.8,.2,1) backwards; }
 .hero3d-copy h1 { font-size: clamp(36px, 5.4vw, 64px); line-height: 1.04; font-weight: 700; letter-spacing: -.02em; margin: 0; text-shadow: 0 4px 30px rgba(0,0,0,.25); }
 .hero3d-copy p { font-size: 18px; line-height: 1.55; color: #d6eee0; margin: 0; max-width: 54ch; }
 .hero3d .btn.amber { background:#aef2c5; color:#0b3d24; box-shadow: 0 10px 30px rgba(174,242,197,.25); }
@@ -511,4 +515,62 @@ input::placeholder, textarea::placeholder { color: var(--md-on-surface-variant);
   .reveal { opacity: 1; translate: none; transition: none; }
   .quote3d, .live-dot, .scroll-cue, .road::before, .road.in .road-truck, .q-line i, .hero3d-copy, .corridor canvas { animation: none !important; }
   .t3d { transform: none !important; }
+}
+
+/* ---------- Scroll-linked depth in the hero (--sy: 0 at top, 1 after one screen) ---------- */
+.hero3d { perspective: 1200px; }
+.hero3d-copy { transform: translate3d(0, calc(var(--sy, 0) * -60px), 0) scale(calc(1 - var(--sy, 0) * .06)); opacity: calc(1 - var(--sy, 0) * 1.1); will-change: transform, opacity; }
+.quote3d > .q-layer { transform: translateZ(30px) rotateX(calc(var(--sy, 0) * 28deg)) rotateY(calc(var(--sy, 0) * -18deg)) translateY(calc(var(--sy, 0) * 70px)); transition: transform .08s linear; }
+[dir="rtl"] .quote3d > .q-layer { transform: translateZ(30px) rotateX(calc(var(--sy, 0) * 28deg)) rotateY(calc(var(--sy, 0) * 18deg)) translateY(calc(var(--sy, 0) * 70px)); }
+.hero3d .eyebrow { display: inline-flex; align-items: center; gap: 10px; }
+@media (prefers-reduced-motion: reduce) { .hero3d-copy, .quote3d > .q-layer { transform: none !important; opacity: 1 !important; } }
+
+/* ---------- Always there (help / rescue) ---------- */
+.rescue { background: radial-gradient(900px 420px at 85% 0%, color-mix(in srgb, var(--md-primary) 12%, transparent), transparent 70%), var(--md-surface); }
+.rescue-head { max-width: 760px; display: flex; flex-direction: column; gap: 12px; margin-bottom: 28px; }
+.rescue-head h2 { margin: 0; }
+.rescue-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; perspective: 1000px; }
+.rescue-card { padding: 22px; display: flex; flex-direction: column; gap: 8px; border: 1px solid var(--md-outline-variant); box-shadow: none; }
+.rescue-card p { margin: 0; font-size: 14px; line-height: 1.55; color: var(--md-on-surface-variant); }
+.rescue-card b { font-size: 16px; }
+.rescue-icon { position: relative; width: 52px; height: 52px; border-radius: 16px; display: grid; place-items: center; margin-bottom: 6px;
+  background: linear-gradient(135deg, #176B43, #2a9a62); color: #fff; box-shadow: 0 10px 24px rgba(23,107,67,.3); transform: translateZ(24px); }
+.rescue-icon .ms { font-size: 28px; }
+.rescue-icon i { position: absolute; inset: -6px; border-radius: 20px; border: 2px solid #E9A54F; opacity: 0; animation: sos 2.6s ease-out infinite; animation-delay: calc(var(--d, 0) * .5s); }
+@keyframes sos { 0% { opacity: .9; transform: scale(.85); } 100% { opacity: 0; transform: scale(1.35); } }
+
+/* ---------- Oman governorates map (pinned while scrolling) ---------- */
+.oman { position: relative; height: 340vh; background: linear-gradient(180deg, var(--md-surface) 0%, color-mix(in srgb, var(--md-primary) 7%, var(--md-surface)) 50%, var(--md-surface) 100%); }
+.oman-sticky { position: sticky; top: 0; height: 100vh; display: grid; grid-template-columns: minmax(280px, .8fr) minmax(0, 1.2fr); align-items: center; gap: 16px; padding: 72px clamp(16px, 5vw, 72px) 24px; overflow: hidden; }
+.oman-copy { display: flex; flex-direction: column; gap: 14px; z-index: 2; }
+.oman-copy h2 { font-size: clamp(28px, 3.4vw, 42px); margin: 0; line-height: 1.12; }
+.oman-step { display: flex; flex-direction: column; gap: 10px; animation: rise .5s cubic-bezier(.2,.8,.2,1) both; min-height: 150px; }
+.wil-list { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.wil-list li { font-size: 13px; padding: 4px 10px; border-radius: 999px; background: color-mix(in srgb, #E9A54F 18%, transparent); color: var(--md-on-surface); }
+.oman-dots { list-style: none; padding: 0; margin: 8px 0 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.oman-dots button { font: inherit; font-size: 12.5px; font-weight: 600; padding: 5px 11px; border-radius: 999px; border: 1px solid var(--md-outline-variant); background: transparent; color: var(--md-on-surface-variant); transition: all .2s; }
+.oman-dots button:hover { border-color: var(--md-primary); color: var(--md-primary); }
+.oman-dots button.on { background: #E9A54F; border-color: #E9A54F; color: #3a2300; }
+.oman-hint { display: inline-flex; gap: 6px; align-items: center; }
+.oman-stage { position: relative; height: min(84vh, 860px); width: 100%; overflow: hidden; }
+.oman-stage canvas { width: 100% !important; height: 100% !important; display: block; animation: fadein 1.2s ease-out both; }
+.gov-tag { position: absolute; left: 0; top: 0; pointer-events: none; white-space: nowrap; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700;
+  color: #0b3d24; background: rgba(255,255,255,.9); box-shadow: 0 6px 16px rgba(0,0,0,.18); opacity: 0; transition: opacity .3s, background .3s; will-change: transform; }
+.gov-tag.on { background: #E9A54F; color: #3a2300; font-size: 13px; z-index: 2; }
+.oman-legend { position: absolute; inset-inline-end: 8px; bottom: 8px; display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--md-on-surface-variant);
+  background: color-mix(in srgb, var(--md-surface) 80%, transparent); padding: 6px 10px; border-radius: 999px; backdrop-filter: blur(6px); }
+.lg-dot { width: 9px; height: 9px; border-radius: 50%; background: #ffc56b; box-shadow: 0 0 0 3px rgba(255,197,107,.35); }
+.lg-sw { width: 14px; height: 10px; border-radius: 3px; background: #2a8a57; margin-inline-start: 6px; }
+.oman-svg { width: 100%; height: 100%; }
+.oman-svg path { fill: #2a8a57; stroke: #e8f6ee; stroke-width: .03; }
+.oman-svg circle { fill: #E9A54F; }
+@media (max-width: 860px) {
+  .oman { height: 300vh; }
+  .oman-sticky { grid-template-columns: 1fr; grid-template-rows: auto 1fr; align-items: start; padding-top: 64px; gap: 4px; }
+  .oman-step { min-height: 0; }
+  .oman-copy h2 { font-size: 24px; }
+  .oman-copy .lead { font-size: 14px; }
+  .oman-dots, .oman-hint { display: none; }
+  .wil-list { max-height: 64px; overflow: hidden; }
+  .oman-stage { height: 100%; min-height: 0; }
 }
