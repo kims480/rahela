@@ -37,8 +37,10 @@ export const STATUS: Record<string, [string, string]> = {
   ASSIGNED: ['Truck confirmed', 'info'], AT_PICKUP: ['At pickup', 'info'], LOADED: ['Loaded', 'info'],
   IN_TRANSIT: ['In transit', 'info'], AT_DROPOFF: ['At drop-off', 'info'], DELIVERED: ['Delivered', 'ok'], CANCELLED: ['Cancelled', 'muted'],
 };
-export const TRUCK: Record<string, string> = { RIGID_7T: 'Rigid 7 t', FLATBED_12M: 'Flatbed 12 m', TRAILER: 'Trailer' };
-export const CARGO: Record<string, string> = { STEEL: 'Steel', BUILDING_MATERIALS: 'Building materials', PIPES: 'Pipes', PALLETISED: 'Palletised', OTHER: 'Other' };
+// PRD FR-010 vehicle categories, with the maximum load the API enforces (FR-013/FR-015).
+export const TRUCK: Record<string, string> = { PICKUP: 'Pickup', CAR_CARRIER: 'Car carrier', DYNA: 'Dyna' };
+export const TRUCK_MAX_T: Record<string, number> = { PICKUP: 1.5, CAR_CARRIER: 20, DYNA: 7 };
+export const CARGO: Record<string, string> = { STEEL: 'Steel', BUILDING_MATERIALS: 'Building materials', PIPES: 'Pipes', PALLETISED: 'Palletised', VEHICLES: 'Vehicles', OTHER: 'Other' };
 
 export const homeFor = (role?: string) =>
   role === 'SHIPPER' ? '/app' : role === 'CARRIER_ADMIN' ? '/carrier' : role === 'DISPATCHER' || role === 'ADMIN' ? '/ops' : '/login';

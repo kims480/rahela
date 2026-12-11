@@ -28,7 +28,7 @@ export default function Home() {
   return (
     <div className="site">
       <header className="site-head">
-        <Link href="/" className="display" style={{ fontSize: 22, color: '#fff' }}>wasl<span style={{ color: 'var(--amber)' }}>.</span></Link>
+        <Link href="/" className="display" style={{ fontSize: 22, color: '#fff' }}>Rahelah<span style={{ color: 'var(--amber)' }}>.</span></Link>
         <nav className="site-nav" aria-label="Main">
           <a href="#how">{t('How it works')}</a><a href="#shippers">{t('For shippers')}</a><a href="#carriers">{t('For carriers')}</a><a href="#contact">{t('Contact us')}</a>
           <button className="link light" onClick={toggle}>{lang === 'ar' ? 'English' : 'العربية'}</button>
@@ -93,7 +93,7 @@ export default function Home() {
       <Contact />
 
       <footer className="site-foot">
-        <span>© {new Date().getFullYear()} Wasl Freight</span>
+        <span>© {new Date().getFullYear()} Rahelah</span>
         <span style={{ display: 'flex', gap: 16 }}><Link href="/login">{t('Sign in')}</Link><Link href="/signup">{t('Sign up')}</Link></span>
       </footer>
     </div>

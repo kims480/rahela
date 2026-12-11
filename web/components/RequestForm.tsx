@@ -1,14 +1,14 @@
 'use client';
 import { useState } from 'react';
-import { CARGO, CITIES, SERVICE, TRUCK, api, upload } from '../lib/api';
+import { CARGO, CITIES, SERVICE, TRUCK, TRUCK_MAX_T, api, upload } from '../lib/api';
 
-const CAPS: Record<string, string> = { RIGID_7T: 'up to 7 t', FLATBED_12M: 'up to 25 t', TRAILER: 'up to 30 t' };
+const CAPS: Record<string, string> = { PICKUP: 'up to 1.5 t', CAR_CARRIER: 'up to 20 t', DYNA: 'up to 7 t' };
 const tomorrow7 = () => { const d = new Date(Date.now() + 86_400_000); d.setHours(7, 0, 0, 0); return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16); };
 
 /** Freight request form. Shippers post to /shipments; dispatchers post to /ops/shipments with a shipperId. */
 export default function RequestForm({ shippers, onCreated }: { shippers?: any[]; onCreated: (s: any) => void }) {
   const [f, setF] = useState({ shipperId: shippers?.[0]?.id ?? '', pickupCity: 'Barka', pickupAddress: '', dropCity: 'Sohar', dropAddress: '', cargoType: 'STEEL',
-    truckType: 'FLATBED_12M', weightT: '18', pickupAt: tomorrow7(), cargoNotes: '', contactName: '', contactPhone: '' });
+    truckType: 'DYNA', weightT: '5', pickupAt: tomorrow7(), cargoNotes: '', contactName: '', contactPhone: '' });
   const [photos, setPhotos] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -51,7 +51,7 @@ export default function RequestForm({ shippers, onCreated }: { shippers?: any[];
       <div className="field"><span className="lbl">Truck</span>
         <div className="tiles">{Object.entries(TRUCK).map(([k, l]) => <button type="button" key={k} className={`tile ${f.truckType === k ? 'on' : ''}`} onClick={() => setF({ ...f, truckType: k })}><b style={{ fontSize: 13 }}>{l}</b><small>{CAPS[k]}</small></button>)}</div></div>
       <div className="grid2">
-        <div className="field"><label className="lbl" htmlFor="w">Weight (tonnes)</label><input id="w" type="number" min="0.1" max="40" step="0.1" value={f.weightT} onChange={set('weightT')} required /></div>
+        <div className="field"><label className="lbl" htmlFor="w">Weight (tonnes)</label><input id="w" type="number" min="0.1" max={TRUCK_MAX_T[f.truckType] ?? 40} step="0.1" value={f.weightT} onChange={set('weightT')} required /></div>
         <div className="field"><label className="lbl" htmlFor="pa">Pickup date and time</label><input id="pa" type="datetime-local" value={f.pickupAt} onChange={set('pickupAt')} required /></div>
         <div className="field"><label className="lbl" htmlFor="cn">Site contact (optional)</label><input id="cn" value={f.contactName} onChange={set('contactName')} /></div>
         <div className="field"><label className="lbl" htmlFor="cph">Contact mobile (+968, optional)</label><input id="cph" value={f.contactPhone} onChange={set('contactPhone')} inputMode="tel" /></div>

@@ -1,3 +1,5 @@
+import '../i18n.dart';
+
 double _d(dynamic v) => v == null ? 0 : (v is num ? v.toDouble() : double.tryParse(v.toString()) ?? 0);
 DateTime? _dt(dynamic v) => v == null ? null : DateTime.tryParse(v.toString())?.toLocal();
 
@@ -19,11 +21,15 @@ const cargoLabels = {
   'BUILDING_MATERIALS': 'Building materials',
   'PIPES': 'Pipes',
   'PALLETISED': 'Palletised goods',
+  'VEHICLES': 'Vehicles',
   'OTHER': 'Other',
 };
 
-const truckLabels = {'RIGID_7T': 'Rigid 7 t', 'FLATBED_12M': 'Flatbed 12 m', 'TRAILER': 'Trailer'};
-const truckCaps = {'RIGID_7T': 'up to 7 t', 'FLATBED_12M': 'up to 25 t', 'TRAILER': 'up to 30 t'};
+// PRD FR-010: vehicle categories, in the PRD's order.
+const truckLabels = {'PICKUP': 'Pickup', 'CAR_CARRIER': 'Car carrier', 'DYNA': 'Dyna'};
+const truckCaps = {'PICKUP': 'up to 1.5 t', 'CAR_CARRIER': 'up to 20 t', 'DYNA': 'up to 7 t'};
+/// PRD FR-013/FR-015: maximum load in tonnes (matches the API).
+const truckMaxT = {'PICKUP': 1.5, 'CAR_CARRIER': 20.0, 'DYNA': 7.0};
 
 class Quote {
   final String id, status;
@@ -68,7 +74,7 @@ class Shipment {
   String get cargoLabel => cargoLabels[cargoType] ?? cargoType;
   double get weightT => _d(raw['weightT']);
   String get truckType => raw['truckType'];
-  String get truckLabel => truckLabels[truckType] ?? truckType;
+  String get truckLabel => t(truckLabels[truckType] ?? truckType);
   int? get distanceKm => raw['distanceKm'];
   DateTime? get pickupAt => _dt(raw['pickupAt']);
   String? get contactName => raw['contactName'];

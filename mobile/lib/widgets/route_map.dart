@@ -90,7 +90,7 @@ class CorridorMap extends StatelessWidget {
               child: const Icon(Icons.location_on, color: W.navy, size: 44)),
           Marker(point: mid, width: 54, height: 36, child: Container(
             decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12),
-                boxShadow: const [BoxShadow(color: Color(0x261C2254), blurRadius: 10, offset: Offset(0, 3))]),
+                boxShadow: const [BoxShadow(color: Color(0x26176B43), blurRadius: 10, offset: Offset(0, 3))]),
             child: const Icon(Icons.local_shipping_rounded, color: W.navy, size: 22),
           )),
         ]),

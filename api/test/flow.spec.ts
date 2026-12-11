@@ -38,7 +38,7 @@ describe('booking workflow (e2e)', () => {
     const pickupAt = new Date(Date.now() + 2 * 86_400_000).toISOString();
     const created = await request(http).post('/api/v1/shipments').set(as('shipper')).send({
       pickupAddress: 'Barka Plot 214', pickupCity: 'Barka', dropAddress: 'Sohar Gate 3', dropCity: 'Sohar',
-      cargoType: 'STEEL', weightT: 18, truckType: 'FLATBED_12M', pickupAt,
+      cargoType: 'STEEL', weightT: 6, truckType: 'DYNA', pickupAt,
     }).expect(201);
     const id = created.body.id;
     expect(created.body.status).toBe('REQUESTED');
@@ -68,8 +68,8 @@ describe('booking workflow (e2e)', () => {
     expect(other.body.offers.find((s: any) => s.id === id)).toBeFalsy();
 
     const vehicles = await request(http).get('/api/v1/driver/vehicles').set(as('driver')).expect(200);
-    const rigid = vehicles.body.find((v: any) => v.truckType === 'RIGID_7T');
-    const flat = vehicles.body.find((v: any) => v.truckType === 'FLATBED_12M');
+    const rigid = vehicles.body.find((v: any) => v.truckType === 'PICKUP');
+    const flat = vehicles.body.find((v: any) => v.truckType === 'DYNA');
     await request(http).post(`/api/v1/driver/jobs/${id}/accept`).set(as('driver')).send({ vehicleId: rigid.id }).expect(400);
     await request(http).post(`/api/v1/driver/jobs/${id}/accept`).set(as('driver')).send({ vehicleId: flat.id }).expect(201);
 
@@ -83,7 +83,7 @@ describe('booking workflow (e2e)', () => {
     await step('AT_DROPOFF').expect(201);
 
     const done = await request(http).post(`/api/v1/driver/jobs/${id}/pod`).set(as('driver'))
-      .send({ receivedBy: 'K. Al Hinai', quantityNote: '18 t received' }).expect(201);
+      .send({ receivedBy: 'K. Al Hinai', quantityNote: '6 t received' }).expect(201);
     expect(done.body.status).toBe('DELIVERED');
 
     const full = await request(http).get(`/api/v1/shipments/${id}`).set(as('shipper')).expect(200);

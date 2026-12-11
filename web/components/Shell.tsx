@@ -33,10 +33,10 @@ export default function Shell({ area, title, sub, actions, children }: { area: A
   return (
     <div className="shell">
       <aside className="side">
-        <Link href="/" className="brand" style={{ color: '#fff', padding: '0 10px 20px', display: 'block' }}>wasl<span style={{ color: 'var(--amber)' }}>.</span> {SUFFIX[area]}</Link>
+        <Link href="/" className="brand" style={{ color: '#fff', padding: '0 10px 20px', display: 'block' }}>Rahelah<span style={{ color: 'var(--amber)' }}>.</span> {SUFFIX[area]}</Link>
         {NAV[area].map(([href, label]) => <Link key={href} href={href} className={active(href) ? 'on' : ''}>{t(label)}</Link>)}
         <div className="foot">
-          <b style={{ color: '#fff', fontSize: 13 }}>{me.company?.name ?? 'Wasl operations'}</b><br />
+          <b style={{ color: '#fff', fontSize: 13 }}>{me.company?.name ?? 'Rahelah operations'}</b><br />
           {me.name}
           <div style={{ marginTop: 10, display: 'flex', gap: 12 }}>
             <a href="#" onClick={(e) => { e.preventDefault(); toggle(); }}>{lang === 'ar' ? 'English' : 'العربية'}</a>

@@ -22,7 +22,7 @@ class WaslApp extends StatelessWidget {
   Widget build(BuildContext context) => ValueListenableBuilder<Locale>(
         valueListenable: L.locale,
         builder: (_, locale, __) => MaterialApp(
-          title: 'Rahela',
+          title: 'Rahelah',
           debugShowCheckedModeBanner: false,
           theme: buildTheme(),
           locale: locale,
@@ -62,7 +62,7 @@ class _WrongApp extends StatelessWidget {
             padding: const EdgeInsets.all(32),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               Text(context.read<Session>().role == 'CARRIER_ADMIN'
-                  ? 'Carrier company accounts are managed on the Rahela carrier web portal: fleet, drivers, documents and payouts. Your drivers use this app.'
+                  ? 'Carrier company accounts are managed on the Rahelah carrier web portal: fleet, drivers, documents and payouts. Your drivers use this app.'
                   : 'This account uses the operations console on the web.', textAlign: TextAlign.center),
               const SizedBox(height: 16),
               OutlinedButton(onPressed: () => context.read<Session>().signOut(), child: Text(t('Sign out'))),

@@ -28,11 +28,11 @@ async function main() {
 
   const carrierDefs = [
     { name: 'Al Hajar Transport', city: 'Barka', rating: 4.8, drivers: [['+96890000020', 'Saif Al Balushi'], ['+96890000021', 'Imran Khan']],
-      vehicles: [['FLATBED_12M', '4521 MA', 25], ['FLATBED_12M', '7710 MA', 25], ['RIGID_7T', '3302 BR', 7]], insuranceDays: 200 },
+      vehicles: [['DYNA', '4521 MA', 7], ['DYNA', '7710 MA', 7], ['PICKUP', '3302 BR', 1.5]], insuranceDays: 200 },
     { name: 'Batinah Haulage', city: 'Sohar', rating: 4.6, drivers: [['+96890000022', 'Yousuf Al Maqbali']],
-      vehicles: [['TRAILER', '9001 SH', 30], ['FLATBED_12M', '9002 SH', 25]], insuranceDays: 120 },
+      vehicles: [['CAR_CARRIER', '9001 SH', 20], ['DYNA', '9002 SH', 7]], insuranceDays: 120 },
     { name: 'Sur Line Carriers', city: 'Muscat', rating: 4.5, drivers: [['+96890000023', 'Ravi Menon']],
-      vehicles: [['RIGID_7T', '5150 MS', 7]], insuranceDays: 25 },
+      vehicles: [['PICKUP', '5150 MS', 1.5]], insuranceDays: 25 },
   ] as const;
   const carriers: (Company & { users: User[]; vehicles: Vehicle[] })[] = [];
   for (const [i, c] of carrierDefs.entries()) {
@@ -50,15 +50,15 @@ async function main() {
     carriers.push(co);
   }
   // One applicant waiting for verification.
-  await prisma.company.create({ data: { type: 'CARRIER', name: 'Nizwa Flatbeds', city: 'Nizwa', status: 'PENDING',
+  await prisma.company.create({ data: { type: 'CARRIER', name: 'Nizwa Dyna Services', city: 'Nizwa', status: 'PENDING',
     documents: { create: [{ kind: 'CR' }, { kind: 'INSURANCE', expiresAt: at(180) }, { kind: 'NAQL_CARD' }] } } });
 
   const dispatcher = (await prisma.user.findUnique({ where: { phone: '+96890000001' } }))!;
   const routes = [
-    ['Barka Industrial Area, Plot 214', 'Barka', 'Sohar Industrial Estate, Gate 3', 'Sohar', 168, 'STEEL', 18, 'FLATBED_12M', 220],
-    ['Sohar Industrial Estate, Unit 12', 'Sohar', 'Ghala Industrial Area', 'Muscat', 220, 'PIPES', 22, 'TRAILER', 240],
-    ['Barka Industrial Area, Plot 90', 'Barka', 'Nizwa Industrial Area', 'Nizwa', 190, 'BUILDING_MATERIALS', 15, 'FLATBED_12M', 175],
-    ['Ghala Industrial Area', 'Muscat', 'Barka Industrial Area', 'Barka', 75, 'PALLETISED', 6, 'RIGID_7T', 95],
+    ['Barka Industrial Area, Plot 214', 'Barka', 'Sohar Industrial Estate, Gate 3', 'Sohar', 168, 'STEEL', 6, 'DYNA', 140],
+    ['Sohar Auto Yard, Unit 12', 'Sohar', 'Ghala Showroom District', 'Muscat', 220, 'VEHICLES', 12, 'CAR_CARRIER', 240],
+    ['Barka Industrial Area, Plot 90', 'Barka', 'Nizwa Industrial Area', 'Nizwa', 190, 'BUILDING_MATERIALS', 5, 'DYNA', 130],
+    ['Ghala Industrial Area', 'Muscat', 'Barka Industrial Area', 'Barka', 75, 'PALLETISED', 1.2, 'PICKUP', 45],
   ] as const;
 
   let ref = 1001;
@@ -73,7 +73,7 @@ async function main() {
     const pickupAt = at(dayOffset, 7);
     const p = priceQuote(cost, 0.12);
     const s = await prisma.shipment.create({ data: {
-      ref: `WSL-${ref++}`, status, shipperId: shippers[shipperIdx].id, pickupAddress: pa, pickupCity: pc,
+      ref: `RHL-${ref++}`, status, shipperId: shippers[shipperIdx].id, pickupAddress: pa, pickupCity: pc,
       dropAddress: da, dropCity: dc, distanceKm: km, cargoType: cargo, weightT: w, truckType: truck, pickupAt,
       contactName: shipperUser!.name, contactPhone: shipperUser!.phone, createdAt: new Date(pickupAt.getTime() - 2 * day),
       dispatcherId: reached.includes('QUOTED') ? dispatcher.id : null,
@@ -124,8 +124,8 @@ async function main() {
   await mk(routes[1], 1, 'REQUESTED', 3);
   const shipperUser = await prisma.user.findUnique({ where: { phone: '+96890000010' } });
   await prisma.notification.createMany({ data: [
-    { userId: shipperUser!.id, title: 'Your quote is ready', body: 'WSL-1012 Barka → Sohar. Review and approve to book.' },
-    { userId: shipperUser!.id, title: 'On the way', body: 'WSL-1009 Barka → Sohar is in transit', readAt: new Date() },
+    { userId: shipperUser!.id, title: 'Your quote is ready', body: 'RHL-1012 Barka → Sohar. Review and approve to book.' },
+    { userId: shipperUser!.id, title: 'On the way', body: 'RHL-1009 Barka → Sohar is in transit', readAt: new Date() },
   ] });
   console.log('Seeded demo data. Log in with OTP 123456:');
   console.log('  Dispatcher +96890000001 · Admin +96890000002 · Shipper +96890000010 · Carrier admin +96890000030 · Driver +96890000020');

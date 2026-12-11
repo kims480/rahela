@@ -78,13 +78,13 @@ class _LoginScreenState extends State<LoginScreen> {
                 child: Image.asset('assets/brand/logo.png', width: 104, height: 104)),
           )),
           const SizedBox(height: 14),
-          const Center(child: Text('Rahela  |  راحلة', style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w700, letterSpacing: .3))),
+          const Center(child: Text('Rahelah  |  راحلة', style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w700, letterSpacing: .3))),
           const SizedBox(height: 4),
           const Center(child: Text('Freight across Oman', style: TextStyle(color: W.amber, fontSize: 13, fontWeight: FontWeight.w600))),
           const SizedBox(height: 40),
           Text(t('Sign in'), style: const TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.w600)),
           const SizedBox(height: 6),
-          const Text('Verified freight across Oman, booked in minutes.', style: TextStyle(color: Color(0xFFB9BCD6))),
+          const Text('Verified freight across Oman, booked in minutes.', style: TextStyle(color: Color(0xFFB7D3C3))),
           const SizedBox(height: 32),
           Text(t('Mobile number'), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
           const SizedBox(height: 8),
@@ -104,7 +104,7 @@ class _LoginScreenState extends State<LoginScreen> {
           ],
           const SizedBox(height: 24),
           FilledButton(
-            style: amberButton(),
+            style: FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: W.navy),
             onPressed: _busy
                 ? null
                 : () => _run(() async {
@@ -127,7 +127,7 @@ class _LoginScreenState extends State<LoginScreen> {
             Row(children: [
               const Expanded(child: Divider(color: Color(0x33FFFFFF))),
               Padding(padding: const EdgeInsets.symmetric(horizontal: 12),
-                  child: Text(t('or'), style: const TextStyle(color: Color(0xFFB9BCD6)))),
+                  child: Text(t('or'), style: const TextStyle(color: Color(0xFFB7D3C3)))),
               const Expanded(child: Divider(color: Color(0x33FFFFFF))),
             ]),
             const SizedBox(height: 16),
@@ -138,12 +138,12 @@ class _LoginScreenState extends State<LoginScreen> {
             ),
             const SizedBox(height: 6),
             Center(child: Text(t('Sample data that runs on this phone. No account needed.'),
-                style: const TextStyle(color: Color(0xFFB9BCD6), fontSize: 12.5))),
+                style: const TextStyle(color: Color(0xFFB7D3C3), fontSize: 12.5))),
           ],
           if (_codeSent)
             TextButton(
               onPressed: () => setState(() => _codeSent = false),
-              child: const Text('Change number', style: TextStyle(color: Color(0xFFB9BCD6))),
+              child: const Text('Change number', style: TextStyle(color: Color(0xFFB7D3C3))),
             ),
         ]),
       ),

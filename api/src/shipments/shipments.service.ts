@@ -42,6 +42,9 @@ export const shipmentInclude = {
   invoice: true,
 } satisfies Prisma.ShipmentInclude;
 
+/** PRD FR-013/FR-015: maximum load per vehicle category, in tonnes. */
+export const TRUCK_MAX_T: Record<TruckType, number> = { PICKUP: 1.5, DYNA: 7, CAR_CARRIER: 20 };
+
 const PAYOUT_DAYS = 7;
 const INVOICE_TERMS_DAYS = 7;
 const addDays = (d: Date, n: number) => new Date(d.getTime() + n * 86_400_000);
@@ -95,9 +98,11 @@ export class ShipmentsService {
     if (!shipperId) throw new BadRequestException('User has no company');
     const pickupAt = new Date(dto.pickupAt);
     if (isNaN(pickupAt.getTime()) || pickupAt < new Date()) throw new BadRequestException('pickupAt must be in the future');
+    const max = TRUCK_MAX_T[dto.truckType];
+    if (max && dto.weightT > max) throw new BadRequestException(`${dto.weightT} t is over the ${max} t limit for this vehicle`);
     for (let attempt = 0; attempt < 3; attempt++) {
       const count = await this.prisma.shipment.count();
-      const ref = `WSL-${1001 + count + attempt}`;
+      const ref = `RHL-${1001 + count + attempt}`;
       try {
         const s = await this.prisma.shipment.create({
           data: { ...dto, pickupAt, photoUrls: dto.photoUrls ?? [], ref, shipperId,

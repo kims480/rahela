@@ -28,9 +28,9 @@ enum VerificationStatus {
 }
 
 enum TruckType {
-  RIGID_7T
-  FLATBED_12M
-  TRAILER
+  PICKUP
+  CAR_CARRIER
+  DYNA
 }
 
 enum CargoType {
@@ -38,6 +38,7 @@ enum CargoType {
   BUILDING_MATERIALS
   PIPES
   PALLETISED
+  VEHICLES
   OTHER
 }
 

@@ -7,7 +7,7 @@ import 'package:http/testing.dart';
 
 import 'models.dart';
 
-/// Offline demo: a small in-memory copy of the Rahela API that runs inside the app.
+/// Offline demo: a small in-memory copy of the Rahelah API that runs inside the app.
 /// Used from "Try the demo" on sign-in, so the app can be shown with no server.
 /// A simulated dispatcher prices new requests and assigns trucks after a few seconds.
 class DemoBackend {
@@ -53,7 +53,7 @@ class DemoBackend {
 
   Map<String, dynamic> _quote(Map<String, dynamic> s, {String status = 'SENT'}) {
     final km = s['distanceKm'] as int;
-    final base = {'RIGID_7T': 0.55, 'FLATBED_12M': 0.85, 'TRAILER': 1.05}[s['truckType']] ?? 0.85;
+    final base = {'PICKUP': 0.35, 'DYNA': 0.75, 'CAR_CARRIER': 1.05}[s['truckType']] ?? 0.85;
     final cost = (60 + km * base).roundToDouble();
     final price = double.parse((cost / (1 - 0.12)).toStringAsFixed(3));
     final vat = double.parse((price * 0.05).toStringAsFixed(3));
@@ -113,11 +113,11 @@ class DemoBackend {
 
   void _seed() {
     // Needs the shipper now: a quote waiting for approval.
-    final q = _ship('WSL-1051', 'REQUESTED', 'Barka', 'Sohar', 'STEEL', 18, 'FLATBED_12M', _at(1, 7));
+    final q = _ship('RHL-1051', 'REQUESTED', 'Barka', 'Sohar', 'STEEL', 6, 'DYNA', _at(1, 7));
     q['quotes'].add(_quote(q));
     _event(q, 'QUOTED', DateTime.now().subtract(const Duration(minutes: 12)));
     // On the road: driver Yousuf's active job.
-    final m = _ship('WSL-1048', 'BOOKED', 'Barka', 'Sohar', 'STEEL', 18, 'FLATBED_12M', _at(0, 7), driver: _me);
+    final m = _ship('RHL-1048', 'BOOKED', 'Barka', 'Sohar', 'STEEL', 6, 'DYNA', _at(0, 7), driver: _me);
     m['quotes'].add(_quote(m, status: 'ACCEPTED'));
     for (final (st, h) in [('BOOKED', -20), ('ASSIGNED', -14), ('AT_PICKUP', -3), ('LOADED', -2), ('IN_TRANSIT', -1)]) {
       _event(m, st, DateTime.now().add(Duration(hours: h)));
@@ -126,22 +126,22 @@ class DemoBackend {
     m['lastLng'] = 57.32;
     m['lastLocationAt'] = _iso(DateTime.now().subtract(const Duration(minutes: 4)));
     // Waiting for a price.
-    final r = _ship('WSL-1053', 'REQUESTED', 'Muscat', 'Nizwa', 'PIPES', 10, 'RIGID_7T', _at(2, 9));
+    final r = _ship('RHL-1053', 'REQUESTED', 'Muscat', 'Nizwa', 'PIPES', 1.2, 'PICKUP', _at(2, 9));
     // History.
-    final d1 = _ship('WSL-1040', 'BOOKED', 'Barka', 'Sohar', 'STEEL', 18, 'FLATBED_12M', _at(-1, 7), driver: _me);
+    final d1 = _ship('RHL-1040', 'BOOKED', 'Barka', 'Sohar', 'STEEL', 6, 'DYNA', _at(-1, 7), driver: _me);
     _deliver(d1, _at(-1, 11, 30), paid: false, dueDays: 10);
-    final d2 = _ship('WSL-1036', 'BOOKED', 'Sohar', 'Muscat', 'BUILDING_MATERIALS', 22, 'TRAILER', _at(-4, 6), driver: _me);
+    final d2 = _ship('RHL-1036', 'BOOKED', 'Sohar', 'Muscat', 'VEHICLES', 12, 'CAR_CARRIER', _at(-4, 6), driver: _me);
     _deliver(d2, _at(-4, 10), paid: true);
-    final d3 = _ship('WSL-1033', 'BOOKED', 'Barka', 'Nizwa', 'PALLETISED', 12, 'FLATBED_12M', _at(-8, 8), driver: _otherDriver, plate: '7710 SB');
+    final d3 = _ship('RHL-1033', 'BOOKED', 'Barka', 'Nizwa', 'PALLETISED', 5, 'DYNA', _at(-8, 8), driver: _otherDriver, plate: '7710 SB');
     _deliver(d3, _at(-8, 12), paid: false, dueDays: 8);
-    final d4 = _ship('WSL-1030', 'BOOKED', 'Muscat', 'Barka', 'PIPES', 9, 'RIGID_7T', _at(-12, 9), driver: _otherDriver, plate: '7710 SB');
+    final d4 = _ship('RHL-1030', 'BOOKED', 'Muscat', 'Barka', 'PIPES', 1, 'PICKUP', _at(-12, 9), driver: _otherDriver, plate: '7710 SB');
     _deliver(d4, _at(-12, 11), paid: true);
     // An open offer for drivers (another shipper's load).
-    final o = _ship('WSL-1055', 'BOOKED', 'Barka', 'Nizwa', 'BUILDING_MATERIALS', 15, 'FLATBED_12M', _at(2, 7), shipper: _otherCo);
+    final o = _ship('RHL-1055', 'BOOKED', 'Barka', 'Nizwa', 'BUILDING_MATERIALS', 5, 'DYNA', _at(2, 7), shipper: _otherCo);
     o['quotes'].add(_quote(o, status: 'ACCEPTED'));
     _shipments.addAll([q, m, r, d1, d2, d3, d4, o]);
-    _notify('Quote ready', 'WSL-1051 Barka → Sohar is priced. Approve to book.', minutesAgo: 12);
-    _notify('On the way', 'WSL-1048 left Barka and is heading to Sohar.', minutesAgo: 60);
+    _notify('Quote ready', 'RHL-1051 Barka → Sohar is priced. Approve to book.', minutesAgo: 12);
+    _notify('On the way', 'RHL-1048 left Barka and is heading to Sohar.', minutesAgo: 60);
     // The pending request gets priced shortly after the demo opens.
     Timer(const Duration(seconds: 20), () => _priceIt(r));
   }
@@ -226,7 +226,7 @@ class DemoBackend {
           return {'status': 'SUCCEEDED'};
         }
         (inv['payments'] as List).add({'status': 'PENDING', 'method': 'bank_transfer'});
-        return {'status': 'PENDING', 'instructions': 'Transfer ${inv['total']} OMR to Rahela LLC, Bank Muscat, reference ${inv['number']}.'};
+        return {'status': 'PENDING', 'instructions': 'Transfer ${inv['total']} OMR to Rahelah LLC, Bank Muscat, reference ${inv['number']}.'};
       case 'shipments':
         return _shipper(m, s, b);
       case 'driver':
@@ -241,7 +241,7 @@ class DemoBackend {
     if (s.length == 1 && m == 'GET') return mine.map(_view).toList();
     if (s.length == 1 && m == 'POST') {
       final pickup = DateTime.parse(b['pickupAt']).toLocal();
-      final x = _ship('WSL-${_seq++}', 'REQUESTED', b['pickupCity'], b['dropCity'], b['cargoType'], (b['weightT'] as num).toDouble(), b['truckType'], pickup);
+      final x = _ship('RHL-${_seq++}', 'REQUESTED', b['pickupCity'], b['dropCity'], b['cargoType'], (b['weightT'] as num).toDouble(), b['truckType'], pickup);
       x['pickupAddress'] = b['pickupAddress'];
       x['dropAddress'] = b['dropAddress'];
       x['createdAt'] = _iso(DateTime.now());
@@ -348,9 +348,9 @@ class DemoBackend {
         return {'ok': true};
       case 'vehicles':
         return [
-          {'id': 'v1', 'plate': '4521 MA', 'truckType': 'FLATBED_12M'},
-          {'id': 'v2', 'plate': '3390 RA', 'truckType': 'TRAILER'},
-          {'id': 'v3', 'plate': '1188 KB', 'truckType': 'RIGID_7T'},
+          {'id': 'v1', 'plate': '4521 MA', 'truckType': 'DYNA'},
+          {'id': 'v2', 'plate': '3390 RA', 'truckType': 'CAR_CARRIER'},
+          {'id': 'v3', 'plate': '1188 KB', 'truckType': 'PICKUP'},
         ];
     }
     throw _Err(404, 'Not available in demo');

@@ -10,8 +10,8 @@ import '../theme.dart';
 /// and single-action notices. No status pills, no stacked cards.
 
 const calmGreen = Color(0xFF2FA36B);
-const calmCamelInk = Color(0xFFC27F2A);
-const calmFill = Color(0xFFEFEFF3); // neutral secondary button
+const calmCamelInk = Color(0xFF176B43);
+const calmFill = Color(0xFFEFF3F0); // neutral secondary button
 
 bool get _ar => L.isAr;
 
@@ -98,7 +98,7 @@ class Group extends StatelessWidget {
   final List<Widget> children;
   final Color color, divider;
   final EdgeInsets padding;
-  const Group({super.key, required this.children, this.color = Colors.white, this.divider = const Color(0xFFEDEDF1), this.padding = EdgeInsets.zero});
+  const Group({super.key, required this.children, this.color = Colors.white, this.divider = const Color(0xFFEDF1EE), this.padding = EdgeInsets.zero});
   @override
   Widget build(BuildContext context) => Container(
         padding: padding,
@@ -137,7 +137,7 @@ class Row2 extends StatelessWidget {
               const SizedBox(height: 2),
               Text(sentence, style: TextStyle(fontSize: 13.5, color: muted, height: 1.3)),
             ])),
-            if (trailing != null) Text(trailing!, style: TextStyle(fontSize: 14, color: ink)),
+            if (trailing != null) ...[const SizedBox(width: 12), Text(trailing!, style: TextStyle(fontSize: 14, color: ink))],
             ?trailingWidget,
           ]),
         ),
@@ -171,7 +171,7 @@ class FocusBlock extends StatelessWidget {
   final Color color, leadColor, divider, secondaryFill, secondaryInk, primaryFill, primaryInk;
   const FocusBlock({super.key, required this.lead, this.leadTail, required this.rows, this.secondary, this.primary,
       this.onSecondary, this.onPrimary, this.color = Colors.white, this.leadColor = calmCamelInk,
-      this.divider = const Color(0xFFEDEDF1), this.secondaryFill = calmFill, this.secondaryInk = W.ink,
+      this.divider = const Color(0xFFEDF1EE), this.secondaryFill = calmFill, this.secondaryInk = W.ink,
       this.primaryFill = W.navy, this.primaryInk = Colors.white});
   @override
   Widget build(BuildContext context) => Container(

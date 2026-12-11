@@ -2,6 +2,17 @@ import 'package:flutter/widgets.dart';
 
 /// Lightweight English/Arabic strings. Add keys here as screens grow.
 const _ar = <String, String>{
+  'Car carrier': 'ناقلة سيارات',
+  'Dyna': 'دينا',
+  'up to 1.5 t': 'حتى 1.5 طن',
+  'up to 7 t': 'حتى 7 طن',
+  'up to 20 t': 'حتى 20 طن',
+  'Steel': 'حديد',
+  'Building materials': 'مواد بناء',
+  'Pipes': 'أنابيب',
+  'Palletised goods': 'بضائع على منصات',
+  'Vehicles': 'سيارات',
+  'Other': 'أخرى',
   'or': 'أو',
   'Try the demo': 'جرّب النسخة التجريبية',
   'Sample data that runs on this phone. No account needed.': 'بيانات نموذجية تعمل على هاتفك. بدون حساب.',

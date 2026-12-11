@@ -51,9 +51,9 @@ class _JobScreenState extends State<JobScreen> {
     return _s!.status == 'ASSIGNED' ? 0 : i + 1;
   }
 
-  static const _panel = Color(0xFF232859);
-  static const _rule = Color(0xFF30366B);
-  static const _soft = Color(0xFFA9ACCB);
+  static const _panel = Color(0xFF17573F);
+  static const _rule = Color(0xFF23684D);
+  static const _soft = Color(0xFFA8C4B5);
 
   @override
   Widget build(BuildContext context) {
@@ -125,13 +125,13 @@ class _JobScreenState extends State<JobScreen> {
         const SizedBox(height: 12),
         Wrap(spacing: 8, runSpacing: 8, children: [
           for (var i = 0; i < _photos.length; i++)
-            Container(width: 72, height: 72, decoration: BoxDecoration(color: const Color(0xFF30366B), borderRadius: BorderRadius.circular(10)),
+            Container(width: 72, height: 72, decoration: BoxDecoration(color: const Color(0xFF23684D), borderRadius: BorderRadius.circular(10)),
                 child: const Icon(Icons.check, color: W.amber)),
           InkWell(
             onTap: _busy ? null : _takePhoto,
             child: Container(width: 72, height: 72,
-                decoration: BoxDecoration(border: Border.all(color: const Color(0xFF4A5090), width: 1.5), borderRadius: BorderRadius.circular(10)),
-                child: const Icon(Icons.add_a_photo_outlined, color: Color(0xFFA9ACCB))),
+                decoration: BoxDecoration(border: Border.all(color: const Color(0xFF2F7A5A), width: 1.5), borderRadius: BorderRadius.circular(10)),
+                child: const Icon(Icons.add_a_photo_outlined, color: Color(0xFFA8C4B5))),
           ),
         ]),
       ];

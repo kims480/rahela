@@ -14,7 +14,7 @@ export default function Drivers() {
     try { await api('/carrier/drivers', { method: 'POST', body: { name: f.name, phone: `+968${f.phone.replace(/\D/g, '')}` } }); setF({ name: '', phone: '' }); load(); } catch (e: any) { setErr(e.message); }
   };
   return (
-    <Shell area="carrier" title="Drivers" sub="Drivers sign in to the Wasl mobile app with their own number.">
+    <Shell area="carrier" title="Drivers" sub="Drivers sign in to the Rahelah mobile app with their own number.">
       <div className="row">
         <section className="card grow"><div className="scroll"><table>
           <thead><tr><th>Name</th><th>Mobile</th><th>Jobs</th><th>Licence</th><th>Status</th><th /></tr></thead>

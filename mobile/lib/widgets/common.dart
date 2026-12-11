@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 
 import '../api/api_client.dart';
 import '../api/models.dart';
+import '../i18n.dart';
 import '../theme.dart';
 
 String omr(double v) => 'OMR ${NumberFormat('#,##0.000').format(v)}';
@@ -18,7 +19,7 @@ class BrandMark extends StatelessWidget {
         ClipRRect(borderRadius: BorderRadius.circular(9), child: Image.asset('assets/brand/logo.png', width: 34, height: 34)),
         const SizedBox(width: 9),
         Text.rich(TextSpan(children: [
-          TextSpan(text: 'Rahela', style: TextStyle(color: color)),
+          TextSpan(text: 'Rahelah', style: TextStyle(color: color)),
           const TextSpan(text: '.', style: TextStyle(color: W.amber)),
           if (suffix.isNotEmpty) TextSpan(text: ' $suffix', style: TextStyle(color: color.withValues(alpha: .7), fontWeight: FontWeight.w500)),
         ]), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700, letterSpacing: -.2)),
@@ -192,7 +193,7 @@ class TruckCard extends StatelessWidget {
   final VoidCallback onTap;
   const TruckCard({super.key, required this.type, required this.selected, required this.onTap});
 
-  static const _icon = {'RIGID_7T': 22.0, 'FLATBED_12M': 28.0, 'TRAILER': 34.0};
+  static const _icon = {'PICKUP': Icons.airport_shuttle_rounded, 'CAR_CARRIER': Icons.emoji_transportation_rounded, 'DYNA': Icons.local_shipping_rounded};
 
   @override
   Widget build(BuildContext context) => Stack(clipBehavior: Clip.none, children: [
@@ -207,11 +208,11 @@ class TruckCard extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(12, 14, 12, 12),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 SizedBox(height: 36, child: Align(alignment: AlignmentDirectional.bottomStart,
-                    child: Icon(Icons.local_shipping_rounded, size: _icon[type] ?? 28, color: selected ? W.navy : const Color(0xFFA9ACBD)))),
+                    child: Icon(_icon[type] ?? Icons.local_shipping_rounded, size: 30, color: selected ? W.navy : const Color(0xFFA9B5AE)))),
                 const SizedBox(height: 8),
-                Text(truckLabels[type] ?? type, maxLines: 1, overflow: TextOverflow.ellipsis,
+                Text(t(truckLabels[type] ?? type), maxLines: 1, overflow: TextOverflow.ellipsis,
                     style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: selected ? W.navy : W.ink)),
-                Text(truckCaps[type] ?? '', style: const TextStyle(fontSize: 11, color: W.muted)),
+                Text(t(truckCaps[type] ?? ''), style: const TextStyle(fontSize: 11, color: W.muted)),
               ]),
             ),
           ),

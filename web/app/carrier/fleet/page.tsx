@@ -7,7 +7,7 @@ const V: Record<string, [string, string]> = { PENDING: ['Pending review', 'warn'
 
 export default function Fleet() {
   const [rows, setRows] = useState<any[]>([]);
-  const [f, setF] = useState({ truckType: 'FLATBED_12M', plate: '', capacityT: '25' });
+  const [f, setF] = useState({ truckType: 'DYNA', plate: '', capacityT: '7' });
   const [err, setErr] = useState<string | null>(null);
   const load = () => api('/carrier/vehicles').then(setRows);
   useEffect(() => { load(); }, []);

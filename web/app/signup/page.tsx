@@ -32,7 +32,7 @@ function SignupForm() {
 
   return (
     <form className="box" onSubmit={submit} style={{ width: 'min(460px, 92vw)' }}>
-      <Link href="/" className="display" style={{ fontSize: 22, color: 'var(--ink)' }}>wasl<span style={{ color: 'var(--amber)' }}>.</span></Link>
+      <Link href="/" className="display" style={{ fontSize: 22, color: 'var(--ink)' }}>Rahelah<span style={{ color: 'var(--amber)' }}>.</span></Link>
       <h2 style={{ fontSize: 22 }}>Create a business account</h2>
       <div className="seg" style={{ gridTemplateColumns: '1fr 1fr' }} role="radiogroup" aria-label="Account type">
         <button type="button" role="radio" aria-checked={type === 'SHIPPER'} className={type === 'SHIPPER' ? 'on' : ''} onClick={() => setType('SHIPPER')} disabled={otp.sent}>I ship goods</button>

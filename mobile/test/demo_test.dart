@@ -14,7 +14,7 @@ void main() {
     expect(booked.status, 'BOOKED');
     final created = await api.createShipment({
       'pickupAddress': 'Plot 1', 'pickupCity': 'Muscat', 'dropAddress': 'Gate 2', 'dropCity': 'Sohar',
-      'cargoType': 'STEEL', 'weightT': 12.0, 'truckType': 'TRAILER', 'pickupAt': DateTime.now().add(const Duration(days: 1)).toUtc().toIso8601String(), 'photoUrls': [],
+      'cargoType': 'STEEL', 'weightT': 12.0, 'truckType': 'CAR_CARRIER', 'pickupAt': DateTime.now().add(const Duration(days: 1)).toUtc().toIso8601String(), 'photoUrls': [],
     });
     expect(created.status, 'REQUESTED');
     final inv = await api.invoices();

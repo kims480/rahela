@@ -27,9 +27,9 @@ export default function RouteMap({ shipments, height = 320 }: { shipments: MapSh
       for (const s of shipments) {
         const a: [number, number] = s.pickupLat && s.pickupLng ? [s.pickupLat, s.pickupLng] : CITY[s.pickupCity] ?? CITY.Other;
         const b: [number, number] = s.dropLat && s.dropLng ? [s.dropLat, s.dropLng] : CITY[s.dropCity] ?? CITY.Other;
-        L.polyline([a, b], { color: '#0E3B53', weight: 3, opacity: 0.5, dashArray: '6 6' }).addTo(map);
-        L.marker(a, { icon: dot('#0E3B53') }).addTo(map).bindTooltip(`${s.ref} pickup · ${s.pickupCity}`);
-        L.marker(b, { icon: dot('#F2A541') }).addTo(map).bindTooltip(`${s.ref} drop-off · ${s.dropCity}`);
+        L.polyline([a, b], { color: '#176B43', weight: 3, opacity: 0.5, dashArray: '6 6' }).addTo(map);
+        L.marker(a, { icon: dot('#176B43') }).addTo(map).bindTooltip(`${s.ref} pickup · ${s.pickupCity}`);
+        L.marker(b, { icon: dot('#3FB97A') }).addTo(map).bindTooltip(`${s.ref} drop-off · ${s.dropCity}`);
         pts.push(a, b);
         if (s.lastLat && s.lastLng) {
           L.marker([s.lastLat, s.lastLng], { icon: dot('#1A4E8C', 16) }).addTo(map)

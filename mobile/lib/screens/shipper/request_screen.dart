@@ -23,7 +23,7 @@ const cities = {
 
 class RequestScreen extends StatefulWidget {
   final String pickupCity, dropCity, truck;
-  const RequestScreen({super.key, this.pickupCity = 'Barka', this.dropCity = 'Sohar', this.truck = 'FLATBED_12M'});
+  const RequestScreen({super.key, this.pickupCity = 'Barka', this.dropCity = 'Sohar', this.truck = 'DYNA'});
   @override
   State<RequestScreen> createState() => _RequestScreenState();
 }
@@ -32,7 +32,7 @@ class _RequestScreenState extends State<RequestScreen> {
   final _form = GlobalKey<FormState>();
   final _pickupAddr = TextEditingController();
   final _dropAddr = TextEditingController();
-  final _weight = TextEditingController(text: '18');
+  final _weight = TextEditingController(text: '5');
   final _notes = TextEditingController();
   late String _pickupCity = widget.pickupCity, _dropCity = widget.dropCity, _truck = widget.truck;
   String _cargo = 'STEEL';
@@ -78,7 +78,7 @@ class _RequestScreenState extends State<RequestScreen> {
           Wrap(spacing: 8, runSpacing: 8, children: [
             for (final e in cargoLabels.entries)
               ChoiceChip(
-                label: Text(e.value),
+                label: Text(t(e.value)),
                 selected: _cargo == e.key,
                 onSelected: (_) => setState(() => _cargo = e.key),
                 selectedColor: W.navy,
@@ -106,7 +106,9 @@ class _RequestScreenState extends State<RequestScreen> {
                       filled: false, suffixText: 't'),
                   validator: (v) {
                     final w = double.tryParse(v ?? '');
-                    return w == null || w <= 0 || w > 40 ? '0.1 – 40 t' : null;
+                    if (w == null || w <= 0) return '> 0 t';
+                    final max = truckMaxT[_truck] ?? 40;
+                    return w > max ? (L.isAr ? 'الحد $max طن' : 'Max $max t') : null;
                   })),
               ]),
             ),
@@ -129,7 +131,7 @@ class _RequestScreenState extends State<RequestScreen> {
       bottomNavigationBar: SafeArea(
         child: Container(
           padding: const EdgeInsets.fromLTRB(20, 12, 16, 12),
-          decoration: const BoxDecoration(color: Colors.white, border: Border(top: BorderSide(color: Color(0xFFEDEDF1)))),
+          decoration: const BoxDecoration(color: Colors.white, border: Border(top: BorderSide(color: Color(0xFFEDF1EE)))),
           child: Row(children: [
             Expanded(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(t('Fixed price'), style: const TextStyle(fontSize: 12.5, color: W.muted)),

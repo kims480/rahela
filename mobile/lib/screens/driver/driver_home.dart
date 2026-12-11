@@ -38,9 +38,9 @@ class _DriverHomeState extends State<DriverHome> {
     }
   }
 
-  static const _panel = Color(0xFF232859);
-  static const _rule = Color(0xFF30366B);
-  static const _soft = Color(0xFFA9ACCB);
+  static const _panel = Color(0xFF17573F);
+  static const _rule = Color(0xFF23684D);
+  static const _soft = Color(0xFFA8C4B5);
 
   static const _nextLabel = {
     'ASSIGNED': 'Head to pickup',
@@ -174,7 +174,7 @@ class _DriverHomeState extends State<DriverHome> {
               context: context,
               builder: (c) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
                 ListTile(title: Text(t('Which truck?'), style: const TextStyle(fontWeight: FontWeight.w700))),
-                for (final v in vehicles) ListTile(title: Text(v.plate), subtitle: Text(truckLabels[v.truckType]!), onTap: () => Navigator.pop(c, v)),
+                for (final v in vehicles) ListTile(title: Text(v.plate), subtitle: Text(t(truckLabels[v.truckType] ?? v.truckType)), onTap: () => Navigator.pop(c, v)),
               ])),
             );
       if (v == null) return;

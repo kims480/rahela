@@ -57,8 +57,8 @@ describe('platform features (e2e)', () => {
 
   it('carrier admin manages fleet, drivers and documents', async () => {
     const plate = `T${rnd().slice(0, 4)} MS`;
-    const v = await request(http).post('/api/v1/carrier/vehicles').set(as('carrier')).send({ truckType: 'TRAILER', plate, capacityT: 30 }).expect(201);
-    await request(http).post('/api/v1/carrier/vehicles').set(as('carrier')).send({ truckType: 'TRAILER', plate, capacityT: 30 }).expect(400);
+    const v = await request(http).post('/api/v1/carrier/vehicles').set(as('carrier')).send({ truckType: 'CAR_CARRIER', plate, capacityT: 20 }).expect(201);
+    await request(http).post('/api/v1/carrier/vehicles').set(as('carrier')).send({ truckType: 'CAR_CARRIER', plate, capacityT: 20 }).expect(400);
     await request(http).patch(`/api/v1/carrier/vehicles/${v.body.id}`).set(as('carrier')).send({ active: false }).expect(200);
     const d = await request(http).post('/api/v1/carrier/drivers').set(as('carrier')).send({ name: 'New Driver', phone: `+968${rnd()}` }).expect(201);
     expect(d.body.role).toBe('DRIVER');
@@ -74,8 +74,12 @@ describe('platform features (e2e)', () => {
 
   it('notifies, tracks location, rates and takes payment through the booking', async () => {
     const pickupAt = new Date(Date.now() + 86_400_000).toISOString();
+    // PRD FR-015: weight must fit the vehicle category.
+    await request(http).post('/api/v1/shipments').set(as('shipper')).send({
+      pickupAddress: 'Plot 1', pickupCity: 'Barka', dropAddress: 'Gate 3', dropCity: 'Sohar', cargoType: 'STEEL', weightT: 5, truckType: 'PICKUP', pickupAt,
+    }).expect(400);
     const s = (await request(http).post('/api/v1/shipments').set(as('shipper')).send({
-      pickupAddress: 'Plot 1', pickupCity: 'Barka', dropAddress: 'Gate 3', dropCity: 'Sohar', cargoType: 'STEEL', weightT: 10, truckType: 'FLATBED_12M', pickupAt,
+      pickupAddress: 'Plot 1', pickupCity: 'Barka', dropAddress: 'Gate 3', dropCity: 'Sohar', cargoType: 'STEEL', weightT: 5, truckType: 'DYNA', pickupAt,
     }).expect(201)).body;
     const hajar = await prisma.company.findFirstOrThrow({ where: { name: 'Al Hajar Transport' } });
     await request(http).post(`/api/v1/ops/shipments/${s.id}/quote`).set(as('dispatcher')).send({
@@ -92,7 +96,7 @@ describe('platform features (e2e)', () => {
     // Carrier admin assigns through the portal.
     const drivers = (await request(http).get('/api/v1/carrier/drivers').set(as('carrier'))).body;
     const saif = drivers.find((d: any) => d.phone === '+96890000020');
-    const flat = (await request(http).get('/api/v1/carrier/vehicles').set(as('carrier'))).body.find((v: any) => v.truckType === 'FLATBED_12M' && v.active);
+    const flat = (await request(http).get('/api/v1/carrier/vehicles').set(as('carrier'))).body.find((v: any) => v.truckType === 'DYNA' && v.active);
     await request(http).post(`/api/v1/carrier/jobs/${s.id}/assign`).set(as('carrier')).send({ driverId: saif.id, vehicleId: flat.id }).expect(201);
 
     await request(http).post('/api/v1/driver/location').set(as('driver')).send({ lat: 10, lng: 57 }).expect(400); // outside Oman
