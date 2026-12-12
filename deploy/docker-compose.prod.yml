@@ -1,6 +1,6 @@
 # Production stack for rahela.dandywaves.com (Hostinger VPS).
 #
-#   Internet -> Caddy (HTTPS, load balancer)
+#   Internet -> shared Caddy in /opt/proxy (HTTPS, load balancer; site config: deploy/rahela.caddy)
 #                 /api/*, /uploads/*  -> api   x2  (NestJS)  -> db (PostgreSQL primary) -> db-replica (hot standby)
 #                 everything else     -> web   x2  (Next.js)         redis (cache, queue, pub/sub) -> redis-replica
 #   Backups:  db-backup (daily/weekly/monthly SQL dumps)  +  files-backup (uploads and dumps, nightly, optional S3/R2 copy)
@@ -118,16 +118,6 @@ services:
     labels: { autoheal: "true" }
     depends_on: [api]
 
-  caddy:
-    image: caddy:2
-    restart: unless-stopped
-    environment: { DOMAIN: "${DOMAIN}" }
-    ports: ["80:80", "443:443"]
-    volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
-      - caddy_data:/data
-      - caddy_config:/config
-    depends_on: [api, web]
 
   # Logical backups: daily dump kept 7 days, weekly kept 4 weeks, monthly kept 6 months.
   db-backup:
@@ -185,5 +175,3 @@ volumes:
   uploads:
   dbbackups:
   filebackups:
-  caddy_data:
-  caddy_config:
