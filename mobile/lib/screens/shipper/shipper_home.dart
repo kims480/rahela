@@ -8,6 +8,7 @@ import '../../session.dart';
 import '../../theme.dart';
 import '../../widgets/calm.dart';
 import '../../widgets/common.dart';
+import '../../widgets/dash.dart';
 import '../notifications_screen.dart';
 import '../common/account_tab.dart';
 import 'request_screen.dart';
@@ -22,41 +23,21 @@ class ShipperHome extends StatefulWidget {
 }
 
 class _ShipperHomeState extends State<ShipperHome> {
-  int _tab = 0;
-  int _v = 0;
-
   @override
-  Widget build(BuildContext context) {
-    final pages = [
-      _Today(key: ValueKey('today$_v'), onNew: _newRequest, onInvoices: () => setState(() => _tab = 2)),
-      _Shipments(key: ValueKey('list$_v')),
-      _Invoices(key: ValueKey('inv$_v')),
-      const AccountTab(),
-    ];
-    return Scaffold(
-      body: SafeArea(bottom: false, child: IndexedStack(index: _tab, children: pages)),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _tab,
-        height: 68,
-        backgroundColor: W.card,
-        surfaceTintColor: W.card,
-        indicatorColor: W.navySoft,
-        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-        onDestinationSelected: (i) => setState(() => _tab = i),
-        destinations: [
-          NavigationDestination(icon: const Icon(Icons.today_outlined), selectedIcon: Icon(Icons.today, color: W.navy), label: t('Today')),
-          NavigationDestination(icon: const Icon(Icons.local_shipping_outlined), selectedIcon: Icon(Icons.local_shipping, color: W.navy), label: t('Shipments')),
-          NavigationDestination(icon: const Icon(Icons.receipt_long_outlined), selectedIcon: Icon(Icons.receipt_long, color: W.navy), label: t('Invoices')),
-          NavigationDestination(icon: const Icon(Icons.person_outline), selectedIcon: Icon(Icons.person, color: W.navy), label: t('Account')),
+  Widget build(BuildContext context) => RoleShell(
+        onCenter: (_) => _newRequest(),
+        centerLabel: t('Request a truck'),
+        tabs: [
+          (Icons.home_outlined, Icons.home_rounded, 'Home', (k) => _Today(key: k, onNew: _newRequest)),
+          (Icons.local_shipping_outlined, Icons.local_shipping, 'Shipments', (k) => _Shipments(key: k)),
+          (Icons.receipt_long_outlined, Icons.receipt_long, 'Invoices', (k) => _Invoices(key: k)),
+          (Icons.person_outline, Icons.person, 'Account', (k) => AccountTab(key: k, roleLabel: 'Shipper')),
         ],
-      ),
-    );
-  }
+      );
 
   Future<void> _newRequest() async {
     final created = await Navigator.push<Shipment>(context, MaterialPageRoute(builder: (_) => const RequestScreen()));
     if (created != null && mounted) {
-      setState(() => _v++);
       Navigator.push(context, MaterialPageRoute(builder: (_) => ShipmentScreen(id: created.id)));
     }
   }
@@ -76,8 +57,8 @@ IconData glyphFor(Shipment s) => switch (s.status) {
 
 /// TODAY: date + title, quiet confirmations, the one thing that needs you, then "Later".
 class _Today extends StatefulWidget {
-  final VoidCallback onNew, onInvoices;
-  const _Today({super.key, required this.onNew, required this.onInvoices});
+  final VoidCallback onNew;
+  const _Today({super.key, required this.onNew});
   @override
   State<_Today> createState() => _TodayState();
 }
@@ -112,7 +93,6 @@ class _TodayState extends State<_Today> {
           ..sort((a, b) => (a.pickupAt ?? DateTime(2100)).compareTo(b.pickupAt ?? DateTime(2100)));
         final quoted = open.where((s) => s.status == 'QUOTED' && s.openQuote != null).toList();
         final moving = open.where((s) => s.isActive).toList();
-        final later = open.where((s) => !quoted.contains(s) && !moving.contains(s)).toList();
         final recentDone = list.where((s) {
           if (s.status != 'DELIVERED') return false;
           final at = DateTime.tryParse('${s.pod?['createdAt'] ?? s.raw['updatedAt']}');
@@ -121,54 +101,62 @@ class _TodayState extends State<_Today> {
         final unpaid = invoices.where((i) => i['status'] != 'PAID' && !((i['payments'] as List?) ?? []).any((p) => p['status'] == 'PENDING')).toList()
           ..sort((a, b) => '${a['dueDate']}'.compareTo('${b['dueDate']}'));
 
-        return RefreshIndicator(
+        final session = context.read<Session>();
+        final thisMonth = list.where((s) => s.pickupAt != null && s.pickupAt!.year == now.year && s.pickupAt!.month == now.month && s.status != 'CANCELLED').toList();
+        final spend = thisMonth.fold<double>(0, (a, s) => a + (s.invoiceTotal ?? 0));
+        final owed = unpaid.fold<double>(0, (a, i) => a + num0(i['total']));
+        final recent = list.where((s) => s.status != 'CANCELLED').toList()
+          ..sort((a, b) => '${b.raw['updatedAt']}'.compareTo('${a.raw['updatedAt']}'));
+        void go(Shipment s) => openShipment(context, s, () => setState(() => _v++));
+        void goTo(int i) => ShellScope.goTo(context, i);
+        return DashPage(
           onRefresh: reload,
-          child: ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 28), children: [
-            CalmHeader(overline: context.read<Session>().isDemo ? '${t('Demo')} · ${dateTitle()}' : dateTitle(), title: t('Today'), actions: [
-              HeaderIcon(Icons.add_rounded, onTap: widget.onNew),
-              NotificationBell(color: W.navy),
-            ]),
-            for (final s in recentDone)
-              QuietLine(lx('${s.route} delivered ${whenInSentence(DateTime.tryParse('${s.pod?['createdAt'] ?? s.raw['updatedAt']}'))}', 'تم تسليم ${s.route} ${whenInSentence(DateTime.tryParse('${s.pod?['createdAt'] ?? s.raw['updatedAt']}'))}', '${s.route} ڈیلیور ہوا ${whenInSentence(DateTime.tryParse('${s.pod?['createdAt'] ?? s.raw['updatedAt']}'))}')),
-            if (recentDone.isNotEmpty) const SizedBox(height: 10),
-
-            // The one focal block.
-            if (quoted.isNotEmpty)
-              _quoteFocus(quoted, api)
-            else if (moving.isNotEmpty)
-              _movingFocus(moving.first)
-            else
-              _emptyFocus(),
-
-            if (moving.isNotEmpty && quoted.isNotEmpty) ...[
-              const SizedBox(height: 12),
-              Group(children: [
-                for (final s in moving)
-                  Row2(icon: Icons.local_shipping_outlined, iconColor: W.navy, title: s.route, sentence: shipmentSentence(s),
-                      onTap: () => openShipment(context, s, () => setState(() => _v++))),
-              ]),
+          hero: DashHero(
+            name: session.name,
+            role: session.companyName.isEmpty ? t('Shipper') : session.companyName,
+            roleIcon: Icons.apartment_rounded,
+            demo: session.isDemo,
+            bell: const NotificationBell(),
+            kpis: [
+              Kpi(Icons.local_shipping_outlined, '${moving.length}', t('On the road'), onTap: moving.isEmpty ? null : () => go(moving.first)),
+              Kpi(Icons.task_alt_rounded, '${quoted.length}', t('Quotes to approve'), accent: quoted.isNotEmpty, onTap: quoted.isEmpty ? null : () => go(quoted.first)),
+              Kpi(Icons.request_quote_outlined, '${open.where((s) => s.status == 'REQUESTED').length}', t('Being priced'), onTap: () => goTo(1)),
+              Kpi(Icons.verified_outlined, '${thisMonth.where((s) => s.status == 'DELIVERED').length}', t('Delivered this month'), onTap: () => goTo(1)),
             ],
-
+          ),
+          children: [
+            QuickActions([
+              QuickAction(Icons.add_road_rounded, t('Request a truck'), widget.onNew, primary: true),
+              QuickAction(Icons.calculate_outlined, t('Get a quote'), widget.onNew),
+              QuickAction(Icons.share_location_outlined, t('Track shipment'), () => moving.isEmpty ? goTo(1) : go(moving.first)),
+              QuickAction(Icons.receipt_long_outlined, t('Invoices & POD'), () => goTo(2), badge: unpaid.length),
+            ]),
+            for (final s in recentDone) ...[const SizedBox(height: 10),
+              QuietLine(lx('${s.route} delivered ${whenInSentence(DateTime.tryParse('${s.pod?['createdAt'] ?? s.raw['updatedAt']}'))}', 'تم تسليم ${s.route} ${whenInSentence(DateTime.tryParse('${s.pod?['createdAt'] ?? s.raw['updatedAt']}'))}', '${s.route} ڈیلیور ہوا ${whenInSentence(DateTime.tryParse('${s.pod?['createdAt'] ?? s.raw['updatedAt']}'))}'))],
+            if (quoted.isNotEmpty) ...[const SizedBox(height: 16), _quoteFocus(quoted, api)],
+            const SizedBox(height: 16),
+            LiveShipmentsCard(title: t('Your loads on the road'), live: moving, onOpen: go),
             if (unpaid.isNotEmpty) ...[
-              const SizedBox(height: 12),
+              const SizedBox(height: 16),
               Notice(
                 icon: Icons.receipt_long_outlined,
                 title: lx('Invoice due ${_due(unpaid.first)}', 'فاتورة مستحقة ${_due(unpaid.first)}', 'انوائس واجب الادا ${_due(unpaid.first)}'),
                 sentence: '${omr(double.parse('${unpaid.first['total']}'))}${unpaid.length > 1 ? (lx(' · ${unpaid.length - 1} more open', ' · و${unpaid.length - 1} أخرى', ' · ${unpaid.length - 1} مزید کھلی')) : ''}',
                 action: t('Pay'),
-                onAction: widget.onInvoices,
+                onAction: () => goTo(2),
               ),
             ],
-
-            if (later.isNotEmpty) ...[
-              SectionTitle(t('Later')),
-              Group(children: [
-                for (final s in later)
-                  Row2(icon: glyphFor(s), title: s.route, sentence: shipmentSentence(s), trailing: whenLabel(s.pickupAt),
-                      onTap: () => openShipment(context, s, () => setState(() => _v++))),
-              ]),
-            ],
-          ]),
+            DashSection(t('Recent shipments'), onAll: () => goTo(1)),
+            if (recent.isEmpty) _emptyFocus(),
+            for (final s in recent.take(3)) ShipmentRow(s, onTap: () => go(s)),
+            const SizedBox(height: 8),
+            MonthCard(title: t('This month'), stats: [
+              MonthStat(t('Loads booked'), '${thisMonth.length}'),
+              MonthStat(t('Delivered'), '${thisMonth.where((s) => s.status == 'DELIVERED').length}'),
+              MonthStat(t('Spend'), omr(spend)),
+              MonthStat(t('Open invoices'), omr(owed)),
+            ]),
+          ],
         );
       },
     );
@@ -197,17 +185,6 @@ class _TodayState extends State<_Today> {
       onPrimary: _busy ? null : () => _act(() => api.acceptQuote(s.id), t('Booked. We are assigning a verified truck.')),
     );
   }
-
-  Widget _movingFocus(Shipment s) => FocusBlock(
-        lead: t('On the road'),
-        leadTail: s.plate,
-        rows: [
-          Row2(icon: Icons.local_shipping_outlined, iconColor: W.navy, title: s.route, sentence: shipmentSentence(s),
-              onTap: () => openShipment(context, s, () => setState(() => _v++))),
-        ],
-        primary: t('Track'),
-        onPrimary: () => openShipment(context, s, () => setState(() => _v++)),
-      );
 
   Widget _emptyFocus() => FocusBlock(
         lead: t('Nothing needs you'),

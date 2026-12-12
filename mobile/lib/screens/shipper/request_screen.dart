@@ -8,7 +8,7 @@ import '../../session.dart';
 import '../../theme.dart';
 import '../../widgets/calm.dart';
 import '../../widgets/common.dart';
-import '../../widgets/route_map.dart';
+import '../../widgets/dash.dart';
 import '../../widgets/transport_doc.dart';
 
 /// Cities with their service level, per the strategy's geographic rule.
@@ -48,11 +48,11 @@ class _RequestScreenState extends State<RequestScreen> {
     final api = context.read<Session>().api;
     final service = cities[_dropCity]!;
     return Scaffold(
-      appBar: AppBar(backgroundColor: W.bg, surfaceTintColor: W.bg, title: Text(t('Book a truck'))),
+      appBar: AppBar(title: Text(t('Book a truck'))),
       body: Form(
         key: _form,
         child: ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 24), children: [
-          ClipRRect(borderRadius: BorderRadius.circular(22), child: SizedBox(height: 170, child: CorridorMap(from: _pickupCity, to: _dropCity, compact: true))),
+          ClipRRect(borderRadius: BorderRadius.circular(22), child: SizedBox(height: 170, child: SchematicMap.route(_pickupCity, _dropCity))),
           const SizedBox(height: 18),
           Padding(padding: const EdgeInsets.symmetric(horizontal: 4),
               child: Text(t('Where is your next load going?'), style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700, letterSpacing: -.4))),

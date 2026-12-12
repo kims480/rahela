@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:intl/intl.dart';
+import 'package:intl/intl.dart' hide TextDirection;
 import 'package:provider/provider.dart';
 
 import '../../api/models.dart';
@@ -9,6 +9,7 @@ import '../../session.dart';
 import '../../theme.dart';
 import '../../widgets/calm.dart';
 import '../../widgets/common.dart';
+import '../../widgets/dash.dart';
 import '../common/account_tab.dart';
 import '../notifications_screen.dart';
 
@@ -16,13 +17,29 @@ import '../notifications_screen.dart';
 class CarrierHome extends StatelessWidget {
   const CarrierHome({super.key});
   @override
-  Widget build(BuildContext context) => RoleShell(tabs: [
-        (Icons.today_outlined, Icons.today, 'Today', (k) => _Today(key: k)),
-        (Icons.work_outline, Icons.work, 'Jobs', (k) => _Jobs(key: k)),
-        (Icons.airport_shuttle_outlined, Icons.airport_shuttle, 'Fleet', (k) => _Fleet(key: k)),
-        (Icons.description_outlined, Icons.description, 'Documents', (k) => _Documents(key: k)),
-        (Icons.person_outline, Icons.person, 'Account', (k) => AccountTab(key: k, roleLabel: 'Carrier admin')),
-      ]);
+  Widget build(BuildContext context) => RoleShell(
+        onCenter: (c) => showActionSheet(c, t('Quick actions'), [
+          QuickAction(Icons.assignment_ind_outlined, t('Assign a driver to a job'), () => ShellScope.goTo(c, 1)),
+          QuickAction(Icons.local_shipping_outlined, t('Add a truck or driver'), () => ShellScope.goTo(c, 2)),
+          QuickAction(Icons.upload_file_outlined, t('Upload a document'), () => _openDocuments(c)),
+        ]),
+        centerLabel: t('Quick actions'),
+        tabs: [
+          (Icons.home_outlined, Icons.home_rounded, 'Home', (k) => _Today(key: k)),
+          (Icons.work_outline, Icons.work, 'Jobs', (k) => _Jobs(key: k)),
+          (Icons.local_shipping_outlined, Icons.local_shipping, 'Fleet', (k) => _Fleet(key: k)),
+          (Icons.person_outline, Icons.person, 'Account', (k) => AccountTab(key: k, roleLabel: 'Carrier admin')),
+        ],
+      );
+}
+
+void _openDocuments(BuildContext context) => Navigator.push(context, MaterialPageRoute(
+    builder: (_) => Scaffold(appBar: AppBar(title: Text(t('Documents'))), body: const _Documents())));
+
+class _TodayData {
+  final Map<String, dynamic> o;
+  final List<dynamic> payouts, vehicles, drivers, docs, active;
+  _TodayData(this.o, this.payouts, this.vehicles, this.drivers, this.docs, this.active);
 }
 
 const docLabels = {
@@ -32,65 +49,211 @@ const docLabels = {
 
 class _Today extends StatelessWidget {
   const _Today({super.key});
+
+  Future<_TodayData> _load(BuildContext context) async {
+    final api = context.read<Session>().api;
+    return _TodayData(await api.map('/carrier/overview'), await api.list('/carrier/payouts'), await api.list('/carrier/vehicles'),
+        await api.list('/carrier/drivers'), await api.list('/carrier/documents'), await api.list('/carrier/jobs?view=active'));
+  }
+
   @override
   Widget build(BuildContext context) {
-    final api = context.read<Session>().api;
-    return Loader<(Map<String, dynamic>, List<dynamic>)>(
-      load: () async => (await api.map('/carrier/overview'), await api.list('/carrier/payouts')),
+    final session = context.read<Session>();
+    return Loader<_TodayData>(
+      load: () => _load(context),
       builder: (context, d, reload) {
-        final (o, payouts) = d;
+        final o = d.o;
         final co = Map<String, dynamic>.from(o['company'] ?? {});
-        final lic = parseDate(co['licenseExpiry']);
-        final licDays = lic?.difference(DateTime.now()).inDays;
         final offers = o['offers'] as int? ?? 0;
-        return RefreshIndicator(
+        final active = d.active.map((j) => Shipment(Map<String, dynamic>.from(j))).toList();
+        final busyPlates = active.map((s) => s.plate).whereType<String>().toSet();
+        final busyDrivers = active.map((s) => s.driverName).whereType<String>().toSet();
+        final now = DateTime.now();
+        final expiring = d.docs.where((x) => x['expiresAt'] != null && parseDate(x['expiresAt'])!.difference(now).inDays < 45).toList()
+          ..sort((a, b) => '${a['expiresAt']}'.compareTo('${b['expiresAt']}'));
+        final approved = d.docs.where((x) => x['status'] == 'APPROVED').length;
+        final compliance = d.docs.isEmpty ? 0 : (approved / d.docs.length * 100).round();
+        final activeDrivers = d.drivers.where((x) => x['active'] == true).toList();
+        final onRoad = activeDrivers.where((x) => busyDrivers.contains(x['name'])).length;
+        final scheduled = d.payouts.where((p) => p['status'] == 'SCHEDULED').toList();
+        final lic = parseDate(co['licenseExpiry']);
+        bool has(String kind) => d.docs.any((x) => x['kind'] == kind && x['status'] == 'APPROVED');
+        void go(int i) => ShellScope.goTo(context, i);
+        return DashPage(
           onRefresh: reload,
-          child: ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 28), children: [
-            CalmHeader(overline: dateTitle(), title: co['name'] ?? t('Today'), actions: [
-              HeaderIcon(Icons.notifications_none_rounded, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const NotificationsScreen()))),
-            ]),
-            if (offers > 0)
-              FocusBlock(
-                lead: t('Needs you now'),
-                rows: [Row2(icon: Icons.assignment_ind_outlined, iconColor: W.navy, title: lx('$offers job${offers == 1 ? '' : 's'} waiting for a driver', '$offers مهام بانتظار سائق', '$offers جابز ڈرائیور کی منتظر'),
-                    sentence: t('Assign a driver and a matching truck, or let your drivers accept in the app.'))],
-              )
-            else
-              QuietLine(t('No offers waiting')),
-            SectionTitle(t('This month')),
-            statGrid([
-              Stat(t('On the road'), '${o['active'] ?? 0}'),
-              Stat(t('Delivered jobs'), '${o['delivered'] ?? 0}'),
-              Stat(t('Pending payout'), omr(num0(o['pendingPayout'])), note: t('within 7 days of POD')),
-              Stat(t('Documents'), '${o['documentsMissing'] ?? 0}', note: (o['documentsExpiring'] ?? 0) > 0 ? (lx('${o['documentsExpiring']} expiring soon', '${o['documentsExpiring']} تنتهي قريباً', '${o['documentsExpiring']} جلد ختم ہو رہی ہیں')) : t('to review')),
-            ]),
-            SectionTitle(t('Licence')),
-            Group(children: [
-              Row2(icon: Icons.verified_outlined, iconColor: licDays != null && licDays < 0 ? const Color(0xFFB3261E) : W.navy,
-                  title: co['licenseNo'] ?? t('Licence number missing'),
-                  sentence: lic == null ? t('Ask Rahelah operations to record your licence expiry.') : (licDays! < 0
-                      ? (lx('Expired on ${DateFormat('d MMM y').format(lic)}', 'انتهى الترخيص في ${DateFormat('d MMM y').format(lic)}', 'لائسنس ${DateFormat('d MMM y').format(lic)} کو ختم ہو گیا'))
-                      : (lx('Valid until ${DateFormat('d MMM y').format(lic)}', 'ساري حتى ${DateFormat('d MMM y').format(lic)}', '${DateFormat('d MMM y').format(lic)} تک کارآمد')))),
-              if (co['contractEnd'] != null)
-                Row2(icon: Icons.handshake_outlined, title: co['contractNo'] ?? t('Contract'),
-                    sentence: lx('Contract with Rahelah until ${DateFormat('d MMM y').format(parseDate(co['contractEnd'])!)}', 'العقد مع راحلة حتى ${DateFormat('d MMM y').format(parseDate(co['contractEnd'])!)}', 'راحلہ کے ساتھ معاہدہ ${DateFormat('d MMM y').format(parseDate(co['contractEnd'])!)} تک')),
-            ]),
-            if (payouts.isNotEmpty) ...[
-              SectionTitle(t('Payouts')),
-              Group(children: [
-                for (final p in payouts.take(8))
-                  Row2(icon: p['status'] == 'PAID' ? Icons.check_circle_outline : Icons.schedule, iconColor: p['status'] == 'PAID' ? calmGreen : W.muted,
-                      title: omr(num0(p['amount'])),
-                      sentence: '${p['shipment']?['ref'] ?? ''} · ${p['shipment']?['pickupCity'] ?? ''} → ${p['shipment']?['dropCity'] ?? ''}',
-                      trailing: p['status'] == 'PAID' ? t('Paid') : DateFormat('d MMM').format(parseDate(p['scheduledOn']) ?? DateTime.now())),
-              ]),
+          hero: DashHero(
+            name: session.name,
+            role: co['name'] ?? t('Carrier'),
+            roleIcon: Icons.local_shipping_outlined,
+            demo: session.isDemo,
+            bell: const NotificationBell(),
+            kpis: [
+              Kpi(Icons.local_shipping_outlined, '${d.vehicles.length}', t('Trucks in fleet'), onTap: () => go(2)),
+              Kpi(Icons.badge_outlined, '${activeDrivers.length}', t('Active drivers'), onTap: () => go(2)),
+              Kpi(Icons.event_busy_outlined, '${expiring.length}', t('Documents expiring'), accent: expiring.isNotEmpty, onTap: () => _openDocuments(context)),
+              Kpi(Icons.assignment_ind_outlined, '$offers', t('Jobs to assign'), onTap: () => go(1)),
             ],
-          ]),
+          ),
+          children: [
+            QuickActions([
+              QuickAction(Icons.assignment_ind_outlined, t('Assign jobs'), () => go(1), primary: true, badge: offers),
+              QuickAction(Icons.local_shipping_outlined, t('Fleet'), () => go(2)),
+              QuickAction(Icons.verified_user_outlined, t('Compliance'), () => _openDocuments(context)),
+              QuickAction(Icons.payments_outlined, t('Payouts'), () => _openPayouts(context, d.payouts)),
+            ]),
+            const SizedBox(height: 16),
+            // Compliance at a glance.
+            Container(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+              decoration: dashCard(),
+              child: Row(children: [
+                SizedBox(width: 92, height: 92, child: Stack(alignment: Alignment.center, children: [
+                  SizedBox(width: 86, height: 86, child: CircularProgressIndicator(value: compliance / 100, strokeWidth: 9, backgroundColor: W.line, color: W.navy, strokeCap: StrokeCap.round)),
+                  Column(mainAxisSize: MainAxisSize.min, children: [
+                    Text('$compliance%', style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800, color: W.ink)),
+                    Text(t('Compliant'), style: TextStyle(fontSize: 10.5, color: W.muted)),
+                  ]),
+                ])),
+                const SizedBox(width: 16),
+                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(children: [
+                    Icon(Icons.gavel_rounded, size: 18, color: W.navy),
+                    const SizedBox(width: 6),
+                    Expanded(child: Text(t('MTCIT compliance'), style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: W.ink))),
+                  ]),
+                  const SizedBox(height: 8),
+                  for (final (k, label) in [('NAQL_CARD', 'Naql operating card'), ('CR', 'Commercial registration'), ('OPERATING_CARD', 'Vehicle operating card'), ('DRIVER_LICENSE', 'Driver licence')])
+                    Padding(padding: const EdgeInsets.symmetric(vertical: 2), child: Row(children: [
+                      Icon(has(k) ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded, size: 17, color: has(k) ? calmGreen : W.muted),
+                      const SizedBox(width: 7),
+                      Expanded(child: Text(t(label), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, color: W.ink))),
+                    ])),
+                  if (lic != null) Padding(padding: const EdgeInsets.only(top: 4), child: Text(
+                      lx('Licence ${co['licenseNo'] ?? ''} valid until ${DateFormat('d MMM y').format(lic)}', 'الترخيص ${co['licenseNo'] ?? ''} ساري حتى ${DateFormat('d MMM y').format(lic)}', 'لائسنس ${co['licenseNo'] ?? ''} ${DateFormat('d MMM y').format(lic)} تک'),
+                      style: TextStyle(fontSize: 11.5, color: W.muted))),
+                ])),
+              ]),
+            ),
+            if (expiring.isNotEmpty) ...[
+              const SizedBox(height: 16),
+              ListCard(
+                title: t('Documents expiring soon'),
+                icon: Icons.event_note_outlined,
+                iconColor: const Color(0xFFC08A2E),
+                onAll: () => _openDocuments(context),
+                children: [
+                  for (final x in expiring.take(3))
+                    _ExpiryRow(x, onTap: () => _openDocuments(context)),
+                ],
+              ),
+            ],
+            DashSection(t('Fleet status'), onAll: () => go(2)),
+            SizedBox(
+              height: 128,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: d.vehicles.length,
+                separatorBuilder: (_, _) => const SizedBox(width: 10),
+                itemBuilder: (_, i) {
+                  final v = d.vehicles[i];
+                  final (label, color) = v['active'] != true ? (t('Inactive'), const Color(0xFFD93B2B))
+                      : busyPlates.contains(v['plate']) ? (t('On a job'), const Color(0xFFC08A2E)) : (t('Available'), calmGreen);
+                  return Container(
+                    width: 132,
+                    padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+                    decoration: dashCard(radius: 16),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Row(children: [
+                        Container(width: 36, height: 36, decoration: BoxDecoration(color: W.navySoft, borderRadius: BorderRadius.circular(10)),
+                            child: Icon(v['truckType'] == 'PICKUP' ? Icons.airport_shuttle_rounded : v['truckType'] == 'CAR_CARRIER' ? Icons.emoji_transportation_rounded : Icons.local_shipping_rounded, color: W.navy, size: 21)),
+                        const Spacer(),
+                        Container(width: 10, height: 10, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+                      ]),
+                      const Spacer(),
+                      Text('${v['plate']}', style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800, color: W.ink)),
+                      Text('${t(truckLabels[v['truckType']] ?? '${v['truckType']}')} · ${num0(v['capacityT']).toStringAsFixed(num0(v['capacityT']) % 1 == 0 ? 0 : 1)} t',
+                          maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: W.muted)),
+                      const SizedBox(height: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                        decoration: BoxDecoration(color: color.withValues(alpha: W.dark ? .25 : .12), borderRadius: BorderRadius.circular(99)),
+                        child: Text(label, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: color)),
+                      ),
+                    ]),
+                  );
+                },
+              ),
+            ),
+            const SizedBox(height: 16),
+            DonutCard(
+              title: t('Drivers right now'),
+              icon: Icons.groups_2_outlined,
+              center: '${d.drivers.length}',
+              centerLabel: t('drivers'),
+              parts: [
+                (t('On the road'), onRoad, calmGreen),
+                (t('Ready for a job'), activeDrivers.length - onRoad, const Color(0xFFE0A030)),
+                (t('Not available'), d.drivers.length - activeDrivers.length, W.muted),
+              ],
+            ),
+            const SizedBox(height: 16),
+            MonthCard(title: t('This month'), stats: [
+              MonthStat(t('On the road'), '${o['active'] ?? 0}'),
+              MonthStat(t('Delivered jobs'), '${o['delivered'] ?? 0}'),
+              MonthStat(t('Pending payout'), omr(num0(o['pendingPayout']))),
+              MonthStat(t('Next payout'), scheduled.isEmpty ? '—' : DateFormat('d MMM').format(parseDate(scheduled.last['scheduledOn']) ?? now)),
+            ]),
+          ],
         );
       },
     );
   }
 }
+
+class _ExpiryRow extends StatelessWidget {
+  final dynamic x;
+  final VoidCallback onTap;
+  const _ExpiryRow(this.x, {required this.onTap});
+  @override
+  Widget build(BuildContext context) {
+    final days = parseDate(x['expiresAt'])!.difference(DateTime.now()).inDays;
+    final color = days < 7 ? const Color(0xFFD93B2B) : const Color(0xFFC08A2E);
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        child: Row(children: [
+          Container(width: 36, height: 36, decoration: BoxDecoration(color: W.navySoft, borderRadius: BorderRadius.circular(10)),
+              child: Icon(x['userId'] != null ? Icons.badge_outlined : x['vehicleId'] != null ? Icons.local_shipping_outlined : Icons.apartment_rounded, size: 19, color: W.navy)),
+          const SizedBox(width: 12),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(t(docLabels[x['kind']] ?? '${x['kind']}'), style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: W.ink)),
+            Text('${x['vehicle']?['plate'] ?? x['user']?['name'] ?? t('Company')}', style: TextStyle(fontSize: 12.5, color: W.muted)),
+          ])),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            decoration: BoxDecoration(color: color.withValues(alpha: W.dark ? .25 : .12), borderRadius: BorderRadius.circular(99)),
+            child: Text(days < 0 ? t('Expired') : lx('in $days days', 'بعد $days أيام', '$days دن میں'), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: color)),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+void _openPayouts(BuildContext context, List<dynamic> payouts) => Navigator.push(context, MaterialPageRoute(builder: (_) => Scaffold(
+      appBar: AppBar(title: Text(t('Payouts'))),
+      body: ListView(padding: const EdgeInsets.all(16), children: [
+        if (payouts.isEmpty) QuietLine(t('No payouts yet')),
+        Group(children: [
+          for (final p in payouts)
+            Row2(icon: p['status'] == 'PAID' ? Icons.check_circle_outline : Icons.schedule, iconColor: p['status'] == 'PAID' ? calmGreen : W.navy,
+                title: omr(num0(p['amount'])),
+                sentence: '${p['shipment']?['ref'] ?? ''} · ${p['shipment']?['pickupCity'] ?? ''} → ${p['shipment']?['dropCity'] ?? ''}',
+                trailing: p['status'] == 'PAID' ? t('Paid') : DateFormat('d MMM').format(parseDate(p['scheduledOn']) ?? DateTime.now())),
+        ]),
+      ]),
+    )));
 
 class _Jobs extends StatefulWidget {
   const _Jobs({super.key});
@@ -105,7 +268,7 @@ class _JobsState extends State<_Jobs> {
   Widget build(BuildContext context) {
     final api = context.read<Session>().api;
     return Column(children: [
-      CalmHeader(overline: t('Booked loads for your company'), title: t('Jobs')),
+      CalmHeader(overline: t('Booked loads for your company'), title: t('Jobs'), inset: true),
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
         child: SegmentedButton<String>(
@@ -134,8 +297,8 @@ class _JobsState extends State<_Jobs> {
                     iconColor: _view == 'offers' ? W.navy : W.muted,
                     title: '${s.ref} · ${s.route}',
                     sentence: _view == 'offers'
-                        ? '${s.truckLabel} · ${t(s.cargoLabel)} ${s.weightT.toStringAsFixed(1)} t · ${dayTime(s.pickupAt)}'
-                        : '${t(s.statusLabel)}${s.driverName != null ? ' · ${s.driverName}' : ''}${s.plate != null ? ' · ${s.plate}' : ''}',
+                        ? '${s.truckLabel} · ${t(s.cargoLabel)} ${tons(s.weightT)} · ${dayTime(s.pickupAt)}'
+                        : '${t(s.statusLabel)}${s.driverName != null ? ' · ${s.driverName}' : ''}${s.plate != null ? ' · ${plateOf(s.plate!)}' : ''}',
                     trailing: s.acceptedQuote != null ? omr(s.acceptedQuote!.carrierCost) : null,
                     onTap: _view == 'offers' ? () => _assign(s) : null,
                   ),
@@ -316,7 +479,7 @@ class _FleetState extends State<_Fleet> {
 }
 
 class _Documents extends StatefulWidget {
-  const _Documents({super.key});
+  const _Documents();
   @override
   State<_Documents> createState() => _DocumentsState();
 }

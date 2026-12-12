@@ -41,7 +41,7 @@ class _OpsShipmentScreenState extends State<OpsShipmentScreen> {
   Widget build(BuildContext context) {
     final api = context.read<Session>().api;
     return Scaffold(
-      appBar: AppBar(backgroundColor: W.bg, surfaceTintColor: W.bg),
+      appBar: AppBar(),
       body: Loader<Shipment>(
         key: ValueKey(_v),
         load: () async => Shipment(await api.get('/ops/shipments/${widget.id}')),

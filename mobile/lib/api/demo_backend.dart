@@ -4,6 +4,7 @@ import 'dart:math';
 
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:intl/intl.dart';
 
 import 'models.dart';
 
@@ -11,7 +12,7 @@ import 'models.dart';
 /// Used from "Try the demo" on sign-in, so the app can be shown with no server.
 /// A simulated dispatcher prices new requests and assigns trucks after a few seconds.
 class DemoBackend {
-  final String role; // SHIPPER or DRIVER
+  final String role; // SHIPPER, DRIVER, CARRIER_ADMIN or ADMIN
   DemoBackend(this.role) {
     _seed();
   }
@@ -21,7 +22,8 @@ class DemoBackend {
   final _rnd = Random(7);
   final List<Map<String, dynamic>> _shipments = [];
   final List<Map<String, dynamic>> _notifications = [];
-  int _seq = 1056, _inv = 1050, _file = 0;
+  Map<String, String> _query = const {};
+  int _seq = 1058, _inv = 1050, _file = 0;
 
   static const _shipperCo = {'id': 'co-ship', 'name': 'Al Batinah Steel Trading'};
   static const _otherCo = {'id': 'co-other', 'name': 'Nizwa Cement Supplies'};
@@ -30,9 +32,16 @@ class DemoBackend {
   static const _otherDriver = {'id': 'u-driver2', 'name': 'Saif Al Maamari', 'phone': '+96890000021'};
   static const _dispatcher = {'id': 'u-disp', 'name': 'Huda Al Rawahi'};
 
-  Map<String, dynamic> get user => role == 'DRIVER'
-      ? {'id': 'u-driver', 'name': _me['name'], 'phone': _me['phone'], 'role': 'DRIVER', 'company': _carrier}
-      : {'id': 'u-ship', 'name': 'Ahmed Al Hinai', 'phone': '+96890000010', 'role': 'SHIPPER', 'company': _shipperCo};
+  static const _majan = {'id': 'co-majan', 'name': 'Majan Blocks'};
+  static const _pipes = {'id': 'co-pipes', 'name': 'Gulf Pipes Trading'};
+  static const _driver3 = {'id': 'u-driver3', 'name': 'Salim Al Amri', 'phone': '+96890000022'};
+
+  Map<String, dynamic> get user => switch (role) {
+        'DRIVER' => {'id': 'u-driver', 'name': _me['name'], 'phone': _me['phone'], 'role': 'DRIVER', 'company': _carrier},
+        'CARRIER_ADMIN' => {'id': 'u-carrier', 'name': 'Khalid Al Saadi', 'phone': '+96890000030', 'role': 'CARRIER_ADMIN', 'company': _carrier},
+        'ADMIN' || 'DISPATCHER' => {'id': 'u-admin', 'name': 'Karim Saleh', 'phone': '+96890000002', 'role': role, 'company': null},
+        _ => {'id': 'u-ship', 'name': 'Ahmed Al Hinai', 'phone': '+96890000010', 'role': 'SHIPPER', 'company': _shipperCo},
+      };
 
   // ---------- data ----------
 
@@ -140,6 +149,29 @@ class DemoBackend {
     final o = _ship('RHL-1055', 'BOOKED', 'Barka', 'Nizwa', 'BUILDING_MATERIALS', 5, 'DYNA', _at(2, 7), shipper: _otherCo);
     o['quotes'].add(_quote(o, status: 'ACCEPTED'));
     _shipments.addAll([q, m, r, d1, d2, d3, d4, o]);
+    // Other shippers' loads, seen by operations and the carrier.
+    final x1 = _ship('RHL-1052', 'BOOKED', 'Muscat', 'Barka', 'PALLETISED', 1.2, 'PICKUP', _at(0, 9), shipper: _majan, driver: _driver3, plate: '7483 SA');
+    x1['quotes'].add(_quote(x1, status: 'ACCEPTED'));
+    for (final (st, h) in [('ASSIGNED', -6), ('AT_PICKUP', -2), ('LOADED', -1), ('IN_TRANSIT', 0)]) {
+      _event(x1, st, DateTime.now().add(Duration(hours: h, minutes: -25)));
+    }
+    final x2 = _ship('RHL-1049', 'BOOKED', 'Barka', 'Muscat', 'BUILDING_MATERIALS', 6, 'DYNA', _at(0, 8), shipper: _majan, driver: _otherDriver, plate: '7710 SB');
+    x2['quotes'].add(_quote(x2, status: 'ACCEPTED'));
+    for (final (st, h) in [('ASSIGNED', -5), ('AT_PICKUP', -1), ('LOADED', 0)]) {
+      _event(x2, st, DateTime.now().add(Duration(hours: h, minutes: -10)));
+    }
+    final x3 = _ship('RHL-1054', 'REQUESTED', 'Nizwa', 'Muscat', 'BUILDING_MATERIALS', 6, 'DYNA', _at(0, 17), shipper: _otherCo);
+    x3['createdAt'] = _iso(DateTime.now().subtract(const Duration(minutes: 15)));
+    final x4 = _ship('RHL-1056', 'REQUESTED', 'Sohar', 'Muscat', 'VEHICLES', 12, 'CAR_CARRIER', _at(1, 10), shipper: _pipes);
+    x4['createdAt'] = _iso(DateTime.now().subtract(const Duration(minutes: 42)));
+    final x5 = _ship('RHL-1057', 'REQUESTED', 'Muscat', 'Sur', 'STEEL', 7, 'DYNA', _at(1, 8), shipper: _pipes);
+    x5['quotes'].add(_quote(x5));
+    _event(x5, 'QUOTED', DateTime.now().subtract(const Duration(hours: 1)));
+    final x6 = _ship('RHL-1044', 'BOOKED', 'Sohar', 'Barka', 'PIPES', 3.5, 'PICKUP', _at(-3, 7), shipper: _pipes, driver: _driver3, plate: '7483 SA');
+    _deliver(x6, _at(-3, 10), paid: false, dueDays: 12);
+    final x7 = _ship('RHL-1041', 'BOOKED', 'Muscat', 'Nizwa', 'STEEL', 7, 'DYNA', _at(-6, 7), shipper: _majan, driver: _otherDriver, plate: '7710 SB');
+    _deliver(x7, _at(-6, 11), paid: true);
+    _shipments.addAll([x1, x2, x3, x4, x5, x6, x7]);
     _notify('Quote ready', 'RHL-1051 Barka → Sohar is priced. Approve to book.', minutesAgo: 12);
     _notify('On the way', 'RHL-1048 left Barka and is heading to Sohar.', minutesAgo: 60);
     // The pending request gets priced shortly after the demo opens.
@@ -183,6 +215,7 @@ class DemoBackend {
     try {
       final path = req.url.path.replaceFirst(RegExp(r'^.*?/api/v1'), '');
       final seg = path.split('/').where((e) => e.isNotEmpty).toList();
+      _query = req.url.queryParameters;
       Map<String, dynamic> body = {};
       if (req.method == 'POST' && req.headers['content-type']?.startsWith('application/json') == true && req.body.isNotEmpty) {
         body = Map<String, dynamic>.from(jsonDecode(req.body));
@@ -231,6 +264,10 @@ class DemoBackend {
         return _shipper(m, s, b);
       case 'driver':
         return _driver(m, s, b);
+      case 'ops':
+        return _ops(m, s, b);
+      case 'carrier':
+        return _carrierApi(m, s, b);
     }
     throw _Err(404, 'Not available in demo');
   }
@@ -353,6 +390,170 @@ class DemoBackend {
           {'id': 'v3', 'plate': '1188 KB', 'truckType': 'PICKUP'},
         ];
     }
+    throw _Err(404, 'Not available in demo');
+  }
+}
+
+extension on DemoBackend {
+  static const _activeSt = ['ASSIGNED', 'AT_PICKUP', 'LOADED', 'IN_TRANSIT', 'AT_DROPOFF'];
+
+  List<Map<String, dynamic>> get _vehicles => [
+        {'id': 'v1', 'plate': '4521 MA', 'truckType': 'DYNA', 'capacityT': 7, 'active': true, 'documents': [{'kind': 'VEHICLE_REG', 'status': 'APPROVED'}, {'kind': 'OPERATING_CARD', 'status': 'APPROVED', 'expiresAt': _iso(DateTime.now().add(const Duration(days: 3)))}]},
+        {'id': 'v2', 'plate': '3390 RA', 'truckType': 'CAR_CARRIER', 'capacityT': 20, 'active': true, 'documents': [{'kind': 'VEHICLE_REG', 'status': 'APPROVED'}]},
+        {'id': 'v3', 'plate': '1188 KB', 'truckType': 'PICKUP', 'capacityT': 1.5, 'active': true, 'documents': [{'kind': 'VEHICLE_REG', 'status': 'PENDING'}]},
+        {'id': 'v4', 'plate': '7710 SB', 'truckType': 'DYNA', 'capacityT': 7, 'active': true, 'documents': [{'kind': 'VEHICLE_REG', 'status': 'APPROVED'}]},
+        {'id': 'v5', 'plate': '7483 SA', 'truckType': 'PICKUP', 'capacityT': 1.5, 'active': true, 'documents': [{'kind': 'INSURANCE', 'status': 'APPROVED', 'expiresAt': _iso(DateTime.now().add(const Duration(days: 10)))}]},
+        {'id': 'v6', 'plate': '2201 MB', 'truckType': 'DYNA', 'capacityT': 7, 'active': false, 'documents': []},
+      ];
+
+  List<Map<String, dynamic>> get _drivers => [
+        for (final d in [DemoBackend._me, DemoBackend._otherDriver, DemoBackend._driver3, {'id': 'u-driver4', 'name': 'Hamed Al Rashdi', 'phone': '+96890000023'}])
+          {...d, 'active': d['id'] != 'u-driver4', 'documents': [{'kind': 'DRIVER_LICENSE', 'status': 'APPROVED', 'expiresAt': d['id'] == 'u-driver2' ? _iso(DateTime.now().add(const Duration(days: 7))) : null}],
+           '_count': {'driverJobs': _shipments.where((x) => x['driverId'] == d['id']).length}},
+      ];
+
+  List<Map<String, dynamic>> get _carriers => [
+        {'id': 'co-carrier', 'name': DemoBackend._carrier['name'], 'city': 'Sohar', 'status': 'APPROVED', 'rating': 4.8, 'vehicles': _vehicles,
+         'documents': [{'id': 'd1', 'kind': 'CR', 'status': 'APPROVED'}, {'id': 'd2', 'kind': 'INSURANCE', 'status': 'PENDING', 'fileUrl': '/f/1', 'number': 'INS-2291', 'expiresAt': _iso(DateTime.now().add(const Duration(days: 300)))}]},
+        {'id': 'co-c2', 'name': 'Barka Movers', 'city': 'Barka', 'status': 'APPROVED', 'rating': 4.6,
+         'vehicles': [{'id': 'v9', 'plate': '5530 BM', 'truckType': 'DYNA', 'active': true}, {'id': 'v10', 'plate': '5531 BM', 'truckType': 'CAR_CARRIER', 'active': true}], 'documents': []},
+        {'id': 'co-c3', 'name': 'Al Dhahirah Transport', 'city': 'Ibri', 'status': 'PENDING', 'vehicles': [], 'documents': [{'kind': 'CR', 'status': 'PENDING', 'fileUrl': '/f/2'}, {'kind': 'NAQL_CARD', 'status': 'PENDING'}]},
+      ];
+
+  Object? _ops(String m, List<String> s, Map<String, dynamic> b) {
+    String at(int i) => i < s.length ? s[i] : '';
+    switch (at(1)) {
+      case 'dashboard':
+        final n = DateTime.now();
+        final delivered = _shipments.where((x) => x['status'] == 'DELIVERED').toList();
+        final month = delivered.where((x) { final d = DateTime.parse(x['updatedAt']).toLocal(); return d.month == n.month && d.year == n.year; }).toList();
+        final quotes = [for (final x in _shipments) ...(x['quotes'] as List)];
+        double contrib(Map x) { final q = (x['quotes'] as List).first; return (q['price'] as num) - (q['carrierCost'] as num) - 5; }
+        final months = [
+          for (var i = 5; i >= 0; i--)
+            {'month': DateFormat('yyyy-MM').format(DateTime(n.year, n.month - i)), 'jobs': i == 0 ? month.length : [3, 4, 4, 5, 5][5 - i], 'gmv': i == 0 ? month.fold<double>(0, (a, x) => a + (x['invoice']['total'] as num)) : [610.0, 790.0, 845.0, 1020.0, 1180.0][5 - i]},
+        ];
+        final lanes = <String, Map<String, dynamic>>{};
+        for (final x in _shipments.where((x) => x['status'] != 'CANCELLED')) {
+          final k = '${x['pickupCity']}→${x['dropCity']}';
+          final l = lanes.putIfAbsent(k, () => {'from': x['pickupCity'], 'to': x['dropCity'], 'jobs': 0, 'gmv': 0.0});
+          l['jobs'] += 1;
+          l['gmv'] += x['invoice']?['total'] ?? 0;
+        }
+        return {
+          'kpis': {
+            'completedJobsThisMonth': month.length,
+            'onTimeRate': 1.0,
+            'contributionPerJob': month.isEmpty ? null : month.fold<double>(0, (a, x) => a + contrib(x)) / month.length,
+            'quoteAcceptanceRate': quotes.isEmpty ? null : quotes.where((q) => q['status'] == 'ACCEPTED').length / quotes.length,
+            'openReceivables': delivered.where((x) => x['invoice']['status'] != 'PAID').fold<double>(0, (a, x) => a + (x['invoice']['total'] as num)),
+            'activeShippers': _shipments.map((x) => x['shipperId']).toSet().length,
+          },
+          'months': months,
+          'lanes': lanes.values.toList()..sort((a, c) => (c['jobs'] as int).compareTo(a['jobs'] as int)),
+          'now': {
+            'moving': _shipments.where((x) => _activeSt.contains(x['status'])).length,
+            'waitingQuote': _shipments.where((x) => x['status'] == 'REQUESTED').length,
+            'awaitingShipper': _shipments.where((x) => x['status'] == 'QUOTED').length,
+            'carriers': 2, 'shippers': 4,
+          },
+        };
+      case 'shipments':
+        if (s.length == 2) {
+          final st = _query['status']?.split(',');
+          final view = _query['view'];
+          return _shipments
+              .where((x) => st != null ? st.contains(x['status']) : view == 'live' ? _activeSt.contains(x['status']) : view == 'queue' ? ['REQUESTED', 'QUOTED', 'BOOKED'].contains(x['status']) : true)
+              .map(_view).toList()..sort((a, c) => '${a['pickupAt']}'.compareTo('${c['pickupAt']}'));
+        }
+        final x = _find(s[2]);
+        if (s.length == 3) return _view(x);
+        switch (at(3)) {
+          case 'quote':
+            for (final q in x['quotes'] as List) { if (q['status'] == 'SENT') q['status'] = 'EXPIRED'; }
+            final price = double.parse(((b['carrierCost'] as num) / (1 - (b['takeRate'] as num))).toStringAsFixed(3));
+            final vat = double.parse((price * .05).toStringAsFixed(3));
+            (x['quotes'] as List).add({..._quote(x), 'carrierCost': b['carrierCost'], 'price': price, 'vat': vat, 'total': double.parse((price + vat).toStringAsFixed(3))});
+            x['carrierId'] = b['carrierId'];
+            _event(x, 'QUOTED', DateTime.now());
+            return _view(x);
+          case 'assign':
+            final d = _drivers.firstWhere((d) => d['id'] == b['driverId'], orElse: () => _drivers.first);
+            final v = _vehicles.firstWhere((v) => v['id'] == b['vehicleId'], orElse: () => _vehicles.first);
+            x['driverId'] = d['id'];
+            x['driver'] = {'name': d['name'], 'phone': d['phone']};
+            x['carrier'] = {'name': DemoBackend._carrier['name']};
+            x['vehicle'] = {'plate': v['plate']};
+            _event(x, 'ASSIGNED', DateTime.now());
+            return _view(x);
+          case 'cancel':
+            _event(x, 'CANCELLED', DateTime.now(), 'Cancelled by operations');
+            return _view(x);
+        }
+      case 'pricing':
+        final q = _query;
+        final cost = double.tryParse(q['carrierCost'] ?? '') ?? 0, rate = double.tryParse(q['takeRate'] ?? '') ?? .12;
+        final price = double.parse((cost / (1 - rate)).toStringAsFixed(3));
+        final vat = double.parse((price * .05).toStringAsFixed(3));
+        return {'carrierCost': cost, 'takeRate': rate, 'listPrice': price, 'discount': 0, 'price': price, 'vat': vat, 'total': double.parse((price + vat).toStringAsFixed(3)),
+            'platformRevenue': price - cost, 'contribution': price - cost - 5, 'belowFloor': price - cost - 5 < 5};
+      case 'carriers':
+        return _carriers;
+      case 'feedback':
+        return [
+          {'id': 'f1', 'kind': 'IDEA', 'status': 'NEW', 'message': 'Let me save my usual pickup address', 'platform': 'android', 'createdAt': _iso(DateTime.now().subtract(const Duration(hours: 3)))},
+          {'id': 'f2', 'kind': 'BUG', 'status': 'TRIAGED', 'message': 'Signature pad is small on tablets', 'platform': 'android', 'createdAt': _iso(DateTime.now().subtract(const Duration(days: 1)))},
+        ];
+      case 'mtcit':
+        if (at(2) == 'policies') {
+          return {'summary': {'COMPLIANT': 24, 'PARTIAL': 4, 'NOT_YET': 1, 'NOT_MET': 0, 'EXTERNAL': 1}, 'total': 30, 'items': [], 'sections': [], 'fees': {}, 'transfers': []};
+        }
+        return [];
+    }
+    throw _Err(404, 'Not available in demo');
+  }
+
+  Object? _carrierApi(String m, List<String> s, Map<String, dynamic> b) {
+    bool ours(Map x) => x['carrier']?['name'] == DemoBackend._carrier['name'];
+    String at(int i) => i < s.length ? s[i] : '';
+    switch (at(1)) {
+      case 'overview':
+        return {
+          'company': {'id': 'co-carrier', 'name': DemoBackend._carrier['name'], 'licenseNo': 'NQL-44817', 'licenseExpiry': _iso(DateTime.now().add(const Duration(days: 210))),
+            'contractNo': 'RH-C-0012', 'contractEnd': _iso(DateTime.now().add(const Duration(days: 365)))},
+          'offers': _shipments.where((x) => x['status'] == 'BOOKED' && x['driverId'] == null).length,
+          'active': _shipments.where((x) => ours(x) && _activeSt.contains(x['status'])).length,
+          'delivered': _shipments.where((x) => ours(x) && x['status'] == 'DELIVERED').length,
+          'pendingPayout': _shipments.where((x) => ours(x) && x['payout']?['status'] == 'SCHEDULED').fold<double>(0, (a, x) => a + (x['payout']['amount'] as num)),
+          'documentsMissing': 1, 'documentsExpiring': 2,
+        };
+      case 'jobs':
+        final view = _query['view'] ?? 'active';
+        final list = view == 'offers'
+            ? _shipments.where((x) => x['status'] == 'BOOKED' && x['driverId'] == null)
+            : view == 'done' ? _shipments.where((x) => ours(x) && x['status'] == 'DELIVERED') : _shipments.where((x) => ours(x) && _activeSt.contains(x['status']));
+        if (s.length > 3 && at(3) == 'assign') return _ops('POST', ['ops', 'shipments', s[2], 'assign'], b);
+        return list.map(_view).toList();
+      case 'vehicles':
+        return _vehicles;
+      case 'drivers':
+        return _drivers;
+      case 'documents':
+        return [
+          {'id': 'cd1', 'kind': 'CR', 'status': 'APPROVED', 'number': '1209933', 'expiresAt': _iso(DateTime.now().add(const Duration(days: 400)))},
+          {'id': 'cd2', 'kind': 'NAQL_CARD', 'status': 'APPROVED', 'number': 'NQL-44817', 'expiresAt': _iso(DateTime.now().add(const Duration(days: 210)))},
+          {'id': 'cd3', 'kind': 'OPERATING_CARD', 'status': 'APPROVED', 'vehicleId': 'v1', 'vehicle': {'plate': '4521 MA'}, 'expiresAt': _iso(DateTime.now().add(const Duration(days: 3)))},
+          {'id': 'cd4', 'kind': 'DRIVER_LICENSE', 'status': 'APPROVED', 'userId': 'u-driver2', 'user': {'name': DemoBackend._otherDriver['name']}, 'expiresAt': _iso(DateTime.now().add(const Duration(days: 7)))},
+          {'id': 'cd5', 'kind': 'INSURANCE', 'status': 'APPROVED', 'vehicleId': 'v5', 'vehicle': {'plate': '7483 SA'}, 'expiresAt': _iso(DateTime.now().add(const Duration(days: 10)))},
+          {'id': 'cd6', 'kind': 'VEHICLE_REG', 'status': 'PENDING', 'vehicleId': 'v3', 'vehicle': {'plate': '1188 KB'}},
+        ];
+      case 'payouts':
+        return [
+          for (final x in _shipments.where((x) => ours(x) && x['payout'] != null))
+            {...x['payout'] as Map<String, dynamic>, 'shipment': {'ref': x['ref'], 'pickupCity': x['pickupCity'], 'dropCity': x['dropCity']}},
+        ];
+    }
+    if (m != 'GET') return {'ok': true};
     throw _Err(404, 'Not available in demo');
   }
 }

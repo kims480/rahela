@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'i18n.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -48,6 +49,8 @@ void rebuildAll(BuildContext context) {
   (context as Element).visitChildren(mark);
 }
 
+List<String> get _fallback => L.isUr ? const ['NastaliqUrdu', 'PlexArabic'] : const ['PlexArabic'];
+
 ThemeData buildTheme([bool isDark = false]) {
   final was = W.dark;
   W.dark = isDark;
@@ -63,8 +66,24 @@ ThemeData buildTheme([bool isDark = false]) {
     fontFamilyFallback: L.isUr ? const ['NastaliqUrdu', 'PlexArabic'] : const ['PlexArabic'],
   );
   final theme = base.copyWith(
-    appBarTheme: AppBarTheme(backgroundColor: W.card, foregroundColor: W.ink, elevation: 0, centerTitle: false,
-        titleTextStyle: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: W.ink)),
+    // Pushed screens get the green bar of the dashboard hero.
+    appBarTheme: AppBarTheme(backgroundColor: isDark ? const Color(0xFF0D3524) : const Color(0xFF125A39), foregroundColor: Colors.white,
+        elevation: 0, scrolledUnderElevation: 0, centerTitle: false, surfaceTintColor: Colors.transparent,
+        systemOverlayStyle: SystemUiOverlayStyle.light,
+        titleTextStyle: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: Colors.white, fontFamily: 'Inter', fontFamilyFallback: _fallback)),
+    textButtonTheme: TextButtonThemeData(style: TextButton.styleFrom(foregroundColor: W.navy,
+        textStyle: TextStyle(fontWeight: FontWeight.w600, fontFamily: 'Inter', fontFamilyFallback: _fallback))),
+    chipTheme: ChipThemeData(backgroundColor: W.card, selectedColor: W.navy, side: BorderSide(color: W.line),
+        shape: const StadiumBorder(), labelStyle: TextStyle(color: W.ink, fontWeight: FontWeight.w600, fontFamily: 'Inter', fontFamilyFallback: _fallback)),
+    segmentedButtonTheme: SegmentedButtonThemeData(style: ButtonStyle(
+      backgroundColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? W.navy : W.card),
+      foregroundColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? W.onNavy : W.ink),
+      iconColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? W.onNavy : W.ink),
+      side: WidgetStatePropertyAll(BorderSide(color: W.line)),
+      textStyle: WidgetStatePropertyAll(TextStyle(fontWeight: FontWeight.w600, fontFamily: 'Inter', fontFamilyFallback: _fallback)),
+    )),
+    floatingActionButtonTheme: FloatingActionButtonThemeData(backgroundColor: const Color(0xFFC99A3E), foregroundColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18))),
     navigationBarTheme: NavigationBarThemeData(backgroundColor: W.card, indicatorColor: W.navySoft),
     bottomSheetTheme: BottomSheetThemeData(backgroundColor: W.card),
     dialogTheme: DialogThemeData(backgroundColor: W.card),
@@ -72,16 +91,17 @@ ThemeData buildTheme([bool isDark = false]) {
     filledButtonTheme: FilledButtonThemeData(style: FilledButton.styleFrom(
       backgroundColor: W.navy, foregroundColor: W.onNavy, minimumSize: const Size.fromHeight(50),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-      textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+      textStyle: TextStyle(fontWeight: FontWeight.w700, fontSize: 15, fontFamily: 'Inter', fontFamilyFallback: _fallback),
     )),
     outlinedButtonTheme: OutlinedButtonThemeData(style: OutlinedButton.styleFrom(
       foregroundColor: W.ink, minimumSize: const Size.fromHeight(50), side: BorderSide(color: isDark ? const Color(0xFF414942) : const Color(0xFFC9D3CD)),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
+      textStyle: TextStyle(fontWeight: FontWeight.w600, fontSize: 15, fontFamily: 'Inter', fontFamilyFallback: _fallback),
     )),
     inputDecorationTheme: InputDecorationTheme(
       filled: true, fillColor: W.card, isDense: true,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
+      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: W.navy, width: 1.6)),
       border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: isDark ? const Color(0xFF414942) : const Color(0xFFDDE5E0))),
       enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: isDark ? const Color(0xFF414942) : const Color(0xFFDDE5E0))),
     ),

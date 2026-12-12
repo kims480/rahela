@@ -10,6 +10,14 @@ import '../theme.dart';
 /// and single-action notices. No status pills, no stacked cards.
 
 const calmGreen = Color(0xFF2FA36B);
+
+/// White card with a hairline border and a soft green shadow, as on the dashboard.
+BoxDecoration cardDecoration({double radius = 18, bool accent = false}) => BoxDecoration(
+      color: W.card,
+      borderRadius: BorderRadius.circular(radius),
+      border: Border.all(color: accent ? W.navy.withValues(alpha: .35) : W.line.withValues(alpha: W.dark ? 1 : .8)),
+      boxShadow: W.dark ? null : [BoxShadow(color: const Color(0xFF0B3A26).withValues(alpha: .06), blurRadius: 14, offset: const Offset(0, 4))],
+    );
 Color get calmCamelInk => W.navy;
 Color get calmFill => W.cardAlt; // neutral secondary button
 
@@ -56,22 +64,45 @@ String shipmentSentence(Shipment s) {
   };
 }
 
-/// Large page header: small date line, big title, trailing actions.
+/// Page header: a green banner with a small overline, big title and trailing actions,
+/// matching the dashboard hero on every screen.
 class CalmHeader extends StatelessWidget {
   final String overline, title;
   final List<Widget> actions;
-  final Color ink, muted;
-  CalmHeader({super.key, required this.overline, required this.title, this.actions = const [], Color? ink, Color? muted}) : ink = ink ?? W.ink, muted = muted ?? W.muted;
+  /// Set when the header sits in a Column without side padding.
+  final bool inset;
+  // ink/muted are kept for older callers; the banner is always white on green.
+  CalmHeader({super.key, required this.overline, required this.title, this.actions = const [], Color? ink, Color? muted, this.inset = false});
   @override
-  Widget build(BuildContext context) => Padding(
-        padding: EdgeInsets.fromLTRB(20, 12, 10, 14),
-        child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(overline, style: TextStyle(fontSize: 14, color: muted)),
-            SizedBox(height: 2),
-            Text(title, style: TextStyle(fontSize: 32, fontWeight: FontWeight.w700, letterSpacing: -.6, color: ink, height: 1.1)),
-          ])),
-          ...actions,
+  Widget build(BuildContext context) => Container(
+        margin: EdgeInsets.fromLTRB(inset ? 16 : 0, 8, inset ? 16 : 0, 14),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(24),
+          gradient: LinearGradient(begin: AlignmentDirectional.topStart, end: AlignmentDirectional.bottomEnd,
+              colors: W.dark ? const [Color(0xFF0A2C1E), Color(0xFF11402C)] : const [Color(0xFF0B3A26), Color(0xFF176B43)]),
+          boxShadow: W.dark ? null : [BoxShadow(color: const Color(0xFF0B3A26).withValues(alpha: .18), blurRadius: 16, offset: const Offset(0, 6))],
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Stack(children: [
+          PositionedDirectional(end: -30, top: -40, child: Container(width: 150, height: 150,
+              decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white.withValues(alpha: .06)))),
+          PositionedDirectional(end: 40, bottom: -60, child: Container(width: 120, height: 120,
+              decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white.withValues(alpha: .05)))),
+          Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(20, 16, 8, 18),
+            child: IconTheme(
+              data: const IconThemeData(color: Colors.white),
+              child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  if (overline.isNotEmpty) Text(overline, maxLines: 2, overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 13, color: Colors.white.withValues(alpha: .78))),
+                  const SizedBox(height: 3),
+                  Text(title, style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w700, letterSpacing: -.5, color: Colors.white, height: 1.15)),
+                ])),
+                ...actions,
+              ]),
+            ),
+          ),
         ]),
       );
 }
@@ -101,10 +132,11 @@ class Group extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
         padding: padding,
-        decoration: BoxDecoration(color: color ?? W.card, borderRadius: BorderRadius.circular(20)),
+        decoration: color != null ? BoxDecoration(color: color, borderRadius: BorderRadius.circular(18)) : cardDecoration(),
+        clipBehavior: Clip.antiAlias,
         child: Column(children: [
           for (var i = 0; i < children.length; i++) ...[
-            if (i > 0) Divider(height: 1, indent: 58, endIndent: 16, color: divider ?? W.cardAlt),
+            if (i > 0) Divider(height: 1, indent: 72, endIndent: 16, color: divider ?? W.line),
             children[i],
           ],
         ]),
@@ -127,12 +159,16 @@ class Row2 extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(20),
         child: Padding(
-          padding: EdgeInsets.fromLTRB(18, 14, 16, 14),
+          padding: EdgeInsets.fromLTRB(14, 12, 14, 12),
           child: Row(children: [
-            Icon(icon, size: 22, color: iconColor),
-            SizedBox(width: 18),
+            Container(
+              width: 40, height: 40,
+              decoration: BoxDecoration(color: (iconColor == W.muted ? W.cardAlt : iconColor.withValues(alpha: W.dark ? .18 : .10)), borderRadius: BorderRadius.circular(12)),
+              child: Icon(icon, size: 21, color: iconColor == W.muted ? W.ink.withValues(alpha: .7) : iconColor),
+            ),
+            SizedBox(width: 14),
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(title, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: ink)),
+              Text(title, style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700, color: ink)),
               SizedBox(height: 2),
               Text(sentence, style: TextStyle(fontSize: 13.5, color: muted, height: 1.3)),
             ])),
@@ -174,15 +210,19 @@ class FocusBlock extends StatelessWidget {
       this.primaryFill, this.primaryInk});
   @override
   Widget build(BuildContext context) => Container(
-        padding: EdgeInsets.fromLTRB(0, 16, 0, 16),
-        decoration: BoxDecoration(color: color ?? W.card, borderRadius: BorderRadius.circular(22)),
+        padding: EdgeInsets.fromLTRB(0, 14, 0, 16),
+        decoration: color != null ? BoxDecoration(color: color, borderRadius: BorderRadius.circular(20)) : cardDecoration(radius: 20, accent: true),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Padding(
             padding: EdgeInsets.symmetric(horizontal: 20),
-            child: Text.rich(TextSpan(children: [
-              TextSpan(text: lead, style: TextStyle(color: leadColor ?? W.navy, fontWeight: FontWeight.w700)),
-              if (leadTail != null) TextSpan(text: '  ·  $leadTail', style: TextStyle(color: W.muted)),
-            ]), style: TextStyle(fontSize: 15)),
+            child: Row(children: [
+              Container(
+                padding: EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(color: (leadColor ?? W.navy).withValues(alpha: W.dark ? .22 : .12), borderRadius: BorderRadius.circular(99)),
+                child: Text(lead, style: TextStyle(color: leadColor ?? W.navy, fontWeight: FontWeight.w700, fontSize: 13)),
+              ),
+              if (leadTail != null) ...[SizedBox(width: 8), Expanded(child: Text(leadTail!, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: W.muted, fontSize: 13.5)))],
+            ]),
           ),
           SizedBox(height: 4),
           for (var i = 0; i < rows.length; i++) ...[
@@ -216,11 +256,12 @@ class Notice extends StatelessWidget {
   Notice({super.key, required this.icon, required this.title, required this.sentence, required this.action, required this.onAction});
   @override
   Widget build(BuildContext context) => Container(
-        padding: EdgeInsets.fromLTRB(18, 12, 8, 12),
-        decoration: BoxDecoration(color: W.card, borderRadius: BorderRadius.circular(20)),
+        padding: EdgeInsets.fromLTRB(14, 12, 8, 12),
+        decoration: cardDecoration(),
         child: Row(children: [
-          Icon(icon, color: W.muted, size: 22),
-          SizedBox(width: 18),
+          Container(width: 40, height: 40, decoration: BoxDecoration(color: W.warnSoft, borderRadius: BorderRadius.circular(12)),
+              child: Icon(icon, color: W.warn, size: 21)),
+          SizedBox(width: 14),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(title, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
             Text(sentence, style: TextStyle(fontSize: 13.5, color: W.muted)),
@@ -264,7 +305,7 @@ class HeaderIcon extends StatelessWidget {
   final VoidCallback onTap;
   final Color color;
   final bool dot;
-  HeaderIcon(this.icon, {super.key, required this.onTap, Color? color, this.dot = false}) : color = color ?? W.navy;
+  HeaderIcon(this.icon, {super.key, required this.onTap, Color? color, this.dot = false}) : color = color ?? Colors.white;
   @override
   Widget build(BuildContext context) => IconButton(
         onPressed: onTap,

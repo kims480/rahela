@@ -7,6 +7,7 @@ import '../../session.dart';
 import '../../theme.dart';
 import '../../widgets/calm.dart';
 import '../../widgets/common.dart';
+import '../../widgets/dash.dart';
 import 'job_screen.dart';
 import '../../location_reporter.dart';
 import '../notifications_screen.dart';
@@ -40,8 +41,6 @@ class _DriverHomeState extends State<DriverHome> {
     }
   }
 
-  static const _panel = Color(0xFF17573F);
-  static const _rule = Color(0xFF23684D);
   static const _soft = Color(0xFFA8C4B5);
 
   static const _nextLabel = {
@@ -57,8 +56,8 @@ class _DriverHomeState extends State<DriverHome> {
     final session = context.watch<Session>();
     final api = session.api;
     return Scaffold(
-      backgroundColor: W.navyDark,
       body: SafeArea(
+        top: false,
         child: Loader<Map<String, List<Shipment>>>(
           key: ValueKey(_v),
           load: api.driverJobs,
@@ -74,50 +73,68 @@ class _DriverHomeState extends State<DriverHome> {
               final when = DateTime.tryParse('${p['scheduledOn']}')?.toLocal();
               if (when != null && (next == null || when.isBefore(next))) next = when;
             }
-            return RefreshIndicator(
+            final menu = PopupMenuButton<String>(
+              iconColor: Colors.white,
+              onSelected: (v) => v == 'out' ? session.signOut() : v == 'sec'
+                  ? Navigator.push(context, MaterialPageRoute(builder: (_) => const SecurityScreen()))
+                  : v == 'fb' ? Navigator.push(context, MaterialPageRoute(builder: (_) => const FeedbackScreen()))
+                  : v == 'guide' ? openGuide('DRIVER')
+                  : v == 'theme' ? setThemeMode(W.dark ? ThemeMode.light : ThemeMode.dark)
+                  : setState(L.toggle),
+              itemBuilder: (_) => [
+                PopupMenuItem(value: 'sec', child: Text(t('Sign-in and security'))),
+                PopupMenuItem(value: 'theme', child: Text(W.dark ? t('Light') : t('Dark'))),
+                PopupMenuItem(value: 'guide', child: Text(t('Guide'))),
+                PopupMenuItem(value: 'fb', child: Text(t('Feedback and problems'))),
+                PopupMenuItem(value: 'out', child: Text(t('Sign out'))),
+              ],
+            );
+            return DashPage(
               onRefresh: reload,
-              child: ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 28), children: [
-                CalmHeader(
-                  overline: session.isDemo ? '${t('Demo')} · ${dateTitle()}' : dateTitle(), title: t('Today'), ink: Colors.white, muted: _soft,
-                  actions: [
-                    TextButton(
-                      onPressed: () => setState(() => _online = !_online),
+              hero: DashHero(
+                name: session.name,
+                role: session.companyName.isEmpty ? t('Driver') : session.companyName,
+                roleIcon: Icons.badge_outlined,
+                demo: session.isDemo,
+                bell: NotificationBell(key: ValueKey('bell$_v')),
+                actions: [
+                  InkWell(
+                    borderRadius: BorderRadius.circular(99),
+                    onTap: () => setState(() => _online = !_online),
+                    child: Container(
+                      padding: const EdgeInsets.fromLTRB(10, 6, 12, 6),
+                      decoration: BoxDecoration(color: Colors.white.withValues(alpha: .10), borderRadius: BorderRadius.circular(99),
+                          border: Border.all(color: Colors.white.withValues(alpha: .18))),
                       child: Row(mainAxisSize: MainAxisSize.min, children: [
-                        Container(width: 8, height: 8, decoration: BoxDecoration(color: _online ? calmGreen : _soft, shape: BoxShape.circle)),
+                        Container(width: 8, height: 8, decoration: BoxDecoration(color: _online ? const Color(0xFF6FE3A3) : _soft, shape: BoxShape.circle)),
                         const SizedBox(width: 6),
-                        Text(_online ? t('Online') : t('Offline'), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+                        Text(_online ? t('Online') : t('Offline'), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 13)),
                       ]),
                     ),
-                    NotificationBell(key: ValueKey('bell$_v')),
-                    PopupMenuButton<String>(
-                      iconColor: Colors.white,
-                      onSelected: (v) => v == 'out' ? session.signOut() : v == 'sec'
-                          ? Navigator.push(context, MaterialPageRoute(builder: (_) => const SecurityScreen()))
-                          : v == 'fb' ? Navigator.push(context, MaterialPageRoute(builder: (_) => const FeedbackScreen()))
-                          : v == 'guide' ? openGuide('DRIVER')
-                          : setState(L.toggle),
-                      itemBuilder: (_) => [
-                        PopupMenuItem(value: 'lang', child: Text(L.nextName)),
-                        PopupMenuItem(value: 'sec', child: Text(t('Sign-in and security'))),
-                        PopupMenuItem(value: 'guide', child: Text(t('Guide'))),
-                        PopupMenuItem(value: 'fb', child: Text(t('Feedback and problems'))),
-                        PopupMenuItem(value: 'out', child: Text(t('Sign out'))),
-                      ],
-                    ),
-                  ],
-                ),
+                  ),
+                  menu,
+                ],
+                kpis: [
+                  Kpi(Icons.local_shipping_outlined, '${active.length}', t('Job in hand'), onTap: active.isEmpty ? null : () => _openJob(active.first.id)),
+                  Kpi(Icons.assignment_outlined, '${offers.length}', t('Offers'), accent: offers.isNotEmpty),
+                  Kpi(Icons.verified_outlined, '${done.length}', t('Delivered jobs')),
+                  Kpi(Icons.payments_outlined, pending == 0 ? '0' : pending.toStringAsFixed(0), t('Payout due, OMR')),
+                ],
+              ),
+              children: [
                 if (pending > 0)
-                  QuietLine(lx('${omr(pending)} payout scheduled${next == null ? '' : ' for ${dayTime(next).split(' · ').first}'}', '${omr(pending)} مجدولة للدفع${next == null ? '' : ' ${dayTime(next).split(' · ').first}'}', '${omr(pending)} کی ادائیگی شیڈول${next == null ? '' : ' ${dayTime(next).split(' · ').first}'}'), color: _soft),
+                  QuietLine(lx('${omr(pending)} payout scheduled${next == null ? '' : ' for ${dayTime(next).split(' · ').first}'}', '${omr(pending)} مجدولة للدفع${next == null ? '' : ' ${dayTime(next).split(' · ').first}'}', '${omr(pending)} کی ادائیگی شیڈول${next == null ? '' : ' ${dayTime(next).split(' · ').first}'}')),
                 if (pending > 0) const SizedBox(height: 10),
 
                 // Focus: the job in hand, with its next step as the button.
                 if (active.isNotEmpty)
                   for (final s in active) ...[
+                    LiveShipmentsCard(title: t('Your job on the road'), live: [s], onOpen: (s) => _openJob(s.id)),
+                    const SizedBox(height: 12),
                     FocusBlock(
-                      color: _panel, divider: _rule, leadColor: W.amber, primaryFill: W.amber, primaryInk: W.onAmber,
                       lead: t('Now'), leadTail: s.plate,
                       rows: [
-                        Row2(icon: Icons.local_shipping_outlined, iconColor: W.amber, title: s.route, ink: Colors.white, muted: _soft,
+                        Row2(icon: Icons.local_shipping_outlined, iconColor: W.navy, title: s.route,
                             sentence: shipmentSentence(s), onTap: () => _openJob(s.id)),
                       ],
                       primary: t(_nextLabel[s.status] ?? 'Open job'),
@@ -127,28 +144,28 @@ class _DriverHomeState extends State<DriverHome> {
                   ]
                 else
                   FocusBlock(
-                    color: _panel, divider: _rule, leadColor: _soft,
+                    leadColor: W.muted,
                     lead: _online ? t('Waiting for your next job') : t('You are offline'),
                     rows: [
                       Padding(padding: const EdgeInsets.fromLTRB(20, 6, 20, 4), child: Text(
                         _online ? t('New offers appear below. Pull down to refresh.') : t('Go online to receive job offers.'),
-                        style: const TextStyle(color: Colors.white, fontSize: 15))),
+                        style: TextStyle(color: W.ink, fontSize: 15))),
                     ],
                   ),
 
                 if (_online) ...[
-                  SectionTitle(offers.isEmpty ? t('No offers right now') : t('Offers'), color: Colors.white),
+                  DashSection(offers.isEmpty ? t('No offers right now') : t('Offers')),
                   if (offers.isNotEmpty)
-                    Group(color: _panel, divider: _rule, children: [
+                    Group(children: [
                       for (final s in offers)
                         Row2(
-                          icon: Icons.local_shipping_outlined, iconColor: _soft, title: s.route, ink: Colors.white, muted: _soft,
+                          icon: Icons.local_shipping_outlined, iconColor: W.navy, title: s.route,
                           sentence: '${whenLabel(s.pickupAt)} · ${s.cargoLabel} ${s.weightT.toStringAsFixed(0)} t${s.distanceKm != null ? ' · ${s.distanceKm} km' : ''}',
                           trailingWidget: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
                             Text(s.acceptedQuote == null ? '—' : omr(s.acceptedQuote!.carrierCost),
-                                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+                                style: TextStyle(color: W.ink, fontWeight: FontWeight.w700)),
                             InkWell(onTap: () => _accept(s, api), child: Padding(padding: const EdgeInsets.only(top: 4),
-                                child: Text(t('Accept'), style: TextStyle(color: W.amber, fontWeight: FontWeight.w700, fontSize: 15)))),
+                                child: Text(t('Accept'), style: TextStyle(color: W.navy, fontWeight: FontWeight.w700, fontSize: 15)))),
                           ]),
                         ),
                     ]),
@@ -157,9 +174,9 @@ class _DriverHomeState extends State<DriverHome> {
                   Padding(
                     padding: const EdgeInsets.fromLTRB(6, 16, 6, 0),
                     child: Text(_loc.denied ? t('Location is off. Allow it so the shipper can follow the truck.') : t('Your location is shared with the shipper during the job.'),
-                        style: const TextStyle(color: _soft, fontSize: 13)),
+                        style: TextStyle(color: W.muted, fontSize: 13)),
                   ),
-              ]),
+              ],
             );
           },
         ),

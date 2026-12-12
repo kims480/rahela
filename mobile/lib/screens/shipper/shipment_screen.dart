@@ -7,6 +7,7 @@ import '../../session.dart';
 import '../../theme.dart';
 import '../../widgets/calm.dart';
 import '../../widgets/common.dart';
+import '../../widgets/dash.dart';
 import '../../widgets/transport_doc.dart';
 import '../../widgets/route_map.dart';
 
@@ -43,8 +44,9 @@ class _ShipmentScreenState extends State<ShipmentScreen> {
       builder: (context, s, reload) {
         final q = s.openQuote;
         final canCancel = const ['REQUESTED', 'QUOTED', 'BOOKED', 'ASSIGNED'].contains(s.status);
+        if (s.isActive || s.status == 'DELIVERED') return _tracking(s, reload, canCancel);
         return Scaffold(
-          appBar: AppBar(backgroundColor: W.bg, surfaceTintColor: W.bg, title: Text(s.ref, style: TextStyle(fontSize: 15, color: W.muted))),
+          appBar: AppBar(title: Text(s.ref)),
           body: RefreshIndicator(
             onRefresh: reload,
             child: ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 32), children: [
@@ -82,6 +84,179 @@ class _ShipmentScreenState extends State<ShipmentScreen> {
       },
     );
   }
+
+  bool _street = false;
+
+  /// Tracking layout: map on top, details on a sheet, driver and truck, status stepper, actions.
+  Widget _tracking(Shipment s, Future<void> Function() reload, bool canCancel) {
+    final ev = {for (final e in s.events) e.status: e};
+    const steps = ['ASSIGNED', 'LOADED', 'IN_TRANSIT', 'AT_DROPOFF', 'DELIVERED'];
+    final order = ['BOOKED', 'ASSIGNED', 'AT_PICKUP', 'LOADED', 'IN_TRANSIT', 'AT_DROPOFF', 'DELIVERED'];
+    final at = order.indexOf(s.status);
+    final current = s.status == 'DELIVERED' ? steps.length : steps.lastIndexWhere((st) => order.indexOf(st) <= at);
+    final km = s.distanceKm;
+    final eta = s.status == 'DELIVERED' ? null : DateTime.now().add(Duration(minutes: (((km ?? 100) * (1 - journeyFraction(s))) / 65 * 60).round() + 10));
+    final top = MediaQuery.paddingOf(context).top;
+    return Scaffold(
+      body: RefreshIndicator(
+        onRefresh: reload,
+        edgeOffset: top + 56,
+        child: CustomScrollView(slivers: [
+          SliverAppBar(
+            pinned: true,
+            expandedHeight: 330,
+            title: Text(s.ref),
+            actions: [
+              IconButton(
+                tooltip: _street ? t('Simple map') : t('Street map'),
+                onPressed: () => setState(() => _street = !_street),
+                icon: Icon(_street ? Icons.map_outlined : Icons.layers_outlined),
+              ),
+            ],
+            flexibleSpace: FlexibleSpaceBar(
+              background: Stack(fit: StackFit.expand, children: [
+                if (_street) Padding(padding: EdgeInsets.only(top: top + 56), child: RouteMapView(s, height: 330, rounded: false, street: true)) else SchematicMap(s),
+                PositionedDirectional(
+                  start: 16, bottom: 40,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(99), boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 6)]),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      Container(width: 8, height: 8, decoration: BoxDecoration(color: s.status == 'DELIVERED' ? Colors.grey : calmGreen, shape: BoxShape.circle)),
+                      const SizedBox(width: 6),
+                      Text(s.status == 'DELIVERED' ? t('Delivered') : t('Live tracking'), style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: Color(0xFF14231B))),
+                    ]),
+                  ),
+                ),
+              ]),
+            ),
+          ),
+          SliverToBoxAdapter(child: Container(
+            transform: Matrix4.translationValues(0, -24, 0),
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
+            decoration: BoxDecoration(color: W.bg, borderRadius: const BorderRadius.vertical(top: Radius.circular(26))),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Center(child: Container(width: 44, height: 4, margin: const EdgeInsets.only(bottom: 14), decoration: BoxDecoration(color: W.line, borderRadius: BorderRadius.circular(99)))),
+              Row(children: [
+                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(s.ref, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: W.ink)),
+                  Text(routeOf(s.pickupCity, s.dropCity), style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: W.ink.withValues(alpha: .8))),
+                ])),
+                StatusPill(s.status),
+              ]),
+              const SizedBox(height: 6),
+              Text(shipmentSentence(s), style: TextStyle(fontSize: 13.5, color: W.muted)),
+              const SizedBox(height: 14),
+              Container(
+                padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+                decoration: dashCard(),
+                child: FactsRow([
+                  (Icons.inventory_2_outlined, t('Cargo'), t(s.cargoLabel)),
+                  (Icons.scale_outlined, t('Weight'), tons(s.weightT)),
+                  (Icons.route_outlined, t('Distance'), km == null ? '—' : kms(km)),
+                  (Icons.schedule_rounded, eta == null ? t('Delivered') : t('ETA'), eta == null ? whenLabel(ev['DELIVERED']?.at) : hm(eta)),
+                ]),
+              ),
+              const SizedBox(height: 12),
+              Row(children: [
+                Expanded(child: _personCard(s)),
+                const SizedBox(width: 10),
+                Expanded(child: _truckCard(s)),
+              ]),
+              const SizedBox(height: 18),
+              Text(t('Shipment status'), style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: W.ink)),
+              const SizedBox(height: 12),
+              TrackStepper(current: current, steps: [
+                (t('Truck confirmed'), Icons.assignment_turned_in_outlined),
+                (t('Loaded'), Icons.inventory_outlined),
+                (t('On the way'), Icons.local_shipping_outlined),
+                (t('At drop-off'), Icons.place_outlined),
+                (t('Delivered'), Icons.verified_outlined),
+              ]),
+              const SizedBox(height: 18),
+              Row(children: [
+                if (s.status != 'DELIVERED' && s.driverName != null) ...[
+                  Expanded(child: FilledButton.icon(
+                    style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(46), backgroundColor: const Color(0xFFC99A3E), foregroundColor: Colors.white),
+                    onPressed: () => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${t('Call driver')} ${s.driverPhone ?? ''}'))),
+                    icon: const Icon(Icons.phone_rounded, size: 18), label: Text(t('Call driver')))),
+                  const SizedBox(width: 10),
+                ],
+                Expanded(child: OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(46)),
+                  onPressed: () => showModalBottomSheet(context: context, showDragHandle: true, backgroundColor: W.bg, isScrollControlled: true,
+                      builder: (_) => SafeArea(child: Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 16), child: Column(mainAxisSize: MainAxisSize.min, children: [
+                        Container(padding: const EdgeInsets.fromLTRB(18, 10, 18, 10), decoration: cardDecoration(), child: CalmSteps([
+                          for (final st in order)
+                            (t(statusLabels[st] ?? st), ev[st] == null ? null : whenLabel(ev[st]!.at), order.indexOf(st) < at || s.status == 'DELIVERED' ? 2 : (st == s.status ? 1 : 0)),
+                        ])),
+                      ])))),
+                  icon: const Icon(Icons.list_alt_rounded, size: 18), label: Text(t('Timeline')))),
+              ]),
+              if (s.status == 'DELIVERED') ...[const SizedBox(height: 14), _RateCard(s: s, onRated: () => setState(() => _v++))],
+              const SizedBox(height: 14),
+              Group(children: [
+                Row2(icon: Icons.radio_button_checked, iconColor: W.navy, title: '${t('Pickup')} · ${s.pickupCity}', sentence: s.pickupAddress, trailing: whenLabel(s.pickupAt)),
+                Row2(icon: Icons.location_on_outlined, iconColor: const Color(0xFFC08A2E), title: '${t('Drop-off')} · ${s.dropCity}', sentence: s.dropAddress),
+                if (s.invoiceTotal != null)
+                  Row2(icon: Icons.receipt_long_outlined, title: t('Invoice'), sentence: '${s.invoice?['number'] ?? ''}', trailing: omr(s.invoiceTotal!)),
+              ]),
+              if (!context.read<Session>().isDemo) ...[
+                SectionTitle(t('Transport document')),
+                TransportDocSection(key: ValueKey('doc$_v'), shipmentId: s.id, canEdit: true),
+              ],
+              if (canCancel)
+                Padding(padding: const EdgeInsets.only(top: 14), child: Center(child: TextButton(
+                  onPressed: _busy ? null : () => _confirmCancel(s.id),
+                  child: Text(t('Cancel shipment'), style: TextStyle(color: W.muted, fontWeight: FontWeight.w600))))),
+              SizedBox(height: MediaQuery.paddingOf(context).bottom + 8),
+            ]),
+          )),
+        ]),
+      ),
+    );
+  }
+
+  Widget _personCard(Shipment s) {
+    final name = s.driverName ?? t('Driver to be confirmed');
+    final initials = name.split(' ').where((w) => w.isNotEmpty).take(2).map((w) => w[0]).join();
+    return Container(
+      height: 72,
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+      decoration: dashCard(radius: 16),
+      child: Row(children: [
+        CircleAvatar(radius: 21, backgroundColor: W.navySoft, child: Text(initials, style: TextStyle(color: W.navy, fontWeight: FontWeight.w800))),
+        const SizedBox(width: 9),
+        Expanded(child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Flexible(child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: W.ink))),
+            if (s.driverName != null) ...[const SizedBox(width: 3), const Icon(Icons.verified_rounded, size: 15, color: calmGreen)],
+          ]),
+          Text(t('Driver'), style: TextStyle(fontSize: 12, color: W.muted)),
+        ])),
+      ]),
+    );
+  }
+
+  Widget _truckCard(Shipment s) => Container(
+        height: 72,
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        decoration: dashCard(radius: 16),
+        child: Row(children: [
+          Container(width: 42, height: 42, decoration: BoxDecoration(color: W.navySoft, borderRadius: BorderRadius.circular(12)),
+              child: Icon(Icons.local_shipping_rounded, color: W.navy)),
+          const SizedBox(width: 9),
+          Expanded(child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+              decoration: BoxDecoration(border: Border.all(color: W.ink.withValues(alpha: .6)), borderRadius: BorderRadius.circular(5), color: W.card),
+              child: Text(s.plate ?? '—', textDirection: TextDirection.ltr, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: W.ink, letterSpacing: .5)),
+            ),
+            const SizedBox(height: 3),
+            Text(s.truckLabel, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: W.muted)),
+          ])),
+        ]),
+      );
 
   Future<void> _confirmCancel(String id) async {
     final ok = await showDialog<bool>(
