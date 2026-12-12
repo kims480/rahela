@@ -11,7 +11,7 @@ import 'models.dart';
 ///   flutter run --dart-define=API_URL=https://api.example.om/api/v1
 /// Android emulator reaches the host machine on 10.0.2.2.
 /// Set at build time: --build-name is mirrored here with --dart-define=APP_VERSION.
-const appVersion = String.fromEnvironment('APP_VERSION', defaultValue: '1.10.0');
+const appVersion = String.fromEnvironment('APP_VERSION', defaultValue: '1.11.0');
 const apiUrl = String.fromEnvironment('API_URL', defaultValue: 'http://10.0.2.2:3000/api/v1');
 
 class ApiException implements Exception {
@@ -174,12 +174,25 @@ class Api {
         if (lat != null) 'lat': lat,
         if (lng != null) 'lng': lng,
       }));
-  Future<Shipment> pod(String id, {required String receivedBy, String? signatureUrl, String? note}) async =>
+  /// Damage noted here opens a dispute and holds the carrier payout until operations close it.
+  Future<Shipment> pod(String id, {required String receivedBy, String? signatureUrl, String? note, String? damageNote}) async =>
       Shipment(await post('/driver/jobs/$id/pod', {
         'receivedBy': receivedBy,
         if (signatureUrl != null) 'signatureUrl': signatureUrl,
         if (note != null && note.isNotEmpty) 'quantityNote': note,
+        if (damageNote != null && damageNote.isNotEmpty) 'damageNote': damageNote,
       }));
+  /// Driver hands an assigned job back before loading; operations reassign it.
+  Future<Shipment> declineJob(String id, String reason) async => Shipment(await post('/driver/jobs/$id/decline', {'reason': reason}));
+  /// Report a breakdown, delay, damage and so on. Any signed-in party on the shipment can report.
+  Future<void> reportIncident(String shipmentId, {required String type, required String description, List<String>? photos, double? lat, double? lng}) async =>
+      post('/shipments/$shipmentId/incidents', {
+        'type': type,
+        'description': description,
+        if (photos != null && photos.isNotEmpty) 'photoUrls': photos,
+        if (lat != null) 'lat': lat,
+        if (lng != null) 'lng': lng,
+      });
 
   /// Upload a photo or signature, returns its URL path.
   Future<String> upload(Uint8List bytes, String filename, String mime, [bool retry = true]) async {

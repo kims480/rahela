@@ -45,6 +45,7 @@ class _DriverHomeState extends State<DriverHome> {
 
   static const _nextLabel = {
     'ASSIGNED': 'Head to pickup',
+    'EN_ROUTE': 'Arrive at pickup',
     'AT_PICKUP': 'Load and photograph',
     'LOADED': 'Start the trip',
     'IN_TRANSIT': 'Arrive at drop-off',

@@ -54,7 +54,7 @@ void _opsActions(BuildContext context, bool admin) => showActionSheet(context, t
       if (admin) QuickAction(Icons.insights_outlined, t('Reports and analytics'), () => _push(context, t('Reports and analytics'), const _Reports())),
     ]);
 
-const _live = 'ASSIGNED,AT_PICKUP,LOADED,IN_TRANSIT,AT_DROPOFF';
+const _live = 'ASSIGNED,EN_ROUTE,AT_PICKUP,LOADED,IN_TRANSIT,AT_DROPOFF';
 
 String pct(dynamic v) => v == null ? '—' : '${(num0(v) * 100).round()}%';
 
