@@ -123,7 +123,6 @@ class _Overview extends StatelessWidget {
             name: session.name,
             role: t('Operations'),
             roleIcon: Icons.work_outline_rounded,
-            demo: session.isDemo,
             bell: const NotificationBell(),
             kpis: [
               Kpi(Icons.local_shipping_outlined, '${now['moving'] ?? 0}', t('Loads on the road'), onTap: () => openDispatch(context, _live),

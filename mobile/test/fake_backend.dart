@@ -6,10 +6,10 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:intl/intl.dart';
 
-import 'models.dart';
+import 'package:wasl_mobile/api/models.dart';
 
-/// Offline demo: a small in-memory copy of the Rahelah API that runs inside the app.
-/// Used from "Try the demo" on sign-in, so the app can be shown with no server.
+/// TEST ONLY: a small in-memory copy of the Rahelah API for unit tests and the screenshot harness.
+/// The app itself has no offline demo any more: it always talks to the live API.
 /// A simulated dispatcher prices new requests and assigns trucks after a few seconds.
 class DemoBackend {
   final String role; // SHIPPER, DRIVER, CARRIER_ADMIN or ADMIN

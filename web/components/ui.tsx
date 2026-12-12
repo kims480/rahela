@@ -157,7 +157,7 @@ export function KV({ rows }: { rows: [string, ReactNode][] }) {
 /** Donut with a centre total and a legend (status mixes). */
 export function Donut({ parts, total, label }: { parts: { label: string; n: number; color: string }[]; total?: number; label: string }) {
   const { t } = useLang();
-  const sum = Math.max(1, parts.reduce((s, p) => s + p.n, 0));
+  const real = parts.reduce((s, p) => s + p.n, 0), sum = Math.max(1, real);
   const r = 38, c = 2 * Math.PI * r;
   let off = 0;
   return (
@@ -168,7 +168,7 @@ export function Donut({ parts, total, label }: { parts: { label: string; n: numb
           const len = (p.n / sum) * c; const el = <circle key={p.label} cx="50" cy="50" r={r} fill="none" stroke={p.color} strokeWidth="13" strokeDasharray={`${Math.max(0, len - 1.5)} ${c}`} strokeDashoffset={-off} transform="rotate(-90 50 50)" className="donut-seg" />;
           off += len; return el;
         })}
-        <text x="50" y="50" textAnchor="middle" className="donut-n">{total ?? sum}</text>
+        <text x="50" y="50" textAnchor="middle" className="donut-n">{total ?? real}</text>
         <text x="50" y="64" textAnchor="middle" className="donut-l">{t('Total')}</text>
       </svg>
       <ul>

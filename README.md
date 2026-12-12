@@ -26,7 +26,7 @@ With Docker:
 
 ```bash
 docker compose up -d --build
-docker compose exec api npx ts-node prisma/seed.ts   # demo data
+docker compose exec api npm run seed:demo   # sample data, local only (wipes the database)
 # API http://localhost:3000/api/v1 · Web http://localhost:3001
 ```
 
@@ -34,7 +34,7 @@ Without Docker (Node 22, PostgreSQL 16, Flutter stable):
 
 ```bash
 cd api && cp .env.example .env      # set DATABASE_URL
-npm install && npx prisma migrate deploy && npm run db:seed
+npm install && npx prisma migrate deploy && npm run seed:demo   # sample data, local only
 npm run dev
 
 cd ../web && npm install && npm run dev            # http://localhost:3001
@@ -43,9 +43,18 @@ cd ../mobile && flutter pub get
 flutter run --dart-define=API_URL=http://10.0.2.2:3000/api/v1   # Android emulator
 ```
 
-## Demo accounts
+## Live data and the demo accounts
 
-Sign-in is by mobile number and one-time code. With `OTP_DEV_MODE=true` the code is always **123456**.
+Production runs on live data only. The deploy runs `prisma db seed` (`api/prisma/seed.ts`), which never deletes
+anything: on an empty database it creates the first admin from `BOOTSTRAP_ADMIN_PHONE` (plus optional
+`BOOTSTRAP_ADMIN_USERNAME` / `BOOTSTRAP_ADMIN_PASSWORD`) in `deploy/.env`. To remove the old sample rows from a live
+database, run the Deploy workflow by hand with **demo_data = check** (dry run), then **remove** (takes a `pg_dump`
+backup to `/opt/rahela` first and refuses to run if no real admin would remain).
+
+The mobile app has no offline demo: it always talks to the API.
+
+For local development and CI only, `npm run seed:demo` (`api/prisma/demo-seed.ts`) wipes the database and loads
+sample data. Sign-in is by mobile number and one-time code; with `OTP_DEV_MODE=true` the code is always **123456**.
 
 | Role | Number | Where |
 |---|---|---|
@@ -55,7 +64,7 @@ Sign-in is by mobile number and one-time code. With `OTP_DEV_MODE=true` the code
 | Carrier admin (Al Hajar Transport) | +968 9000 0030 | Web `/carrier` |
 | Driver (Saif, Al Hajar Transport) | +968 9000 0020 | Mobile |
 
-All companies, people and figures in the seed data are fictional.
+All companies, people and figures in the demo seed are fictional.
 
 ## Booking workflow
 

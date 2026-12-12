@@ -1,13 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wasl_mobile/api/api_client.dart';
-import 'package:wasl_mobile/api/demo_backend.dart';
+import 'fake_backend.dart';
 
 void main() {
   test('demo shipper can approve a quote and create a request', () async {
     final api = Api();
-    expect(api.isDemo, false);
     api.useClient(DemoBackend('SHIPPER').client);
-    expect(api.isDemo, true);
     final list = await api.myShipments();
     final quoted = list.firstWhere((s) => s.status == 'QUOTED');
     final booked = await api.acceptQuote(quoted.id);

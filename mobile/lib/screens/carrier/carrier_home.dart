@@ -86,7 +86,6 @@ class _Today extends StatelessWidget {
             name: session.name,
             role: co['name'] ?? t('Carrier'),
             roleIcon: Icons.local_shipping_outlined,
-            demo: session.isDemo,
             bell: const NotificationBell(),
             kpis: [
               Kpi(Icons.local_shipping_outlined, '${d.vehicles.length}', t('Trucks in fleet'), onTap: () => go(2)),

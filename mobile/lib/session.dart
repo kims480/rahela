@@ -1,8 +1,8 @@
 import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'api/api_client.dart';
-import 'api/demo_backend.dart';
 
 /// Holds the signed-in user and token; persists the token between launches.
 class Session extends ChangeNotifier {
@@ -22,27 +22,19 @@ class Session extends ChangeNotifier {
   String get name => user?['name'] ?? '';
   String get companyName => user?['company']?['name'] ?? '';
 
-  bool get isDemo => api.isDemo;
-
-  /// Start the offline demo as a shipper or a driver. No server needed.
-  Future<void> startDemo(String role) async {
-    final demo = DemoBackend(role);
-    api.useClient(demo.client);
-    api.token = 'demo';
-    user = demo.user;
-    (await SharedPreferences.getInstance()).setString('demoRole', role);
+  /// Tests and the screenshot harness only: answer requests from an in-memory backend.
+  @visibleForTesting
+  void useFakeBackend(http.Client client, Map<String, dynamic> fakeUser) {
+    api.useClient(client);
+    api.token = 'test';
+    user = fakeUser;
     notifyListeners();
   }
 
   Future<void> restore() async {
     final prefs = await SharedPreferences.getInstance();
-    final demoRole = prefs.getString('demoRole');
-    if (demoRole != null) {
-      await startDemo(demoRole);
-      ready = true;
-      notifyListeners();
-      return;
-    }
+    // Versions before 1.10 had an offline demo; drop a leftover demo session so the app opens on live sign-in.
+    await prefs.remove('demoRole');
     api.token = prefs.getString('token');
     api.refreshToken = prefs.getString('refreshToken');
     if (api.token != null) {
@@ -94,7 +86,7 @@ class Session extends ChangeNotifier {
   Future<void> register(Map<String, dynamic> body) async => _start(await api.register(body));
 
   Future<void> signOut({bool server = true}) async {
-    if (server && !api.isDemo && api.token != null) await api.logout();
+    if (server && api.token != null && api.token != 'test') await api.logout();
     api.token = null;
     api.refreshToken = null;
     user = null;
@@ -102,7 +94,6 @@ class Session extends ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove('token');
     await prefs.remove('refreshToken');
-    await prefs.remove('demoRole');
     notifyListeners();
   }
 }

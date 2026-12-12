@@ -62,13 +62,12 @@ class DashHero extends StatelessWidget {
   final IconData roleIcon;
   final List<Kpi> kpis;
   final Widget? bell;
-  final bool demo;
   /// Section screens (like the dispatch board) show a title and subtitle instead of the greeting.
   final String? title, subtitle;
   /// Extra controls on the role row (the driver's online switch, a menu).
   final List<Widget> actions;
   const DashHero({super.key, this.name = '', this.role = '', this.roleIcon = Icons.work_outline_rounded,
-      required this.kpis, this.bell, this.demo = false, this.title, this.subtitle, this.actions = const []});
+      required this.kpis, this.bell, this.title, this.subtitle, this.actions = const []});
 
   @override
   Widget build(BuildContext context) {
@@ -101,14 +100,6 @@ class DashHero extends StatelessWidget {
                   Flexible(child: Text(title != null ? (subtitle ?? '') : '$role · ${DateFormat('EEE d MMM', L.code).format(DateTime.now())}',
                       maxLines: 1, overflow: TextOverflow.ellipsis,
                       style: TextStyle(color: Colors.white.withValues(alpha: .8), fontSize: 12, fontWeight: FontWeight.w500))),
-                  if (demo) ...[
-                    const SizedBox(width: 6),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
-                      decoration: BoxDecoration(color: const Color(0xFFF2C14E), borderRadius: BorderRadius.circular(99)),
-                      child: Text(t('Demo'), style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: Color(0xFF3A2A00))),
-                    ),
-                  ],
                 ]),
               ])),
               ...actions,
@@ -694,13 +685,8 @@ class _LiveSlide extends StatelessWidget {
   const _LiveSlide(this.s, {required this.onOpen, this.onExpand});
 
   String _eta() {
-    final km = s.distanceKm ?? 120;
-    final done = journeyFraction(s);
-    final mins = (km * (1 - done) / 65 * 60).round() + (s.status == 'AT_PICKUP' || s.status == 'ASSIGNED' ? 45 : 0);
-    if (s.status == 'ASSIGNED' && s.pickupAt != null && s.pickupAt!.isAfter(DateTime.now())) {
-      return DateFormat('HH:mm').format(s.pickupAt!.add(Duration(minutes: (km / 65 * 60).round() + 60)));
-    }
-    return DateFormat('HH:mm').format(DateTime.now().add(Duration(minutes: math.max(5, mins))));
+    final e = estimatedArrival(s);
+    return e == null ? '—' : DateFormat('HH:mm').format(e);
   }
 
   @override
@@ -759,12 +745,42 @@ class _LiveSlide extends StatelessWidget {
 }
 
 /// How far along the route the truck is, 0..1, from its status.
-double journeyFraction(Shipment s) => switch (s.status) {
-      'IN_TRANSIT' => .55,
-      'AT_DROPOFF' => .97,
-      'LOADED' => .06,
-      _ => 0,
-    };
+/// How far along the road a load is, 0..1. Uses the truck's last GPS fix against the pickup and drop-off
+/// points when the server has them, otherwise the reported status.
+double journeyFraction(Shipment s) {
+  final byStatus = switch (s.status) {
+    'IN_TRANSIT' => .55,
+    'AT_DROPOFF' => .97,
+    'LOADED' => .06,
+    _ => 0.0,
+  };
+  if (s.status != 'IN_TRANSIT' || s.lastLat == null || s.lastLng == null || s.pickupLat == null || s.pickupLng == null || s.dropLat == null || s.dropLng == null) {
+    return byStatus;
+  }
+  final total = kmBetween(s.pickupLat!, s.pickupLng!, s.dropLat!, s.dropLng!);
+  if (total < 1) return byStatus;
+  final left = kmBetween(s.lastLat!, s.lastLng!, s.dropLat!, s.dropLng!);
+  return (1 - left / total).clamp(.05, .95);
+}
+
+/// Great-circle distance in km.
+double kmBetween(double lat1, double lng1, double lat2, double lng2) {
+  const r = 6371.0, d = math.pi / 180;
+  final a = math.pow(math.sin((lat2 - lat1) * d / 2), 2) + math.cos(lat1 * d) * math.cos(lat2 * d) * math.pow(math.sin((lng2 - lng1) * d / 2), 2);
+  return 2 * r * math.asin(math.sqrt(a));
+}
+
+/// Estimated arrival at drop-off from the route distance, progress and a 65 km/h average; null when the
+/// distance is not known (no guessing).
+DateTime? estimatedArrival(Shipment s) {
+  final km = s.distanceKm;
+  if (km == null || s.status == 'DELIVERED' || s.status == 'CANCELLED') return null;
+  if (s.status == 'ASSIGNED' && s.pickupAt != null && s.pickupAt!.isAfter(DateTime.now())) {
+    return s.pickupAt!.add(Duration(minutes: (km / 65 * 60).round() + 60));
+  }
+  final mins = (km * (1 - journeyFraction(s)) / 65 * 60).round() + (s.status == 'AT_PICKUP' || s.status == 'ASSIGNED' ? 45 : 0);
+  return DateTime.now().add(Duration(minutes: math.max(5, mins)));
+}
 
 class _MapPainter extends CustomPainter {
   final Shipment? s;

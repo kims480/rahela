@@ -197,6 +197,7 @@ function FleetMix({ mix }: { mix: Dash['truckMix'] }) {
   const order = ['DYNA', 'CAR_CARRIER', 'PICKUP'];
   const icon: Record<string, string> = { DYNA: 'local_shipping', CAR_CARRIER: 'directions_car', PICKUP: 'airport_shuttle' };
   const sorted = [...mix].sort((a, b) => order.indexOf(a.type) - order.indexOf(b.type));
+  if (!mix.some((x) => x.jobs > 0)) return <div className="empty">{t('No delivered jobs yet.')}</div>;
   return (
     <div className="fleet">
       <div className="fleet-bar" role="img" aria-label={sorted.map((x) => `${t(TRUCK[x.type] ?? x.type)} ${x.jobs}`).join(', ')}>
