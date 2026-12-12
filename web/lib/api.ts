@@ -93,8 +93,8 @@ export const city = (c?: string | null) => (c ? tr(c) : '—');
 
 export const STATUS: Record<string, [string, string]> = {
   REQUESTED: ['Needs quote', 'warn'], QUOTED: ['Quote sent', 'info'], BOOKED: ['Booked · awaiting driver', 'purple'],
-  ASSIGNED: ['Truck confirmed', 'info'], AT_PICKUP: ['At pickup', 'info'], LOADED: ['Loaded', 'info'],
-  IN_TRANSIT: ['In transit', 'info'], AT_DROPOFF: ['At drop-off', 'info'], DELIVERED: ['Delivered', 'ok'], CANCELLED: ['Cancelled', 'muted'],
+  ASSIGNED: ['Truck confirmed', 'purple'], AT_PICKUP: ['At pickup', 'road'], LOADED: ['Loaded', 'road'],
+  IN_TRANSIT: ['In transit', 'road'], AT_DROPOFF: ['At drop-off', 'road'], DELIVERED: ['Delivered', 'ok'], CANCELLED: ['Cancelled', 'muted'],
 };
 // PRD FR-010 vehicle categories, with the maximum load the API enforces (FR-013/FR-015).
 export const TRUCK: Record<string, string> = { PICKUP: 'Pickup truck', CAR_CARRIER: 'Car carrier', DYNA: 'Dyna' };

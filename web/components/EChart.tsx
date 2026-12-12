@@ -13,7 +13,7 @@ export type Viz = typeof VIZ.light;
  * Client-only ECharts mount. `option` is a function of the theme colours so light and
  * dark are each chosen, not flipped. `gl` loads echarts-gl for 3D series.
  */
-export function EChart({ option, height = 300, gl = false, label, maps }: { option: (v: Viz, dark: boolean) => any; height?: number; gl?: boolean; label: string; maps?: Record<string, any> }) {
+export function EChart({ option, height = 300, gl = false, label, maps, onReady }: { option: (v: Viz, dark: boolean) => any; height?: number; gl?: boolean; label: string; maps?: Record<string, any>; onReady?: (chart: any) => void }) {
   const el = useRef<HTMLDivElement>(null);
   const chart = useRef<any>(null);
   const { dark } = useLang();
@@ -37,6 +37,7 @@ export function EChart({ option, height = 300, gl = false, label, maps }: { opti
         tooltip: { backgroundColor: dark ? '#1E2621' : '#FFFFFF', borderColor: v.grid, textStyle: { color: v.ink, fontSize: 12 }, extraCssText: 'border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.18);' },
         ...option(v, dark),
       });
+      onReady?.(c);
       ro = new ResizeObserver(() => c.resize());
       ro.observe(el.current);
     })();

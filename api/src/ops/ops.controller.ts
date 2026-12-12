@@ -46,13 +46,22 @@ export class OpsController {
   constructor(private prisma: PrismaService, private svc: ShipmentsService, private audit: AuditService, private payments: PaymentsService, private cache: CacheService, private promos: PromotionsService) {}
 
   @Get('shipments')
-  shipments(@Query('status') status?: string, @Query('view') view?: 'queue' | 'live' | 'all') {
+  shipments(@Query('status') status?: string, @Query('view') view?: 'queue' | 'live' | 'all' | 'board') {
+    if (view === 'board') {
+      // Dispatch board: everything open, plus deliveries from the last 14 days.
+      const since = new Date(Date.now() - 14 * 86_400_000);
+      return this.prisma.shipment.findMany({
+        where: { OR: [{ status: { notIn: ['DELIVERED', 'CANCELLED'] as ShipmentStatus[] } }, { status: 'DELIVERED', updatedAt: { gte: since } }] },
+        include: shipmentInclude, orderBy: { pickupAt: 'asc' }, take: 300,
+      });
+    }
     const where =
       status ? { status: { in: status.split(',') as ShipmentStatus[] } }
       : view === 'queue' ? { status: { in: ['REQUESTED', 'QUOTED', 'BOOKED'] as ShipmentStatus[] } }
       : view === 'live' ? { status: { in: ACTIVE } }
       : {};
-    return this.prisma.shipment.findMany({ where, include: shipmentInclude, orderBy: { pickupAt: 'asc' }, take: 200 });
+    // The full order book shows the newest pickups first; queues show the next pickup first.
+    return this.prisma.shipment.findMany({ where, include: shipmentInclude, orderBy: { pickupAt: view === 'all' && !status ? 'desc' : 'asc' }, take: 200 });
   }
 
   /** Dispatcher books on behalf of a shipper (phone or WhatsApp orders). */
@@ -224,7 +233,8 @@ export class OpsController {
     const now = new Date();
     const since84 = new Date(now.getTime() - 83 * day); since84.setHours(0, 0, 0, 0);
     const since30 = new Date(now.getTime() - 30 * day);
-    const [kpis, reports, recent, mix, waitingQuote, awaitingShipper, carriers, shippers] = await Promise.all([
+    const since14 = new Date(now.getTime() - 13 * day); since14.setHours(0, 0, 0, 0);
+    const [kpis, reports, recent, mix, waitingQuote, awaitingShipper, carriers, shippers, delivered14, delivered30, pod30] = await Promise.all([
       this.kpis(), this.reports(),
       this.prisma.shipment.findMany({ where: { createdAt: { gte: since84 } }, select: { createdAt: true, updatedAt: true, status: true } }),
       this.prisma.shipment.groupBy({ by: ['truckType'], _count: { _all: true }, where: { createdAt: { gte: new Date(now.getTime() - 183 * day) }, status: { not: 'CANCELLED' } } }),
@@ -232,7 +242,17 @@ export class OpsController {
       this.prisma.shipment.count({ where: { status: 'QUOTED' } }),
       this.prisma.company.count({ where: { type: 'CARRIER', status: 'APPROVED' } }),
       this.prisma.company.count({ where: { type: 'SHIPPER' } }),
+      this.prisma.shipment.findMany({ where: { status: 'DELIVERED', updatedAt: { gte: since14 } }, select: { updatedAt: true, quotes: { where: { status: 'ACCEPTED' }, select: { price: true } } } }),
+      this.prisma.shipment.count({ where: { status: 'DELIVERED', updatedAt: { gte: since30 } } }),
+      this.prisma.shipment.count({ where: { status: 'DELIVERED', updatedAt: { gte: since30 }, pod: { isNot: null } } }),
     ]);
+    // Freight value delivered per day, last 14 days (this week against the one before).
+    const value = new Map<string, number>();
+    for (let i = 0; i < 14; i++) value.set(new Date(since14.getTime() + i * day).toISOString().slice(0, 10), 0);
+    for (const s of delivered14) {
+      const k = s.updatedAt.toISOString().slice(0, 10);
+      if (value.has(k)) value.set(k, value.get(k)! + Number(s.quotes[0]?.price ?? 0));
+    }
     // Daily requests and deliveries for the last 12 weeks.
     const daily = new Map<string, { date: string; requests: number; delivered: number }>();
     for (let i = 0; i < 84; i++) {
@@ -259,6 +279,8 @@ export class OpsController {
       truckMix: mix.map((m) => ({ type: m.truckType, jobs: m._count._all })).sort((a, b) => b.jobs - a.jobs),
       daily: [...daily.values()],
       now: { moving: kpis.live, waitingQuote, awaitingShipper, carriers, shippers },
+      value: [...value.entries()].map(([date, gmv]) => ({ date, gmv: Math.round(gmv * 1000) / 1000 })),
+      pod: { delivered: delivered30, signed: pod30 },
     };
   }
 
@@ -280,13 +302,15 @@ export class OpsController {
       if (q && arrived && arrived.at <= q.arrivalTo) onTime++;
       if (q) contribution += Number(q.price) - Number(q.carrierCost) - 5;
     }
-    const [quotesSent, quotesAccepted, openInvoices, activeShippers, queue, live] = await Promise.all([
+    const [quotesSent, quotesAccepted, openInvoices, activeShippers, queue, live, needsQuote, toAssign] = await Promise.all([
       this.prisma.quote.count({ where: { createdAt: { gte: monthStart } } }),
       this.prisma.quote.count({ where: { createdAt: { gte: monthStart }, status: 'ACCEPTED' } }),
       this.prisma.invoice.aggregate({ _sum: { total: true }, where: { status: { in: ['ISSUED', 'OVERDUE'] } } }),
       this.prisma.shipment.groupBy({ by: ['shipperId'], where: { createdAt: { gte: monthStart } } }),
       this.prisma.shipment.count({ where: { status: { in: ['REQUESTED', 'QUOTED', 'BOOKED'] } } }),
       this.prisma.shipment.count({ where: { status: { in: ACTIVE } } }),
+      this.prisma.shipment.count({ where: { status: 'REQUESTED' } }),
+      this.prisma.shipment.count({ where: { status: 'BOOKED' } }),
     ]);
     const n = delivered.length;
     return {
@@ -298,6 +322,8 @@ export class OpsController {
       activeShippers: activeShippers.length,
       queue,
       live,
+      needsQuote,
+      toAssign,
     };
   }
 }
