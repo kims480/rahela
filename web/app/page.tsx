@@ -4,53 +4,16 @@ import LogoMorph from '../components/LogoMorph';
 import LangSwitch from '../components/LangSwitch';
 import { CSSProperties, ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
-import { api, route } from '../lib/api';
+import { route } from '../lib/api';
+import Contact from '../components/landing/Contact';
+import MobileLanding from '../components/landing/MobileLanding';
 import { useLang } from '../lib/i18n';
 
 const CorridorScene = dynamic(() => import('../components/landing/CorridorScene'), { ssr: false });
 const FleetScene = dynamic(() => import('../components/landing/FleetScene'), { ssr: false });
 const OmanMap = dynamic(() => import('../components/landing/OmanMap'), { ssr: false });
 
-const STEPS = [
-  ['Request', 'Tell us the cargo, route, truck type and pickup time, any hour of the day. Add photos if it helps.'],
-  ['Fixed-price quote', 'A dispatcher checks verified carriers near you and sends one clear price with VAT, arrival window and waiting rules.'],
-  ['Track', 'Approve and follow every milestone: truck confirmed, loaded with photos, in transit, arrived.'],
-  ['Proof & invoice', 'The receiver signs on the driver’s phone. You get the digital proof of delivery and the invoice at once.'],
-];
-/** The brand promise: Rahelah is the one you call, and it shows up. */
-const RESCUE = [
-  ['24/7 dispatch desk', 'A real person answers day and night, on weekends and on Eid. Call, WhatsApp or book in the app.', 'support_agent'],
-  ['Urgent trucks', 'Site waiting, line stopped, shipment stuck at the port? Mark it urgent and we find the nearest verified truck.', 'bolt'],
-  ['Breakdown backup', 'If a truck breaks down on the way, we arrange a replacement and move your cargo, and keep you posted.', 'car_crash'],
-  ['With you until delivery', 'One named dispatcher follows your load from pickup to signature and steps in if anything slips.', 'shield_with_heart'],
-];
-const SHIPPER = [
-  ['Confirmed arrival windows', 'No more calling around to find out when a truck will come.'],
-  ['One request, vetted carriers', 'Every carrier is checked for CR, Naql card and insurance before taking a job.'],
-  ['No surprise charges', 'Waiting time, cancellation and loading rules are published with every quote.'],
-  ['A named dispatcher', 'One person who owns your shipment and escalates if anything slips.'],
-];
-const CARRIER = [
-  ['Steady B2B loads', 'Recurring industrial and construction freight, plus return loads on your routes.'],
-  ['Paid within 7 days', 'Payment scheduled within seven days of a signed proof of delivery.'],
-  ['Less paperwork', 'Digital job cards, photos, signatures and payout statements in one app.'],
-  ['No joining fee', 'Free to join while we build volume across Oman.'],
-];
-
-const STATS: [number, string, string, string][] = [
-  [24, '/7', 'dispatch desk, every day of the year', 'support_agent'],
-  [11, '', 'governorates covered', 'map'],
-  [7, ' days', 'from proof of delivery to carrier payout', 'payments'],
-  [100, '%', 'digital proof of delivery', 'draw'],
-];
-const FLEET = [
-  { name: 'Pickup truck', cap: '1.5 t', icon: 'airport_shuttle', use: 'Urgent parts, pallets and small site deliveries inside cities.' },
-  { name: 'Dyna', cap: '7 t', icon: 'local_shipping', use: 'Building materials, steel, pipes and palletised goods between cities.' },
-  { name: 'Car carrier', cap: '20 t', icon: 'directions_car', use: 'Dealer and fleet vehicle moves, and recovering vehicles, up to 4 cars per trip.' },
-];
-const STEP_ICONS = ['edit_note', 'request_quote', 'route', 'task_alt'];
-const SHIP_ICONS = ['schedule', 'verified_user', 'price_check', 'support_agent'];
-const CARR_ICONS = ['inventory_2', 'payments', 'phone_iphone', 'handshake'];
+import { STEPS, RESCUE, SHIPPER, CARRIER, STATS, FLEET, STEP_ICONS, SHIP_ICONS, CARR_ICONS } from '../components/landing/content';
 
 /** Adds .in when the element scrolls into view (once). */
 function useReveal() {
@@ -94,8 +57,24 @@ function Counter({ to, suffix }: { to: number; suffix: string }) {
   return <span ref={ref} dir="ltr">{v}{suffix}</span>;
 }
 
+/** true on phones (under 768px), false on wider screens, null before the first client render. */
+function usePhone() {
+  const [phone, setPhone] = useState<boolean | null>(null);
+  useEffect(() => {
+    const mq = matchMedia('(max-width: 767px)');
+    const on = () => setPhone(mq.matches);
+    on(); mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  }, []);
+  return phone;
+}
+
 export default function Home() {
-  const { t, lang, toggle, dark, setTheme } = useLang();
+  const { t, lang, dark, setTheme } = useLang();
+  const phone = usePhone();
+  // Phones get their own app-style layout (see MobileLanding); the desktop page is untouched.
+  // Both are in the markup so there is no flash, and CSS shows one; the WebGL scenes only start where they are seen.
+  const desk = phone === false;
   const [truck, setTruck] = useState(1);
   const [scrolled, setScrolled] = useState(false);
   const pick = useCallback((i: number) => setTruck(i), []);
@@ -110,7 +89,9 @@ export default function Home() {
     return () => window.removeEventListener('scroll', on);
   }, []);
   return (
-    <div className="site">
+    <>
+    {phone !== false && <MobileLanding />}
+    <div className="site lp-desk">
       <header className={`site-head glass ${scrolled ? 'solid' : ''}`}>
         <Link href="/" className="display" style={{ fontSize: 22, color: 'var(--on-brand)', display: 'flex', alignItems: 'center', gap: 10 }}><LogoMorph size={40} />{t('Rahelah')}</Link>
         <nav className="site-nav" aria-label={t('Main')}>
@@ -123,7 +104,7 @@ export default function Home() {
       </header>
 
       <section className="hero3d">
-        <CorridorScene lang={lang} />
+        {desk && <CorridorScene lang={lang} />}
         <div className="hero3d-shade" aria-hidden="true" />
         <div className="hero3d-copy">
           <span className="eyebrow"><span className="live-dot" />{t('On call 24/7 · across Oman')}</span>
@@ -177,7 +158,7 @@ export default function Home() {
         </div>
       </section>
 
-      <OmanMap />
+      {desk && <OmanMap />}
 
       <section id="how" className="band journey">
         <span className="eyebrow dark reveal">{t('From request to invoice')}</span>
@@ -208,7 +189,7 @@ export default function Home() {
           </div>
           <p className="fleet-use" aria-live="polite"><b>{t('{name}, up to {cap}.', { name: t(FLEET[truck].name), cap: t(FLEET[truck].cap) })}</b> {t(FLEET[truck].use)}</p>
         </div>
-        <div className="fleet-stage reveal"><FleetScene active={truck} onPick={pick} /><span className="fleet-hint">{t('Tap a truck')}</span></div>
+        <div className="fleet-stage reveal">{desk && <FleetScene active={truck} onPick={pick} />}<span className="fleet-hint">{t('Tap a truck')}</span></div>
       </section>
 
       <section id="shippers" className="band split">
@@ -245,38 +226,6 @@ export default function Home() {
         <span style={{ display: 'flex', gap: 16 }}><Link href="/guide">{t('Guide')}</Link><Link href="/developers">{t('Developers')}</Link><Link href="/login">{t('Sign in')}</Link><Link href="/signup">{t('Sign up')}</Link></span>
       </footer>
     </div>
-  );
-}
-
-function Contact() {
-  const { t } = useLang();
-  const [f, setF] = useState({ name: '', company: '', phone: '', interest: 'shipper', message: '' });
-  const [state, setState] = useState<'idle' | 'sent' | 'error'>('idle');
-  const [err, setErr] = useState('');
-  const set = (k: string) => (e: any) => setF({ ...f, [k]: e.target.value });
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    try {
-      await api('/public/leads', { method: 'POST', body: { ...f, phone: `+968${f.phone.replace(/\D/g, '')}`, message: f.message || undefined } });
-      setState('sent');
-    } catch (e: any) { setState('error'); setErr(e.message); }
-  };
-  return (
-    <section id="contact" className="band split">
-      <div><h2>{t('Contact us')}</h2><p className="lead">{t('Have a load coming up, an urgent move, or trucks with spare capacity? Leave your details and a dispatcher will call you back, any time.')}</p></div>
-      {state === 'sent' ? <div className="card benefit"><b>{t('Thank you.')}</b><p>{t('We will call you shortly.')}</p></div> : (
-        <form className="card panel" onSubmit={submit} style={{ flex: '2 1 420px', maxWidth: 720 }}>
-          <div className="grid2" style={{ gap: 10 }}>
-            <div className="field"><label className="lbl" htmlFor="cn">{t('Name')}</label><input id="cn" value={f.name} onChange={set('name')} required minLength={2} /></div>
-            <div className="field"><label className="lbl" htmlFor="cc">{t('Company')}</label><input id="cc" value={f.company} onChange={set('company')} required minLength={2} /></div>
-            <div className="field"><label className="lbl" htmlFor="cp">{t('Mobile (+968)')}</label><input id="cp" value={f.phone} onChange={set('phone')} required inputMode="tel" /></div>
-            <div className="field"><label className="lbl" htmlFor="ci">{t('I am a')}</label><select id="ci" value={f.interest} onChange={set('interest')}><option value="shipper">{t('Shipper')}</option><option value="carrier">{t('Carrier')}</option></select></div>
-          </div>
-          <div className="field"><label className="lbl" htmlFor="cm">{t('Message (optional)')}</label><textarea id="cm" rows={3} value={f.message} onChange={set('message')} /></div>
-          {state === 'error' && <span className="err">{t(err)}</span>}
-          <button className="btn primary">{t('Send')}</button>
-        </form>
-      )}
-    </section>
+    </>
   );
 }
