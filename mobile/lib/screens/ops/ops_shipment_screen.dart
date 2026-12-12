@@ -123,7 +123,7 @@ class _OpsShipmentScreenState extends State<OpsShipmentScreen> {
         return Padding(
           padding: EdgeInsets.fromLTRB(16, 0, 16, 16 + MediaQuery.of(c).viewInsets.bottom),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text(t('Build quote'), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+            Text(t('Build quote'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
             Text('${s.ref} · ${s.route} · ${s.truckLabel}', style: TextStyle(color: W.muted)),
             const SizedBox(height: 12),
             if (carriers.isEmpty) Text(lx('No approved carrier has an active ${s.truckLabel}.', 'لا يوجد ناقل معتمد لديه ${s.truckLabel} نشطة.', 'کسی منظور شدہ کیریئر کے پاس فعال ${s.truckLabel} نہیں۔'), style: TextStyle(color: W.muted)),
@@ -187,7 +187,7 @@ class _OpsShipmentScreenState extends State<OpsShipmentScreen> {
       builder: (c) => StatefulBuilder(builder: (c, set) => SafeArea(child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text('${co['name']}', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+          Text('${co['name']}', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
           const SizedBox(height: 12),
           DropdownButtonFormField<String>(initialValue: driverId, decoration: InputDecoration(labelText: t('Driver')),
               items: [for (final d in drivers) DropdownMenuItem(value: d['id'] as String, child: Text('${d['name']}'))], onChanged: (v) => set(() => driverId = v)),
@@ -211,7 +211,7 @@ class _OpsShipmentScreenState extends State<OpsShipmentScreen> {
       builder: (c) => Padding(
         padding: EdgeInsets.fromLTRB(16, 0, 16, 16 + MediaQuery.of(c).viewInsets.bottom),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text(t('Add extra charge'), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+          Text(t('Add extra charge'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
           Text(t('Shown as an additional expense on the transport document.'), style: TextStyle(color: W.muted)),
           const SizedBox(height: 12),
           TextField(controller: label, decoration: InputDecoration(labelText: t('What for'))),

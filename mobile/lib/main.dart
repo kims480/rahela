@@ -38,7 +38,8 @@ class WaslApp extends StatelessWidget {
               W.dark = dark;
               WidgetsBinding.instance.addPostFrameCallback((_) => rebuildAll(context));
             }
-            return child!;
+            // Cap very large system font sizes so dashboards keep their layout.
+            return MediaQuery.withClampedTextScaling(maxScaleFactor: 1.12, child: child!);
           },
           locale: locale,
           supportedLocales: const [Locale('en'), Locale('ar'), Locale('ur')],

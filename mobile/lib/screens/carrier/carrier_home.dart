@@ -95,13 +95,19 @@ class _Today extends StatelessWidget {
             ],
           ),
           children: [
+            AttentionStrip([
+              Alert(Icons.assignment_ind_outlined, offers, t('Jobs to assign'), const Color(0xFFC08A2E), () => go(1)),
+              Alert(Icons.event_busy_outlined, expiring.length, t('Expiring docs'), const Color(0xFFD93B2B), () => _openDocuments(context)),
+              Alert(Icons.local_parking_rounded, d.vehicles.where((v) => !busyPlates.contains(v['plate'])).length, t('Idle trucks'), const Color(0xFF2F6FB0), () => go(2)),
+            ]),
+            const SizedBox(height: 10),
             QuickActions([
               QuickAction(Icons.assignment_ind_outlined, t('Assign jobs'), () => go(1), primary: true, badge: offers),
               QuickAction(Icons.local_shipping_outlined, t('Fleet'), () => go(2)),
               QuickAction(Icons.verified_user_outlined, t('Compliance'), () => _openDocuments(context)),
               QuickAction(Icons.payments_outlined, t('Payouts'), () => _openPayouts(context, d.payouts)),
             ]),
-            const SizedBox(height: 16),
+            const SizedBox(height: 10),
             // Compliance at a glance.
             Container(
               padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
@@ -135,7 +141,7 @@ class _Today extends StatelessWidget {
               ]),
             ),
             if (expiring.isNotEmpty) ...[
-              const SizedBox(height: 16),
+              const SizedBox(height: 10),
               ListCard(
                 title: t('Documents expiring soon'),
                 icon: Icons.event_note_outlined,
@@ -184,7 +190,7 @@ class _Today extends StatelessWidget {
                 },
               ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 10),
             DonutCard(
               title: t('Drivers right now'),
               icon: Icons.groups_2_outlined,
@@ -196,7 +202,7 @@ class _Today extends StatelessWidget {
                 (t('Not available'), d.drivers.length - activeDrivers.length, W.muted),
               ],
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 10),
             MonthCard(title: t('This month'), stats: [
               MonthStat(t('On the road'), '${o['active'] ?? 0}'),
               MonthStat(t('Delivered jobs'), '${o['delivered'] ?? 0}'),

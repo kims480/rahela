@@ -103,6 +103,10 @@ class _Overview extends StatelessWidget {
         final requested = data.all.where((s) => s.status == 'REQUESTED').toList()
           ..sort((a, b) => (a.pickupAt ?? DateTime(2100)).compareTo(b.pickupAt ?? DateTime(2100)));
         final toAssign = data.all.where((s) => s.status == 'BOOKED' && s.driverName == null).length;
+        final soon = DateTime.now().add(const Duration(hours: 24));
+        final urgentReq = requested.where((s) => s.pickupAt != null && s.pickupAt!.isBefore(soon)).length;
+        final latePickup = data.all.where((s) => const ['BOOKED', 'ASSIGNED'].contains(s.status) && s.pickupAt != null && s.pickupAt!.isBefore(DateTime.now())).length;
+        final quoted = data.all.where((s) => s.status == 'QUOTED').length;
         String? delta;
         var up = true;
         if (months.length >= 2) {
@@ -122,23 +126,33 @@ class _Overview extends StatelessWidget {
             demo: session.isDemo,
             bell: const NotificationBell(),
             kpis: [
-              Kpi(Icons.local_shipping_outlined, '${now['moving'] ?? 0}', t('Loads on the road'), onTap: () => openDispatch(context, _live)),
-              Kpi(Icons.request_quote_outlined, '${now['waitingQuote'] ?? 0}', t('Waiting for quote'), onTap: () => openDispatch(context, 'REQUESTED')),
+              Kpi(Icons.local_shipping_outlined, '${now['moving'] ?? 0}', t('Loads on the road'), onTap: () => openDispatch(context, _live),
+                  sub: latePickup > 0 ? lx('$latePickup late pickup', '$latePickup تحميل متأخر', '$latePickup تاخیر سے پک اپ') : null),
+              Kpi(Icons.request_quote_outlined, '${now['waitingQuote'] ?? 0}', t('Waiting for quote'), onTap: () => openDispatch(context, 'REQUESTED'),
+                  sub: urgentReq > 0 ? lx('$urgentReq urgent', '$urgentReq عاجل', '$urgentReq فوری') : null),
               Kpi(Icons.people_alt_outlined, '${now['awaitingShipper'] ?? 0}', t('Waiting for shipper'), onTap: () => openDispatch(context, 'QUOTED')),
               Kpi(Icons.verified_outlined, pct(k['onTimeRate']), t('On-time pickup'), accent: true),
             ],
           ),
           children: [
+            AttentionStrip([
+              Alert(Icons.alarm_rounded, urgentReq, t('Urgent quotes'), const Color(0xFFD93B2B), () => openDispatch(context, 'REQUESTED')),
+              Alert(Icons.schedule_rounded, latePickup, t('Late pickups'), const Color(0xFFD93B2B), () => openDispatch(context, 'BOOKED')),
+              Alert(Icons.assignment_ind_outlined, toAssign, t('Trucks to assign'), const Color(0xFFC08A2E), () => openDispatch(context, 'BOOKED')),
+              Alert(Icons.hourglass_top_rounded, quoted, t('Awaiting shipper'), const Color(0xFF2F6FB0), () => openDispatch(context, 'QUOTED')),
+              Alert(Icons.fact_check_outlined, data.approvals, t('Approvals'), const Color(0xFF7A4FB5), () => _push(context, t('Approvals'), const _Approvals())),
+            ]),
+            const SizedBox(height: 10),
             QuickActions([
               QuickAction(Icons.request_quote_outlined, t('Quote requests'), () => openDispatch(context, 'REQUESTED'), primary: true),
               QuickAction(Icons.assignment_ind_outlined, t('Assign trucks'), () => openDispatch(context, 'BOOKED'), badge: toAssign),
               QuickAction(Icons.share_location_outlined, t('Track shipments'), () => openDispatch(context, _live)),
               QuickAction(Icons.fact_check_outlined, t('Carrier approvals'), () => _push(context, t('Approvals'), const _Approvals()), badge: data.approvals),
             ]),
-            const SizedBox(height: 16),
+            const SizedBox(height: 10),
             LiveShipmentsCard(title: t('Live shipments across Oman'), live: live, onOpen: open, onExpand: () => openDispatch(context, _live)),
             if (requested.isNotEmpty) ...[
-              const SizedBox(height: 16),
+              const SizedBox(height: 10),
               ListCard(
                 title: lx('Requests to price (${requested.length})', 'طلبات بانتظار التسعير (${requested.length})', 'قیمت کے منتظر (${requested.length})'),
                 icon: Icons.alarm_rounded,
@@ -148,7 +162,7 @@ class _Overview extends StatelessWidget {
               ),
             ],
             if (live.isNotEmpty) ...[
-              const SizedBox(height: 16),
+              const SizedBox(height: 10),
               ListCard(
                 title: lx('Active shipments (${live.length})', 'الشحنات النشطة (${live.length})', 'فعال شپمنٹس (${live.length})'),
                 icon: Icons.local_shipping_outlined,
@@ -156,15 +170,15 @@ class _Overview extends StatelessWidget {
                 children: [for (final s in live.take(4)) ProgressShipmentRow(s, onTap: () => open(s))],
               ),
             ],
-            const SizedBox(height: 16),
+            const SizedBox(height: 10),
             MonthCard(title: t('This month'), stats: [
               MonthStat(t('Delivered'), '${k['completedJobsThisMonth'] ?? 0}', delta: delta, up: up),
               MonthStat(t('Quote acceptance'), pct(k['quoteAcceptanceRate'])),
               MonthStat(t('Contribution per job'), k['contributionPerJob'] == null ? '—' : omr(num0(k['contributionPerJob']))),
               MonthStat(t('Open receivables'), omr(num0(k['openReceivables']))),
             ]),
-            const SizedBox(height: 16),
-            QuickActions(height: 92, [
+            const SizedBox(height: 10),
+            QuickActions([
               QuickAction(Icons.dashboard_outlined, t('Dispatch board'), () => openDispatch(context, 'REQUESTED')),
               if (admin)
                 QuickAction(Icons.gavel_rounded, t('MTCIT compliance'), () => ShellScope.goTo(context, 2),
@@ -192,9 +206,9 @@ class _UrgentRow extends StatelessWidget {
     return InkWell(
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         child: Row(children: [
-          Container(width: 38, height: 38, decoration: BoxDecoration(color: W.navySoft, borderRadius: BorderRadius.circular(11)),
+          Container(width: 34, height: 34, decoration: BoxDecoration(color: W.navySoft, borderRadius: BorderRadius.circular(11)),
               child: Icon(Icons.local_shipping_outlined, size: 19, color: W.navy)),
           const SizedBox(width: 12),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -446,16 +460,16 @@ class _RequestCard extends StatelessWidget {
     };
     final created = parseDate(s.raw['createdAt']);
     return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
       decoration: dashCard(),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          Container(width: 38, height: 38, decoration: BoxDecoration(color: W.navySoft, borderRadius: BorderRadius.circular(11)),
-              child: Icon(Icons.inventory_2_outlined, size: 20, color: W.navy)),
+          Container(width: 34, height: 34, decoration: BoxDecoration(color: W.navySoft, borderRadius: BorderRadius.circular(10)),
+              child: Icon(Icons.inventory_2_outlined, size: 18, color: W.navy)),
           const SizedBox(width: 10),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(s.ref, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: W.ink)),
+            Text(s.ref, style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800, color: W.ink)),
             Row(children: [
               Icon(Icons.place_rounded, size: 14, color: const Color(0xFF2FA36B)),
               const SizedBox(width: 3),
@@ -469,15 +483,14 @@ class _RequestCard extends StatelessWidget {
                 child: Text(agoLabel(created), style: TextStyle(fontSize: 11.5, color: W.muted))),
           ]),
         ]),
-        const SizedBox(height: 12),
-        FactsRow([
-          (Icons.layers_outlined, t('Cargo'), t(s.cargoLabel)),
-          (Icons.scale_outlined, t('Weight'), tons(s.weightT)),
-          (Icons.local_shipping_outlined, t('Truck'), s.truckLabel),
+        const SizedBox(height: 8),
+        _Chips([
+          (Icons.layers_outlined, t(s.cargoLabel)),
+          (Icons.scale_outlined, tons(s.weightT)),
+          (Icons.local_shipping_outlined, s.truckLabel),
+          if (s.distanceKm != null) (Icons.straighten_rounded, kms(s.distanceKm!)),
         ]),
-        const SizedBox(height: 10),
-        Divider(height: 1, color: W.line),
-        const SizedBox(height: 10),
+        const SizedBox(height: 8),
         Row(children: [
           Icon(Icons.apartment_rounded, size: 18, color: W.navy),
           const SizedBox(width: 8),
@@ -496,7 +509,7 @@ class _RequestCard extends StatelessWidget {
               ]),
             ),
         ]),
-        const SizedBox(height: 12),
+        const SizedBox(height: 8),
         Row(children: [
           Expanded(flex: 3, child: FilledButton.icon(
             onPressed: onOpen, icon: Icon(primary.$2, size: 18), label: Text(primary.$1),
@@ -633,4 +646,23 @@ class _FeedbackListState extends State<FeedbackList> {
       },
     );
   }
+}
+
+/// Inline facts as small tinted chips: one line instead of a three-column block.
+class _Chips extends StatelessWidget {
+  final List<(IconData, String)> items;
+  const _Chips(this.items);
+  @override
+  Widget build(BuildContext context) => Wrap(spacing: 6, runSpacing: 6, children: [
+        for (final it in items)
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            decoration: BoxDecoration(color: W.cardAlt, borderRadius: BorderRadius.circular(8)),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Icon(it.$1, size: 13, color: W.navy),
+              const SizedBox(width: 4),
+              Text(it.$2, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: W.ink)),
+            ]),
+          ),
+      ]);
 }
