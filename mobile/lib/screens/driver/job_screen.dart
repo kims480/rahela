@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
@@ -10,6 +12,7 @@ import '../../i18n.dart';
 import '../../widgets/calm.dart';
 import '../../widgets/common.dart';
 import '../../widgets/dash.dart';
+import '../../widgets/photo_picker.dart';
 
 const _steps = [
   ('AT_PICKUP', 'Arrive at pickup', "I've arrived"),
@@ -30,7 +33,9 @@ class JobScreen extends StatefulWidget {
 class _JobScreenState extends State<JobScreen> {
   Shipment? _s;
   bool _busy = false;
-  final List<String> _photos = [];
+  /// Uploaded cargo photos: local bytes for the thumbnail, server URL for the milestone.
+  final List<(Uint8List, String)> _photos = [];
+  bool _uploading = false;
   final _reservations = TextEditingController();
   final _receiver = TextEditingController();
   final _note = TextEditingController();
@@ -40,6 +45,13 @@ class _JobScreenState extends State<JobScreen> {
   void initState() {
     super.initState();
     _load();
+    // Android can close the app while the camera is open; bring back the photo it took.
+    recoverLostPhotos().then((files) async {
+      for (final f in files) {
+        if (!mounted) return;
+        await _uploadPhoto(f);
+      }
+    });
   }
 
   Future<void> _load() async {
@@ -121,15 +133,44 @@ class _JobScreenState extends State<JobScreen> {
         const SizedBox(height: 12),
         Wrap(spacing: 8, runSpacing: 8, children: [
           for (var i = 0; i < _photos.length; i++)
-            Container(width: 72, height: 72, decoration: BoxDecoration(color: W.navySoft, borderRadius: BorderRadius.circular(10)),
-                child: Icon(Icons.check, color: W.navy)),
-          InkWell(
-            onTap: _busy ? null : _takePhoto,
-            child: Container(width: 72, height: 72,
-                decoration: BoxDecoration(border: Border.all(color: W.navy.withValues(alpha: .5), width: 1.5), borderRadius: BorderRadius.circular(10)),
-                child: Icon(Icons.add_a_photo_outlined, color: W.navy)),
+            Stack(clipBehavior: Clip.none, children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(10),
+                child: Image.memory(_photos[i].$1, width: 72, height: 72, fit: BoxFit.cover, gaplessPlayback: true),
+              ),
+              PositionedDirectional(
+                top: -6, end: -6,
+                child: Material(
+                  color: W.ink, shape: const CircleBorder(),
+                  child: InkWell(
+                    customBorder: const CircleBorder(),
+                    onTap: _busy ? null : () => setState(() => _photos.removeAt(i)),
+                    child: const Padding(padding: EdgeInsets.all(3), child: Icon(Icons.close, size: 14, color: Colors.white)),
+                  ),
+                ),
+              ),
+            ]),
+          Material(
+            color: Colors.transparent,
+            borderRadius: BorderRadius.circular(10),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(10),
+              onTap: (_busy || _uploading) ? null : _takePhoto,
+              child: Container(width: 72, height: 72,
+                  decoration: BoxDecoration(border: Border.all(color: W.navy.withValues(alpha: .5), width: 1.5), borderRadius: BorderRadius.circular(10)),
+                  child: Center(
+                    child: _uploading
+                        ? SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.4, color: W.navy))
+                        : Icon(Icons.add_a_photo_outlined, color: W.navy),
+                  )),
+            ),
           ),
         ]),
+        if (_photos.isNotEmpty) ...[
+          const SizedBox(height: 6),
+          Text(lx('${_photos.length} photo(s) ready', '${_photos.length} صور جاهزة', '${_photos.length} تصاویر تیار'),
+              style: TextStyle(color: W.muted, fontSize: 12.5)),
+        ],
         const SizedBox(height: 12),
         // Article 20 bis: the carrier's reservations are written on the transport document issued at loading.
         TextField(
@@ -170,23 +211,31 @@ class _JobScreenState extends State<JobScreen> {
   }
 
   Future<void> _takePhoto() async {
-    final img = await ImagePicker().pickImage(source: ImageSource.camera, maxWidth: 1600, imageQuality: 75);
+    final img = await pickPhoto(context);
     if (img == null || !mounted) return;
-    setState(() => _busy = true);
+    await _uploadPhoto(img);
+  }
+
+  Future<void> _uploadPhoto(XFile img) async {
+    setState(() => _uploading = true);
     try {
-      _photos.add(await context.read<Session>().api.upload(await img.readAsBytes(), img.name, 'image/jpeg'));
+      final bytes = await img.readAsBytes();
+      if (!mounted) return;
+      final url = await context.read<Session>().api.upload(bytes, img.name.isEmpty ? 'cargo.jpg' : img.name, photoMime(bytes));
+      if (mounted) setState(() => _photos.add((bytes, url)));
     } catch (e) {
       if (mounted) showError(context, e);
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) setState(() => _uploading = false);
     }
   }
 
   Future<void> _advance() async {
     final api = context.read<Session>().api;
     final step = _steps[_next].$1;
+    if (step == 'LOADED' && _uploading) return;
     if (step == 'LOADED' && _photos.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Add at least one cargo photo first.')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(lx('Add at least one cargo photo first.', 'أضف صورة واحدة على الأقل للحمولة أولاً.', 'پہلے سامان کی کم از کم ایک تصویر شامل کریں۔'))));
       return;
     }
     if (step == 'DELIVERED' && (_receiver.text.trim().length < 2 || _sig.isEmpty)) {
@@ -201,7 +250,7 @@ class _JobScreenState extends State<JobScreen> {
         final sigUrl = png == null ? null : await api.upload(png, 'signature.png', 'image/png');
         s = await api.pod(widget.id, receivedBy: _receiver.text.trim(), signatureUrl: sigUrl, note: _note.text.trim());
       } else {
-        s = await api.milestone(widget.id, step, photos: step == 'LOADED' ? _photos : null, reservations: step == 'LOADED' ? _reservations.text.trim() : null);
+        s = await api.milestone(widget.id, step, photos: step == 'LOADED' ? [for (final p in _photos) p.$2] : null, reservations: step == 'LOADED' ? _reservations.text.trim() : null);
       }
       setState(() => _s = s);
     } catch (e) {
