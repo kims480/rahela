@@ -14,15 +14,41 @@ import '../../widgets/common.dart';
 import '../../widgets/dash.dart';
 import '../../widgets/photo_picker.dart';
 import '../../widgets/report_problem.dart';
+import '../../widgets/simple.dart';
+import '../shipper/book_wizard.dart' show cargoName;
+import 'package:url_launcher/url_launcher.dart';
 
-const _steps = [
-  ('EN_ROUTE', 'Head to pickup', "I'm on my way"),
-  ('AT_PICKUP', 'Arrive at pickup', "I've arrived"),
-  ('LOADED', 'Load and photograph', 'Confirm loaded'),
-  ('IN_TRANSIT', 'Start the trip', 'Start trip'),
-  ('AT_DROPOFF', 'Arrive at drop-off', "I've arrived"),
-  ('DELIVERED', 'Get the signature', 'Finish delivery'),
-];
+/// The driver's six steps: status reached, a picture, what to do, the button.
+const jobIcons = [Icons.navigation_rounded, Icons.location_on_rounded, Icons.photo_camera_rounded, Icons.route_rounded, Icons.flag_rounded, Icons.draw_rounded];
+const _steps = ['EN_ROUTE', 'AT_PICKUP', 'LOADED', 'IN_TRANSIT', 'AT_DROPOFF', 'DELIVERED'];
+
+/// Index of the driver's next step for a job status (6 when finished).
+int jobNext(String status) => status == 'DISPUTED' || status == 'DELIVERED' ? 6 : status == 'ASSIGNED' ? 0 : _steps.indexOf(status) + 1;
+
+String jobTitle(int i) => switch (i) {
+      0 => lx('Go to pickup', 'اذهب للاستلام', 'پک اپ پر جائیں'),
+      1 => lx('Arrive at pickup', 'الوصول للاستلام', 'پک اپ پر پہنچیں'),
+      2 => lx('Load and take a photo', 'حمّل والتقط صورة', 'لوڈ کریں اور تصویر لیں'),
+      3 => lx('Start the trip', 'ابدأ الرحلة', 'سفر شروع کریں'),
+      4 => lx('Arrive at drop-off', 'الوصول للتسليم', 'منزل پر پہنچیں'),
+      5 => lx('Hand over and sign', 'سلّم واطلب التوقيع', 'حوالے کریں اور دستخط لیں'),
+      _ => lx('Delivered', 'تم التسليم', 'پہنچ گیا'),
+    };
+
+String _button(int i) => switch (i) {
+      0 => lx("I'm on my way", 'أنا في الطريق', 'میں راستے میں ہوں'),
+      1 || 4 => lx("I've arrived", 'وصلت', 'میں پہنچ گیا'),
+      2 => lx('Cargo is loaded', 'تم التحميل', 'سامان لوڈ ہو گیا'),
+      3 => lx('Start trip', 'ابدأ الرحلة', 'سفر شروع کریں'),
+      _ => lx('Finish delivery', 'إنهاء التسليم', 'ڈیلیوری مکمل کریں'),
+    };
+
+String _done(int i) => switch (i) {
+      0 => lx('Drive safe!', 'قُد بأمان!', 'احتیاط سے چلائیں!'),
+      1 || 4 => lx('You arrived!', 'وصلت!', 'آپ پہنچ گئے!'),
+      2 => lx('Loaded!', 'تم التحميل!', 'لوڈ ہو گیا!'),
+      _ => lx('On the road!', 'انطلقت!', 'روانہ!'),
+    };
 
 /// Driver job card: one big button moves the job to its next milestone.
 class JobScreen extends StatefulWidget {
@@ -38,12 +64,12 @@ class _JobScreenState extends State<JobScreen> {
   /// Uploaded cargo photos: local bytes for the thumbnail, server URL for the milestone.
   final List<(Uint8List, String)> _photos = [];
   bool _uploading = false;
+  bool _showReservations = false;
   final _reservations = TextEditingController();
   final _receiver = TextEditingController();
-  final _note = TextEditingController();
   final _damage = TextEditingController();
-  bool _damaged = false;
-  final _sig = SignatureController(penStrokeWidth: 2.5, penColor: W.navy);
+  bool? _cargoOk;
+  final _sig = SignatureController(penStrokeWidth: 3, penColor: W.navy);
 
   @override
   void initState() {
@@ -58,68 +84,77 @@ class _JobScreenState extends State<JobScreen> {
     });
   }
 
+  @override
+  void dispose() {
+    Voice.stop();
+    super.dispose();
+  }
+
   Future<void> _load() async {
     final s = await context.read<Session>().api.shipment(widget.id);
     if (mounted) setState(() => _s = s);
   }
 
-  /// Index of the next step to perform.
-  int get _next {
-    final i = _steps.indexWhere((st) => st.$1 == _s!.status);
-    if (_s!.status == 'DISPUTED') return _steps.length;
-    return _s!.status == 'ASSIGNED' ? 0 : i + 1;
-  }
+  int get _next => jobNext(_s!.status);
 
   /// Before loading the driver can still hand the job back.
   bool get _canHandBack => const ['ASSIGNED', 'EN_ROUTE'].contains(_s?.status);
   /// The job is no longer this driver's (handed back or cancelled).
   bool get _gone => _s != null && !_s!.isActive && !const ['DELIVERED', 'DISPUTED'].contains(_s!.status);
 
+  String _hint(Shipment s) => switch (_next) {
+        0 => lx('Tap the green button when you leave.', 'اضغط الزر الأخضر عند الانطلاق.', 'روانہ ہوتے وقت سبز بٹن دبائیں۔'),
+        1 => lx('Tap when you reach ${t(s.pickupCity)}.', 'اضغط عند وصولك إلى ${t(s.pickupCity)}.', '${t(s.pickupCity)} پہنچ کر ٹیپ کریں۔'),
+        2 => lx('Take a photo of the cargo on the truck.', 'صوّر البضاعة على الشاحنة.', 'ٹرک پر سامان کی تصویر لیں۔'),
+        3 => lx('Tap as you drive away.', 'اضغط عند التحرك.', 'چلتے وقت ٹیپ کریں۔'),
+        4 => lx('Tap when you reach ${t(s.dropCity)}.', 'اضغط عند وصولك إلى ${t(s.dropCity)}.', '${t(s.dropCity)} پہنچ کر ٹیپ کریں۔'),
+        _ => lx('Check the cargo, then ask the receiver to sign.', 'افحص البضاعة ثم اطلب توقيع المستلم.', 'سامان چیک کریں، پھر وصول کنندہ سے دستخط لیں۔'),
+      };
 
   @override
   Widget build(BuildContext context) {
     final s = _s;
     final finished = s != null && _next >= _steps.length;
     return Scaffold(
-      appBar: AppBar(title: Text(s?.ref ?? '')),
+      appBar: AppBar(title: Text(s == null ? '' : routeOf(s.pickupCity, s.dropCity))),
       body: s == null
           ? const Center(child: CircularProgressIndicator())
-          : ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 28), children: [
-              CalmHeader(overline: '${s.cargoLabel} · ${s.weightT.toStringAsFixed(0)} t · ${s.plate ?? s.truckLabel}',
-                  title: s.route),
-              ClipRRect(borderRadius: BorderRadius.circular(20), child: SizedBox(height: 170, child: SchematicMap(s))),
-              const SizedBox(height: 12),
+          : ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 28), children: [
+              PictureSteps(icons: jobIcons, current: _gone ? 0 : _next),
+              const SizedBox(height: 8),
               if (_gone)
-                QuietLine(lx('This job is no longer assigned to you.', 'لم تعد هذه المهمة مسندة إليك.', 'یہ جاب اب آپ کے ذمے نہیں ہے۔'))
+                _state(Icons.undo_rounded, Colors.grey, lx('This job is not yours any more', 'هذه المهمة لم تعد لك', 'یہ جاب اب آپ کی نہیں'), null)
               else if (finished && s.status == 'DISPUTED')
-                QuietLine(lx('Delivered with a problem reported. The payout is on hold until operations close the case.', 'تم التسليم مع بلاغ مشكلة. الدفعة معلّقة حتى تغلق العمليات البلاغ.', 'مسئلے کی رپورٹ کے ساتھ ڈیلیور ہوا۔ کیس بند ہونے تک ادائیگی روکی گئی ہے۔'))
+                _state(Icons.report_rounded, simpleRed, lx('Delivered with a problem', 'تم التسليم مع مشكلة', 'مسئلے کے ساتھ ڈیلیور'),
+                    lx('Your payment waits until the team checks it.', 'دفعتك تنتظر مراجعة الفريق.', 'ٹیم کی جانچ تک آپ کی ادائیگی رکی ہے۔'))
               else if (finished)
-                QuietLine(lx('Delivered. ${omr(s.acceptedQuote?.carrierCost ?? 0)} is scheduled for payout within 7 days.', 'تم التسليم. ${omr(s.acceptedQuote?.carrierCost ?? 0)} مجدولة للدفع خلال ٧ أيام.', 'ڈیلیور ہو گیا۔ ${omr(s.acceptedQuote?.carrierCost ?? 0)} کی ادائیگی 7 دن میں شیڈول ہے۔'))
-              else
-                FocusBlock(
-                  lead: t('Next'),
-                  leadTail: _next == 0 && s.acceptedQuote?.arrivalFrom != null
-                      ? '${t('arrive')} ${hm(s.acceptedQuote!.arrivalFrom)}–${hm(s.acceptedQuote!.arrivalTo)}' : null,
-                  rows: [
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(20, 6, 20, 6),
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text(t(_steps[_next].$2), style: TextStyle(color: W.ink, fontSize: 20, fontWeight: FontWeight.w700)),
-                        const SizedBox(height: 4),
-                        Text(_hint(s), style: TextStyle(color: W.muted, fontSize: 14, height: 1.35)),
-                        ..._stepInputs(),
-                      ]),
-                    ),
-                  ],
-                  primary: _busy ? '…' : t(_steps[_next].$3),
-                  onPrimary: _busy ? null : _advance,
-                ),
+                _state(Icons.verified_rounded, simpleGreen, lx('Delivered. Well done!', 'تم التسليم. أحسنت!', 'ڈیلیور ہو گیا۔ شاباش!'),
+                    lx('${omr(s.acceptedQuote?.carrierCost ?? 0)} comes to you within 7 days.', '${omr(s.acceptedQuote?.carrierCost ?? 0)} تصلك خلال ٧ أيام.', '${omr(s.acceptedQuote?.carrierCost ?? 0)} 7 دن میں آپ کو ملیں گے۔'))
+              else ...[
+                Center(child: PulseIcon(jobIcons[_next], size: 96)),
+                Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+                  const SizedBox(width: 48),
+                  Expanded(child: Text(jobTitle(_next), textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: W.ink, height: 1.2, letterSpacing: -.3))),
+                  SpeakButton('${jobTitle(_next)}. ${_hint(s)}'),
+                ]),
+                const SizedBox(height: 6),
+                Text(_hint(s), textAlign: TextAlign.center, style: TextStyle(fontSize: 16.5, color: W.muted, height: 1.35)),
+                if (_next == 0 && s.acceptedQuote?.arrivalFrom != null) ...[
+                  const SizedBox(height: 10),
+                  Center(child: Fact(Icons.schedule_rounded, lx('Be there ${hm(s.acceptedQuote!.arrivalFrom)}–${hm(s.acceptedQuote!.arrivalTo)}',
+                      'كن هناك ${hm(s.acceptedQuote!.arrivalFrom)}–${hm(s.acceptedQuote!.arrivalTo)}', '${hm(s.acceptedQuote!.arrivalFrom)}–${hm(s.acceptedQuote!.arrivalTo)} تک پہنچیں'))),
+                ],
+                const SizedBox(height: 16),
+                _place(s, toPickup: _next <= 2),
+                ..._stepInputs(),
+              ],
               if (s.incidents.isNotEmpty) ...[
                 SectionTitle(lx('Problems reported', 'المشاكل المبلّغ عنها', 'رپورٹ شدہ مسائل')),
                 IncidentList(s.incidents),
               ],
-              if (!_gone) ...[
-                const SizedBox(height: 12),
+              if (!_gone && !finished) ...[
+                const SizedBox(height: 18),
                 Row(children: [
                   Expanded(child: ReportProblemButton(shipment: s, onReported: _load)),
                   if (_canHandBack) ...[
@@ -132,123 +167,175 @@ class _JobScreenState extends State<JobScreen> {
                   ],
                 ]),
               ],
-              const SizedBox(height: 12),
-              Group(children: [
-                Row2(icon: Icons.radio_button_checked, iconColor: W.navy, title: '${t('Pickup')} · ${s.pickupCity}',
-                    sentence: [s.pickupAddress, if (s.contactName != null) '${t('Contact')} ${s.contactName}'].join(' · ')),
-                Row2(icon: Icons.location_on_outlined, iconColor: const Color(0xFFC08A2E), title: '${t('Drop-off')} · ${s.dropCity}',
-                    sentence: s.dropAddress),
-              ]),
-              const SizedBox(height: 12),
-              Container(
-                padding: const EdgeInsets.fromLTRB(18, 10, 18, 10),
-                decoration: cardDecoration(),
-                child: CalmSteps([
-                  for (var i = 0; i < _steps.length; i++) (t(_steps[i].$2), null, i < _next ? 2 : (i == _next ? 1 : 0)),
-                ]),
-              ),
+              const SizedBox(height: 14),
+              ClipRRect(borderRadius: BorderRadius.circular(20), child: SizedBox(height: 150, child: SchematicMap(s))),
+              const SizedBox(height: 8),
+              Center(child: Text('${s.ref} · ${cargoName(s.cargoType)} · ${tons(s.weightT)}${s.plate == null ? '' : ' · ${plateOf(s.plate!)}'}',
+                  style: TextStyle(fontSize: 13, color: W.muted))),
             ]),
+      bottomNavigationBar: s == null ? null : SafeArea(child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+        child: _gone || finished
+            ? BigButton(lx('Back to my jobs', 'العودة لمهامي', 'میری جابز پر واپس'), Icons.home_rounded, () => Navigator.pop(context))
+            : BigButton(_button(_next), _next == 5 ? Icons.check_circle_rounded : Icons.check_rounded, _advance, busy: _busy || _uploading),
+      )),
     );
   }
 
-  String _hint(Shipment s) => switch (_steps[_next].$1) {
-        'EN_ROUTE' => lx('Tap when you set off. The shipper and operations see you are on the way.', 'اضغط عند الانطلاق. يرى العميل والعمليات أنك في الطريق.', 'روانہ ہوتے وقت ٹیپ کریں۔ شپر اور آپریشنز دیکھیں گے کہ آپ راستے میں ہیں۔'),
-        'AT_PICKUP' => lx('Tap when you reach ${s.pickupAddress}.', 'اضغط عند وصولك إلى ${s.pickupCity}.', '${s.pickupAddress} پہنچ کر ٹیپ کریں۔'),
-        'LOADED' => lx('Take at least one photo of the cargo before you leave.', 'صوّر الحمولة قبل المغادرة.', 'روانگی سے پہلے سامان کی کم از کم ایک تصویر لیں۔'),
-        'IN_TRANSIT' => lx('Tap as you leave. Your location is shared with the shipper.', 'اضغط عند المغادرة. نشارك موقعك مع العميل.', 'روانہ ہوتے وقت ٹیپ کریں۔ آپ کی لوکیشن شپر کے ساتھ شیئر ہوتی ہے۔'),
-        'AT_DROPOFF' => lx('Tap when you reach ${s.dropAddress}.', 'اضغط عند وصولك إلى ${s.dropCity}.', '${s.dropAddress} پہنچ کر ٹیپ کریں۔'),
-        _ => lx('The receiver\'s name and signature close the job.', 'اسم المستلم وتوقيعه يغلقان الرحلة.', 'وصول کنندہ کا نام اور دستخط جاب مکمل کرتے ہیں۔'),
-      };
+  Widget _state(IconData icon, Color c, String title, String? sub) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 18),
+        child: Column(children: [
+          Container(width: 110, height: 110, decoration: BoxDecoration(color: c, shape: BoxShape.circle),
+              child: Icon(icon, size: 60, color: Colors.white)),
+          const SizedBox(height: 14),
+          Text(title, textAlign: TextAlign.center, style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: W.ink)),
+          if (sub != null) ...[
+            const SizedBox(height: 6),
+            Text(sub, textAlign: TextAlign.center, style: TextStyle(fontSize: 16, color: W.muted, height: 1.35)),
+          ],
+        ]),
+      );
+
+  /// Where to go now, with big Map and Call buttons.
+  Widget _place(Shipment s, {required bool toPickup}) {
+    final city = toPickup ? s.pickupCity : s.dropCity;
+    final addr = toPickup ? s.pickupAddress : s.dropAddress;
+    final lat = toPickup ? s.pickupLat : s.dropLat;
+    final lng = toPickup ? (s.raw['pickupLng'] as num?)?.toDouble() : (s.raw['dropLng'] as num?)?.toDouble();
+    final phone = (toPickup ? s.raw['contactPhone'] : s.raw['consigneePhone']) as String?;
+    final who = toPickup ? s.contactName : s.raw['consigneeName'] as String?;
+    final c = toPickup ? simpleGreen : simpleGold;
+    Widget round(IconData i, String label, VoidCallback onTap) => Column(mainAxisSize: MainAxisSize.min, children: [
+          Material(color: c, shape: const CircleBorder(), child: InkWell(customBorder: const CircleBorder(), onTap: onTap,
+              child: SizedBox(width: 56, height: 56, child: Icon(i, color: Colors.white, size: 28)))),
+          const SizedBox(height: 4),
+          Text(label, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: W.ink)),
+        ]);
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
+      decoration: BoxDecoration(color: W.card, borderRadius: BorderRadius.circular(22), border: Border.all(color: c.withValues(alpha: .5), width: 2)),
+      child: Row(children: [
+        Icon(toPickup ? Icons.trip_origin_rounded : Icons.flag_rounded, color: c, size: 32),
+        const SizedBox(width: 12),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(toPickup ? lx('Pickup', 'الاستلام', 'پک اپ') : lx('Drop-off', 'التسليم', 'منزل'), style: TextStyle(fontSize: 13, color: W.muted, fontWeight: FontWeight.w600)),
+          Text(t(city), style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: W.ink)),
+          Text([addr, if (who != null && who.isNotEmpty) who].join(' · '), maxLines: 2, overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 14, color: W.muted)),
+        ])),
+        const SizedBox(width: 8),
+        round(Icons.directions_rounded, lx('Map', 'خريطة', 'نقشہ'), () => launchUrl(
+            lat != null && lng != null
+                ? Uri.parse('https://www.google.com/maps/dir/?api=1&destination=$lat,$lng')
+                : Uri.parse('https://www.google.com/maps/search/?api=1&query=${Uri.encodeComponent('$addr, $city, Oman')}'),
+            mode: LaunchMode.externalApplication)),
+        if (phone != null && phone.isNotEmpty) ...[
+          const SizedBox(width: 8),
+          round(Icons.call_rounded, lx('Call', 'اتصال', 'کال'), () => launchUrl(Uri.parse('tel:$phone'))),
+        ],
+      ]),
+    );
+  }
 
   List<Widget> _stepInputs() {
-    if (_steps[_next].$1 == 'LOADED') {
+    if (_next == 2) {
       return [
-        const SizedBox(height: 12),
-        Wrap(spacing: 8, runSpacing: 8, children: [
-          for (var i = 0; i < _photos.length; i++)
-            Stack(clipBehavior: Clip.none, children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(10),
-                child: Image.memory(_photos[i].$1, width: 72, height: 72, fit: BoxFit.cover, gaplessPlayback: true),
-              ),
-              PositionedDirectional(
-                top: -6, end: -6,
-                child: Material(
-                  color: W.ink, shape: const CircleBorder(),
-                  child: InkWell(
-                    customBorder: const CircleBorder(),
-                    onTap: _busy ? null : () => setState(() => _photos.removeAt(i)),
-                    child: const Padding(padding: EdgeInsets.all(3), child: Icon(Icons.close, size: 14, color: Colors.white)),
-                  ),
-                ),
-              ),
-            ]),
-          Material(
-            color: Colors.transparent,
-            borderRadius: BorderRadius.circular(10),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(10),
-              onTap: (_busy || _uploading) ? null : _takePhoto,
-              child: Container(width: 72, height: 72,
-                  decoration: BoxDecoration(border: Border.all(color: W.navy.withValues(alpha: .5), width: 1.5), borderRadius: BorderRadius.circular(10)),
-                  child: Center(
-                    child: _uploading
-                        ? SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.4, color: W.navy))
-                        : Icon(Icons.add_a_photo_outlined, color: W.navy),
-                  )),
-            ),
+        const SizedBox(height: 16),
+        Material(
+          color: _photos.isEmpty ? simpleGreen.withValues(alpha: W.dark ? .2 : .08) : W.card,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22),
+              side: BorderSide(color: simpleGreen.withValues(alpha: .6), width: 2)),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(22),
+            onTap: (_busy || _uploading) ? null : _takePhoto,
+            child: SizedBox(height: _photos.isEmpty ? 130 : 76, child: Center(child: _uploading
+                ? const CircularProgressIndicator(color: simpleGreen)
+                : Row(mainAxisSize: MainAxisSize.min, children: [
+                    Icon(Icons.add_a_photo_rounded, size: _photos.isEmpty ? 48 : 30, color: simpleGreen),
+                    const SizedBox(width: 12),
+                    Text(_photos.isEmpty ? lx('Take a photo', 'التقط صورة', 'تصویر لیں') : lx('Another photo', 'صورة أخرى', 'ایک اور تصویر'),
+                        style: TextStyle(fontSize: _photos.isEmpty ? 21 : 17, fontWeight: FontWeight.w800, color: simpleGreen)),
+                  ]))),
           ),
-        ]),
-        if (_photos.isNotEmpty) ...[
-          const SizedBox(height: 6),
-          Text(lx('${_photos.length} photo(s) ready', '${_photos.length} صور جاهزة', '${_photos.length} تصاویر تیار'),
-              style: TextStyle(color: W.muted, fontSize: 12.5)),
-        ],
-        const SizedBox(height: 12),
-        // Article 20 bis: the carrier's reservations are written on the transport document issued at loading.
-        TextField(
-          controller: _reservations, maxLines: 3, minLines: 1,
-          decoration: InputDecoration(
-            labelText: t('Reservations about the cargo (optional)'),
-            hintText: t('e.g. two pallets with torn wrap')),
         ),
-        const SizedBox(height: 6),
-        Text(t('Loading issues the transport document. Anything you note here is printed on it.'), style: TextStyle(color: W.muted, fontSize: 12.5)),
+        if (_photos.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          Wrap(spacing: 10, runSpacing: 10, children: [
+            for (var i = 0; i < _photos.length; i++)
+              Stack(clipBehavior: Clip.none, children: [
+                ClipRRect(borderRadius: BorderRadius.circular(14),
+                    child: Image.memory(_photos[i].$1, width: 88, height: 88, fit: BoxFit.cover, gaplessPlayback: true)),
+                PositionedDirectional(top: -8, end: -8, child: Material(
+                  color: simpleRed, shape: const CircleBorder(),
+                  child: InkWell(customBorder: const CircleBorder(), onTap: _busy ? null : () => setState(() => _photos.removeAt(i)),
+                      child: const Padding(padding: EdgeInsets.all(6), child: Icon(Icons.close, size: 18, color: Colors.white))),
+                )),
+                const PositionedDirectional(bottom: 4, start: 4, child: Icon(Icons.check_circle_rounded, color: simpleGreen, size: 22)),
+              ]),
+          ]),
+        ],
+        const SizedBox(height: 8),
+        // Article 20 bis: the carrier's reservations are written on the transport document issued at loading.
+        TextButton.icon(
+          style: TextButton.styleFrom(minimumSize: const Size.fromHeight(48), foregroundColor: W.muted),
+          onPressed: () => setState(() => _showReservations = !_showReservations),
+          icon: const Icon(Icons.warning_amber_rounded),
+          label: Text(lx('Something wrong with the cargo?', 'هل في البضاعة مشكلة؟', 'سامان میں کوئی مسئلہ ہے؟'),
+              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+        ),
+        if (_showReservations)
+          TextField(
+            controller: _reservations, maxLines: 3, minLines: 1,
+            decoration: InputDecoration(
+              labelText: t('Reservations about the cargo (optional)'),
+              hintText: t('e.g. two pallets with torn wrap'),
+              helperText: t('Loading issues the transport document. Anything you note here is printed on it.'), helperMaxLines: 2),
+          ),
       ];
     }
-    if (_steps[_next].$1 == 'DELIVERED') {
-      return [
-        const SizedBox(height: 12),
-        Container(
-          decoration: BoxDecoration(color: W.cardAlt, borderRadius: BorderRadius.circular(16)),
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              TextField(controller: _receiver, decoration: const InputDecoration(labelText: 'Received by (name)')),
-              const SizedBox(height: 8),
-              TextField(controller: _note, decoration: const InputDecoration(labelText: 'Quantity / condition note')),
-              const SizedBox(height: 4),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                value: _damaged,
-                onChanged: (v) => setState(() => _damaged = v),
-                title: Text(lx('Goods damaged or missing', 'بضاعة تالفة أو ناقصة', 'سامان خراب یا کم ہے'), style: const TextStyle(fontWeight: FontWeight.w600)),
-                subtitle: Text(lx('Opens a dispute and holds the payout until operations check it.', 'يفتح نزاعاً ويعلّق الدفعة حتى تراجع العمليات.', 'تنازع کھلتا ہے اور آپریشنز کی جانچ تک ادائیگی روکی جاتی ہے۔'), style: const TextStyle(fontSize: 12.5)),
-              ),
-              if (_damaged)
-                TextField(controller: _damage, maxLines: 3, minLines: 1,
-                    decoration: InputDecoration(labelText: lx('What is damaged or missing?', 'ما التالف أو الناقص؟', 'کیا خراب یا کم ہے؟'))),
-              const SizedBox(height: 10),
-              Text('Receiver signature', style: TextStyle(fontSize: 12, color: W.muted)),
-              const SizedBox(height: 6),
-              Container(
-                decoration: BoxDecoration(border: Border.all(color: W.line), borderRadius: BorderRadius.circular(10)),
-                child: ClipRRect(borderRadius: BorderRadius.circular(10), child: Signature(controller: _sig, height: 140, backgroundColor: Colors.white)),
-              ),
-              Align(alignment: AlignmentDirectional.centerEnd, child: TextButton(onPressed: _sig.clear, child: const Text('Clear'))),
+    if (_next == 5) {
+      Widget num(int n, String text) => Padding(
+            padding: const EdgeInsets.fromLTRB(2, 20, 2, 10),
+            child: Row(children: [
+              Container(width: 32, height: 32, alignment: Alignment.center,
+                  decoration: const BoxDecoration(color: simpleGreen, shape: BoxShape.circle),
+                  child: Text('$n', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 16))),
+              const SizedBox(width: 10),
+              Expanded(child: Text(text, style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: W.ink))),
             ]),
-          ),
+          );
+      return [
+        num(1, lx('Is the cargo OK?', 'هل البضاعة سليمة؟', 'کیا سامان ٹھیک ہے؟')),
+        ChoiceGrid([
+          ChoiceTile(icon: Icons.thumb_up_alt_rounded, label: lx('All good', 'كل شيء سليم', 'سب ٹھیک'), selected: _cargoOk == true,
+              onTap: () => setState(() => _cargoOk = true)),
+          ChoiceTile(icon: Icons.thumb_down_alt_rounded, color: simpleRed, label: lx('Damaged or missing', 'تالف أو ناقص', 'خراب یا کم'),
+              selected: _cargoOk == false, onTap: () => setState(() => _cargoOk = false)),
+        ], height: 128),
+        if (_cargoOk == false) ...[
+          const SizedBox(height: 10),
+          TextField(controller: _damage, maxLines: 3, minLines: 1,
+              decoration: InputDecoration(labelText: lx('What is damaged or missing?', 'ما التالف أو الناقص؟', 'کیا خراب یا کم ہے؟'),
+                  helperText: lx('Your payment waits until the team checks it.', 'دفعتك تنتظر مراجعة الفريق.', 'ٹیم کی جانچ تک آپ کی ادائیگی رکی رہے گی۔'))),
+        ],
+        num(2, lx("Receiver's name", 'اسم المستلم', 'وصول کنندہ کا نام')),
+        TextField(
+          controller: _receiver,
+          textCapitalization: TextCapitalization.words,
+          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+          decoration: InputDecoration(prefixIcon: const Icon(Icons.person_rounded, size: 28),
+              hintText: (_s?.raw['consigneeName'] as String?) ?? lx('Name', 'الاسم', 'نام'),
+              contentPadding: const EdgeInsets.symmetric(vertical: 18, horizontal: 14)),
         ),
+        num(3, lx('Receiver signs here', 'يوقّع المستلم هنا', 'وصول کنندہ یہاں دستخط کرے')),
+        Container(
+          decoration: BoxDecoration(border: Border.all(color: simpleGreen.withValues(alpha: .6), width: 2), borderRadius: BorderRadius.circular(16)),
+          child: ClipRRect(borderRadius: BorderRadius.circular(14), child: Signature(controller: _sig, height: 180, backgroundColor: Colors.white)),
+        ),
+        Align(alignment: AlignmentDirectional.centerEnd, child: TextButton.icon(
+          style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+          onPressed: _sig.clear, icon: const Icon(Icons.refresh_rounded),
+          label: Text(lx('Clear', 'مسح', 'صاف کریں')))),
       ];
     }
     return [];
@@ -274,21 +361,29 @@ class _JobScreenState extends State<JobScreen> {
     }
   }
 
+  void _say(String text) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Row(children: [
+      const Icon(Icons.info_rounded, color: Colors.white),
+      const SizedBox(width: 10),
+      Expanded(child: Text(text, style: const TextStyle(fontSize: 16))),
+    ])));
+    Voice.say(text);
+  }
+
   Future<void> _advance() async {
     final api = context.read<Session>().api;
-    final step = _steps[_next].$1;
+    final i = _next;
+    final step = _steps[i];
     if (step == 'LOADED' && _uploading) return;
     if (step == 'LOADED' && _photos.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(lx('Add at least one cargo photo first.', 'أضف صورة واحدة على الأقل للحمولة أولاً.', 'پہلے سامان کی کم از کم ایک تصویر شامل کریں۔'))));
+      _say(lx('First take a photo of the cargo.', 'التقط صورة للبضاعة أولاً.', 'پہلے سامان کی تصویر لیں۔'));
       return;
     }
-    if (step == 'DELIVERED' && _damaged && _damage.text.trim().length < 3) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(lx('Describe what is damaged or missing.', 'صف ما هو تالف أو ناقص.', 'بتائیں کیا خراب یا کم ہے۔'))));
-      return;
-    }
-    if (step == 'DELIVERED' && (_receiver.text.trim().length < 2 || _sig.isEmpty)) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Enter the receiver name and capture a signature.')));
-      return;
+    if (step == 'DELIVERED') {
+      if (_cargoOk == null) return _say(lx('Is the cargo OK? Tap one.', 'هل البضاعة سليمة؟ اختر واحداً.', 'کیا سامان ٹھیک ہے؟ ایک چنیں۔'));
+      if (_cargoOk == false && _damage.text.trim().length < 3) return _say(lx('Write what is damaged or missing.', 'اكتب ما التالف أو الناقص.', 'لکھیں کیا خراب یا کم ہے۔'));
+      if (_receiver.text.trim().length < 2) return _say(lx("Write the receiver's name.", 'اكتب اسم المستلم.', 'وصول کنندہ کا نام لکھیں۔'));
+      if (_sig.isEmpty) return _say(lx('Ask the receiver to sign.', 'اطلب من المستلم التوقيع.', 'وصول کنندہ سے دستخط کروائیں۔'));
     }
     setState(() => _busy = true);
     try {
@@ -296,11 +391,25 @@ class _JobScreenState extends State<JobScreen> {
       if (step == 'DELIVERED') {
         final png = await _sig.toPngBytes();
         final sigUrl = png == null ? null : await api.upload(png, 'signature.png', 'image/png');
-        s = await api.pod(widget.id, receivedBy: _receiver.text.trim(), signatureUrl: sigUrl, note: _note.text.trim(), damageNote: _damaged ? _damage.text.trim() : null);
+        s = await api.pod(widget.id, receivedBy: _receiver.text.trim(), signatureUrl: sigUrl, note: '', damageNote: _cargoOk == false ? _damage.text.trim() : null);
       } else {
         s = await api.milestone(widget.id, step, photos: step == 'LOADED' ? [for (final p in _photos) p.$2] : null, reservations: step == 'LOADED' ? _reservations.text.trim() : null);
       }
+      if (!mounted) return;
       setState(() => _s = s);
+      if (step == 'DELIVERED') {
+        await Celebrate.big(context,
+            icon: s.status == 'DISPUTED' ? Icons.assignment_turned_in_rounded : Icons.emoji_events_rounded,
+            title: s.status == 'DISPUTED' ? lx('Job closed', 'أُغلقت المهمة', 'جاب بند') : lx('Well done!', 'أحسنت!', 'شاباش!'),
+            sub: s.status == 'DISPUTED'
+                ? lx('The team will check the problem.', 'سيراجع الفريق المشكلة.', 'ٹیم مسئلہ چیک کرے گی۔')
+                : lx('${omr(s.acceptedQuote?.carrierCost ?? 0)} comes to you within 7 days.', '${omr(s.acceptedQuote?.carrierCost ?? 0)} تصلك خلال ٧ أيام.', '${omr(s.acceptedQuote?.carrierCost ?? 0)} 7 دن میں آپ کو ملیں گے۔'),
+            action: lx('Back to my jobs', 'العودة لمهامي', 'میری جابز پر واپس'));
+        if (mounted) Navigator.pop(context);
+      } else {
+        await Celebrate.tick(context, _done(i));
+        if (mounted) Voice.say(jobTitle(_next));
+      }
     } catch (e) {
       if (mounted) showError(context, e);
     } finally {

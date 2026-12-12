@@ -113,24 +113,40 @@ final flows = <String, (String role, Flow flow)>{
   }),
   'shipper': ('SHIPPER', (tester, tag) async {
     await shot(tester, '$tag-shipper-home');
-    await tester.drag(find.byType(Scrollable).first, const Offset(0, -700));
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -600));
     await shot(tester, '$tag-shipper-home2');
-    await tester.drag(find.byType(Scrollable).first, const Offset(0, 1400));
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, 1200));
     await settle(tester);
-    await tap(tester, find.text(t('Track shipment')));
-    await shot(tester, '$tag-shipper-tracking');
-    await tester.drag(find.byType(Scrollable).first, const Offset(0, -500));
-    await shot(tester, '$tag-shipper-tracking2');
-    await back(tester);
-    await tap(tester, find.text(t('Request a truck')).first);
-    await shot(tester, '$tag-shipper-request');
-    await back(tester);
-    await tap(tester, find.text(t('Shipments')).last);
-    await shot(tester, '$tag-shipper-list');
-    await tap(tester, find.text(t('Invoices')).last);
-    await shot(tester, '$tag-shipper-invoices');
-    await tap(tester, find.text(t('Account')).last);
-    await shot(tester, '$tag-shipper-account');
+    await tap(tester, find.text(lx('Book a truck', 'احجز شاحنة', 'ٹرک بک کریں')).first);
+    await tap(tester, find.text(lx('Dyna', 'دينا', 'ڈائنا')));
+    await shot(tester, '$tag-book-1-truck');
+    final next = find.text(lx('Next', 'التالي', 'آگے'));
+    await tap(tester, next);
+    await tap(tester, find.text(t('Barka')));
+    await tester.enterText(find.byType(TextField).first, lx('Industrial area, gate 3', 'المنطقة الصناعية، البوابة ٣', 'صنعتی علاقہ، گیٹ 3'));
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await shot(tester, '$tag-book-2-from');
+    await tap(tester, next);
+    await tap(tester, find.text(t('Sohar')));
+    await tester.enterText(find.byType(TextField).first, lx('Port warehouse 12', 'مستودع الميناء ١٢', 'پورٹ گودام 12'));
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tap(tester, next);
+    await tap(tester, find.text(lx('Steel', 'حديد', 'سریا / اسٹیل')));
+    await shot(tester, '$tag-book-4-cargo');
+    await tap(tester, next);
+    await tap(tester, find.text(lx('Tomorrow', 'غداً', 'کل')));
+    await shot(tester, '$tag-book-5-when');
+    await tap(tester, next);
+    await tester.enterText(find.byType(TextField).first, lx('Salim Al Harthy', 'سالم الحارثي', 'سالم الحارثی'));
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await shot(tester, '$tag-book-6-receiver');
+    await tap(tester, next);
+    await shot(tester, '$tag-book-7-review');
+    await tap(tester, find.text(lx('Send request', 'أرسل الطلب', 'درخواست بھیجیں')));
+    await shot(tester, '$tag-book-8-sent');
+    await tap(tester, find.text(lx('OK', 'حسناً', 'ٹھیک ہے')));
+    await shot(tester, '$tag-book-9-after');
+    await tester.pump(const Duration(seconds: 10));
   }),
   'carrier': ('CARRIER_ADMIN', (tester, tag) async {
     await shot(tester, '$tag-carrier-home');
@@ -141,19 +157,25 @@ final flows = <String, (String role, Flow flow)>{
   }),
   'driver': ('DRIVER', (tester, tag) async {
     await shot(tester, '$tag-driver-home');
-    await tap(tester, find.text('Barka → Sohar').first);
-    await shot(tester, '$tag-driver-job');
-    await tester.drag(find.byType(Scrollable).first, const Offset(0, -500));
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -700));
+    await shot(tester, '$tag-driver-home2');
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, 1400));
     await settle(tester);
+    await tap(tester, find.text(lx('Open my job', 'افتح مهمتي', 'میری جاب کھولیں')).first);
+    await shot(tester, '$tag-driver-job');
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -600));
     await shot(tester, '$tag-driver-job2');
-    await tap(tester, find.text(lx('Report a problem', 'الإبلاغ عن مشكلة', 'مسئلہ رپورٹ کریں')).first);
-    await shot(tester, '$tag-driver-report');
+    await tap(tester, find.text(lx("I've arrived", 'وصلت', 'میں پہنچ گیا')).first);
+    await shot(tester, '$tag-driver-deliver');
+    await tap(tester, find.text(lx('All good', 'كل شيء سليم', 'سب ٹھیک')).first);
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -500));
+    await shot(tester, '$tag-driver-deliver2');
   }),
 };
 
 void main() {
   setUpAll(_fonts);
-  for (final (dark, lang) in [(false, 'en'), (true, 'en'), (false, 'ar')]) {
+  for (final (dark, lang) in [(false, 'en'), (true, 'en'), (false, 'ar'), (false, 'ur')]) {
     for (final e in flows.entries) {
       final tag = '${lang}-${dark ? 'dark' : 'light'}';
       if (only.isNotEmpty && !'$tag-${e.key}'.contains(only)) continue;
