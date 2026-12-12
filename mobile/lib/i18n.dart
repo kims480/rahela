@@ -477,6 +477,10 @@ const _ar = <String, String>{
   "Add an authenticator app first: sign in on the web console, then open Sign-in and security.": "أضف تطبيق المصادقة أولًا: سجّل الدخول في لوحة الويب ثم افتح الدخول والأمان.",
   "Your session has ended. Please sign in again.": "انتهت جلستك. يرجى تسجيل الدخول مجددًا.",
   "Wrong code": "رمز خاطئ",
+  'On the way to pickup': 'في الطريق إلى الاستلام',
+  'No carrier found': 'لم يتوفر ناقل',
+  'Disputed': 'محل نزاع',
+  "I'm on my way": 'أنا في الطريق',
 };
 /// Urdu. Machine-drafted: have a native Urdu speaker review before launch.
 const _ur = <String, String>{
@@ -954,6 +958,10 @@ const _ur = <String, String>{
   "Add an authenticator app first: sign in on the web console, then open Sign-in and security.": "پہلے تصدیقی ایپ شامل کریں: ویب کنسول میں سائن ان کریں، پھر سائن ان اور سیکیورٹی کھولیں۔",
   "Your session has ended. Please sign in again.": "آپ کا سیشن ختم ہو گیا۔ براہ کرم دوبارہ سائن ان کریں۔",
   "Wrong code": "غلط کوڈ",
+  'On the way to pickup': 'پک اپ کی طرف رواں',
+  'No carrier found': 'کوئی کیریئر نہیں ملا',
+  'Disputed': 'متنازع',
+  "I'm on my way": 'میں راستے میں ہوں',
 };
 
 class L {

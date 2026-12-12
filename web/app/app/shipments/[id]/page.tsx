@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import RouteMap from '../../../../components/RouteMap';
 import Shell, { Badge, Icon } from '../../../../components/Shell';
 import Timeline from '../../../../components/Timeline';
+import { IncidentList, ReportProblem } from '../../../../components/Incidents';
 import { CARGO, STATUS, TRUCK, api, city, clock, cur, fileUrl, omr, when, route } from '../../../../lib/api';
 import { tr, useLang } from '../../../../lib/i18n';
 
@@ -62,7 +63,10 @@ export default function ShipmentDetail() {
               </div>
             </div>
           )}
-          {s.status === 'DELIVERED' && <Rate s={s} onDone={load} />}
+          {s.status === 'NO_CARRIER' && <div className="card panel" style={{ flex: 'unset' }}><b>{t('No truck available yet')}</b><span className="sub">{t('We could not find a verified truck for this time. Our team will call you with options.')}</span></div>}
+          {s.status === 'EXPIRED' && <div className="card panel" style={{ flex: 'unset' }}><b>{t('This request expired')}</b><span className="sub">{t('It was not booked before the pickup time. Send a new request if you still need a truck.')}</span></div>}
+          {s.incidents?.length > 0 && <div className="card panel" style={{ flex: 'unset' }}><b>{t('Problems reported')}</b><IncidentList items={s.incidents} /></div>}
+          {(s.status === 'DELIVERED' || s.status === 'DISPUTED') && <Rate s={s} onDone={load} />}
         </div>
         <section className="card panel">
           <b>{t('Progress')}</b>
@@ -74,6 +78,7 @@ export default function ShipmentDetail() {
             {s.invoice && <div><span>{t('Invoice')} {s.invoice.number}</span><b>{s.invoice.status === 'PAID' ? t('Paid') : `${t('Due')} ${when(s.invoice.dueDate)}`}</b></div>}
           </div>
           {s.invoice && s.invoice.status !== 'PAID' && <a className="btn amber" href="/app/invoices">{t('Pay invoice')}</a>}
+          <ReportProblem s={s} onDone={load} />
           {cancellable && <button className="btn" disabled={busy} onClick={() => confirmCancel() && act(() => api(`/shipments/${id}/cancel`, { method: 'POST', body: { reason: 'Cancelled by shipper' } }))}>{t('Cancel shipment')}</button>}
         </section>
       </div>

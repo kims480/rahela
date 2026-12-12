@@ -5,16 +5,18 @@ import Shell, { Badge, Icon, Kpi } from './Shell';
 import { FilterChips, KV, RowMenu, SearchField, Tabs, Toolbar } from './ui';
 import { CARGO, STATUS, TRUCK, api, city, omr, money, when } from '../lib/api';
 import { arrow, locale, tr, useLang } from '../lib/i18n';
+import { IncidentList, ReportProblem } from './Incidents';
 
 export type BoardMode = 'dispatch' | 'requests' | 'orders';
-const ROAD = ['ASSIGNED', 'AT_PICKUP', 'LOADED', 'IN_TRANSIT', 'AT_DROPOFF'];
+const ROAD = ['ASSIGNED', 'EN_ROUTE', 'AT_PICKUP', 'LOADED', 'IN_TRANSIT', 'AT_DROPOFF'];
+const ISSUES = ['NO_CARRIER', 'DISPUTED'];
 /** Chips per page: [key, label, statuses]. */
 const CHIPS: Record<BoardMode, [string, string, string[] | null][]> = {
-  dispatch: [['all', 'All', null], ['quote', 'To quote', ['REQUESTED']], ['shipper', 'With shipper', ['QUOTED']], ['assign', 'To assign', ['BOOKED']], ['road', 'On the road', ROAD], ['done', 'Delivered', ['DELIVERED']]],
-  requests: [['all', 'All', null], ['quote', 'To quote', ['REQUESTED']], ['shipper', 'With shipper', ['QUOTED']]],
-  orders: [['all', 'All', null], ['assign', 'Booked', ['BOOKED']], ['road', 'On the road', ROAD], ['done', 'Delivered', ['DELIVERED']], ['cancel', 'Cancelled', ['CANCELLED']]],
+  dispatch: [['all', 'All', null], ['quote', 'To quote', ['REQUESTED']], ['shipper', 'With shipper', ['QUOTED']], ['assign', 'To assign', ['BOOKED']], ['road', 'On the road', ROAD], ['issues', 'Issues', ISSUES], ['done', 'Delivered', ['DELIVERED']]],
+  requests: [['all', 'All', null], ['quote', 'To quote', ['REQUESTED']], ['shipper', 'With shipper', ['QUOTED']], ['none', 'No carrier', ['NO_CARRIER']], ['expired', 'Expired', ['EXPIRED']]],
+  orders: [['all', 'All', null], ['assign', 'Booked', ['BOOKED']], ['road', 'On the road', ROAD], ['done', 'Delivered', ['DELIVERED']], ['dispute', 'Disputed', ['DISPUTED']], ['cancel', 'Cancelled', ['CANCELLED']]],
 };
-const SOURCE: Record<BoardMode, string> = { dispatch: '/ops/shipments?view=board', requests: '/ops/shipments?status=REQUESTED,QUOTED', orders: '/ops/shipments?status=BOOKED,ASSIGNED,AT_PICKUP,LOADED,IN_TRANSIT,AT_DROPOFF,DELIVERED,CANCELLED' };
+const SOURCE: Record<BoardMode, string> = { dispatch: '/ops/shipments?view=board', requests: '/ops/shipments?status=REQUESTED,QUOTED,NO_CARRIER,EXPIRED', orders: '/ops/shipments?status=BOOKED,ASSIGNED,EN_ROUTE,AT_PICKUP,LOADED,IN_TRANSIT,AT_DROPOFF,DELIVERED,DISPUTED,CANCELLED' };
 const TITLE: Record<BoardMode, string> = { dispatch: 'Dispatch Board', requests: 'Requests', orders: 'Orders' };
 const SUB: Record<BoardMode, string> = { dispatch: '', requests: 'New freight requests and quotes waiting for the shipper.', orders: 'Booked loads from confirmation to proof of delivery.' };
 
@@ -62,11 +64,11 @@ export default function ShipmentBoard({ mode }: { mode: BoardMode }) {
   useEffect(() => { setTab('details'); }, [selId]);
 
   // KPI row
-  const open = all.filter((r) => !['DELIVERED', 'CANCELLED'].includes(r.status));
+  const open = all.filter((r) => !['DELIVERED', 'CANCELLED', 'EXPIRED'].includes(r.status));
   const today = dayKey(new Date());
   const kpis = mode === 'dispatch' ? [
     { l: 'Total requests', v: open.length, i: 'local_shipping' },
-    { l: 'Requiring action', v: all.filter((r) => r.status === 'REQUESTED' || r.status === 'BOOKED').length, i: 'bolt', tone: 'warn' as const },
+    { l: 'Requiring action', v: all.filter((r) => ['REQUESTED', 'BOOKED', 'NO_CARRIER', 'DISPUTED'].includes(r.status)).length, i: 'bolt', tone: 'warn' as const },
     { l: "Today's loads", v: all.filter((r) => dayKey(dt(r.pickupAt)) === today && r.status !== 'CANCELLED').length, i: 'calendar_month' },
     { l: 'Total weight', v: `${open.reduce((s, r) => s + Number(r.weightT), 0).toFixed(1)} ${t('t')}`, i: 'weight' },
     { l: 'Estimated revenue', v: money(Math.round(open.reduce((s, r) => s + Number(quoteOf(r)?.price ?? 0), 0)).toLocaleString('en')), i: 'paid' },
@@ -151,7 +153,7 @@ export default function ShipmentBoard({ mode }: { mode: BoardMode }) {
                           ...(['REQUESTED', 'QUOTED'].includes(r.status) ? [{ icon: 'request_quote', label: 'Build quote', onClick: () => { setSelId(r.id); setTimeout(() => setTab('quote'), 0); } }] : []),
                           ...(r.status === 'BOOKED' ? [{ icon: 'local_shipping', label: 'Assign truck', onClick: () => { setSelId(r.id); setTimeout(() => setTab('quote'), 0); } }] : []),
                           { icon: 'description', label: 'Transport document', href: `/waybill/${r.id}` },
-                          ...(!['DELIVERED', 'CANCELLED'].includes(r.status) ? [{ icon: 'cancel', label: 'Cancel this shipment', danger: true, onClick: () => cancel(r) }] : []),
+                          ...(!['DELIVERED', 'DISPUTED', 'CANCELLED', 'EXPIRED'].includes(r.status) ? [{ icon: 'cancel', label: 'Cancel this shipment', danger: true, onClick: () => cancel(r) }] : []),
                         ]} />
                       </td>
                     </tr>
@@ -171,10 +173,12 @@ export default function ShipmentBoard({ mode }: { mode: BoardMode }) {
 /** Ops wording for the board (matches the reference: To quote, With shipper, To assign, On the road). */
 export const BOARD_STATUS: Record<string, [string, string]> = {
   ...STATUS, REQUESTED: ['To quote', 'warn'], QUOTED: ['With shipper', 'info'], BOOKED: ['To assign', 'muted'], ASSIGNED: ['Assigned', 'purple'],
-  AT_PICKUP: ['At pickup', 'road'], LOADED: ['Loaded', 'road'], IN_TRANSIT: ['On the road', 'road'], AT_DROPOFF: ['At drop-off', 'road'],
+  EN_ROUTE: ['To pickup', 'road'], AT_PICKUP: ['At pickup', 'road'], LOADED: ['Loaded', 'road'], IN_TRANSIT: ['On the road', 'road'], AT_DROPOFF: ['At drop-off', 'road'],
+  NO_CARRIER: ['No carrier', 'bad'], DISPUTED: ['Disputed', 'bad'], EXPIRED: ['Expired', 'muted'],
 };
-const EVENT: Record<string, string> = { REQUESTED: 'Requested', QUOTED: 'Quoted', BOOKED: 'Booked', ASSIGNED: 'Truck confirmed', AT_PICKUP: 'Arrived at pickup',
-  LOADED: 'Loaded', IN_TRANSIT: 'Departed', AT_DROPOFF: 'Arrived at drop-off', DELIVERED: 'Delivered', CANCELLED: 'Cancelled' };
+const EVENT: Record<string, string> = { REQUESTED: 'Requested', QUOTED: 'Quoted', BOOKED: 'Booked', ASSIGNED: 'Truck confirmed', EN_ROUTE: 'On the way to pickup', AT_PICKUP: 'Arrived at pickup',
+  LOADED: 'Loaded', IN_TRANSIT: 'Departed', AT_DROPOFF: 'Arrived at drop-off', DELIVERED: 'Delivered', CANCELLED: 'Cancelled', NO_CARRIER: 'No carrier found', EXPIRED: 'Expired', DISPUTED: 'Dispute opened' };
+const EVENT_KIND: Record<string, string> = { DRIVER_DECLINED: 'Driver handed the job back', INCIDENT: 'Problem reported' };
 
 function ago(ms: number) {
   const m = Math.max(1, Math.round((Date.now() - ms) / 60_000));
@@ -189,7 +193,7 @@ function DetailPanel({ s, carriers, tab, setTab, onDone }: { s: any; carriers: a
     setBusy(true); setErr(null);
     try { await f(); onDone(); } catch (e: any) { setErr(e.message); } finally { setBusy(false); }
   };
-  const canQuote = s.status === 'REQUESTED' || s.status === 'QUOTED';
+  const canQuote = s.status === 'REQUESTED' || s.status === 'QUOTED' || s.status === 'NO_CARRIER';
   const canAssign = s.status === 'BOOKED';
   const q = quoteOf(s);
   const photos = [...(s.photoUrls ?? []), ...(s.pod?.photoUrls ?? []), ...s.events.flatMap((e: any) => e.photoUrls ?? [])];
@@ -215,6 +219,7 @@ function DetailPanel({ s, carriers, tab, setTab, onDone }: { s: any; carriers: a
         ['Carrier', s.carrier ? `${s.carrier.name}${s.driver ? ` · ${s.driver.name}` : ''}${s.vehicle ? ` · ${s.vehicle.plate}` : ''}` : null],
         ['Price', q ? `${omr(q.total)} ${t('incl. VAT')}` : null],
       ]} />}
+      {tab === 'details' && s.incidents?.length > 0 && <IncidentList items={s.incidents} linkOps />}
 
       {tab === 'quote' && (canQuote ? <QuoteBuilder s={s} carriers={carriers} busy={busy} run={run} />
         : canAssign ? <Assign s={s} carriers={carriers} busy={busy} run={run} />
@@ -232,16 +237,19 @@ function DetailPanel({ s, carriers, tab, setTab, onDone }: { s: any; carriers: a
       {tab === 'history' && (
         <ol className="timeline">
           {s.events.map((e: any) => (
-            <li key={e.id} className="done"><i /><div><b>{t(EVENT[e.status] ?? e.status)}</b><span className="sub">{when(e.at)}{e.note ? ` · ${e.note}` : ''}</span></div></li>
+            <li key={e.id} className={e.kind ? 'now' : 'done'}><i /><div><b>{t(e.kind ? EVENT_KIND[e.kind] ?? e.kind : EVENT[e.status] ?? e.status)}</b><span className="sub">{when(e.at)}{e.note ? ` · ${e.note}` : ''}</span></div></li>
           ))}
         </ol>
       )}
 
       {err && <span className="err">{t(err)}</span>}
+      {tab === 'details' && <ReportProblem s={s} onDone={onDone} compact />}
       {tab !== 'quote' && (canQuote || canAssign) && (
         <div className="dp-actions">
           {canQuote && <button className="btn primary" onClick={() => setTab('quote')}><Icon n="request_quote" />{t(s.status === 'QUOTED' ? 'Revise quote' : 'Build quote')}</button>}
           {canAssign && <button className="btn primary" onClick={() => setTab('quote')}><Icon n="local_shipping" />{t('Assign truck')}</button>}
+          {s.status === 'REQUESTED' && <button className="btn outline2" disabled={busy} onClick={() => { const r = window.prompt(tr('Why is there no carrier? The shipper is told.'), tr('No verified truck available on this date')); if (r !== null) run(() => api(`/ops/shipments/${s.id}/no-carrier`, { method: 'POST', body: { reason: r || undefined } })); }}><Icon n="block" />{t('No carrier found')}</button>}
+          {s.status === 'NO_CARRIER' && <button className="btn outline2" disabled={busy} onClick={() => run(() => api(`/ops/shipments/${s.id}/reopen`, { method: 'POST' }))}><Icon n="replay" />{t('Reopen request')}</button>}
           <button className="btn outline2" disabled={busy} onClick={() => window.confirm(tr('Cancel {ref}?', { ref: s.ref })) && run(() => api(`/ops/shipments/${s.id}/cancel`, { method: 'POST', body: { ref: 'Cancelled by dispatcher' } }))}><Icon n="cancel" />{t('Cancel this shipment')}</button>
         </div>
       )}
@@ -251,8 +259,12 @@ function DetailPanel({ s, carriers, tab, setTab, onDone }: { s: any; carriers: a
 
 function QuoteBuilder({ s, carriers, busy, run }: { s: any; carriers: any[]; busy: boolean; run: (f: () => Promise<unknown>) => void }) {
   const { t } = useLang();
+  const [elig, setElig] = useState<Record<string, any>>({});
+  useEffect(() => { api(`/ops/shipments/${s.id}/eligibility`).then((r) => setElig(Object.fromEntries((r.carriers ?? []).map((c: any) => [c.id, c])))).catch(() => undefined); }, [s.id]);
   const fit = useMemo(() => carriers.filter((c) => c.vehicles.some((v: any) => v.truckType === s.truckType)), [carriers, s.truckType]);
   const [carrierId, setCarrierId] = useState<string>(fit[0]?.id ?? '');
+  const blocked = (id: string) => elig[id] && !elig[id].eligible;
+  useEffect(() => { if (blocked(carrierId)) setCarrierId(fit.find((c) => !blocked(c.id))?.id ?? ''); }, [elig]); // eslint-disable-line react-hooks/exhaustive-deps
   const [cost, setCost] = useState('');
   const [rate, setRate] = useState(0.12);
   const [p, setP] = useState<any>(null);
@@ -280,9 +292,11 @@ function QuoteBuilder({ s, carriers, busy, run }: { s: any; carriers: any[]; bus
       <span className="lbl">{t('Verified carrier with a {truck}', { truck: t(TRUCK[s.truckType]) })}</span>
       {fit.length === 0 && <span className="err">{t('No approved carrier has this truck type.')}</span>}
       {fit.map((c) => (
-        <button key={c.id} className={`opt ${carrierId === c.id ? 'on' : ''}`} onClick={() => setCarrierId(c.id)}>
+        <button key={c.id} className={`opt ${carrierId === c.id ? 'on' : ''} ${blocked(c.id) ? 'blocked' : ''}`} disabled={blocked(c.id)} onClick={() => setCarrierId(c.id)}>
           <span><b style={{ fontSize: 13 }}>{c.name}</b>
-            <small>{t('{n} trucks', { n: c.vehicles.length })} · {t('rating')} {c.rating ?? '—'} · {t('{n} jobs', { n: c._count.carrierJobs })}{insuranceSoon(c) && <span className="warnline"> · {t('insurance expires soon')}</span>}</small></span>
+            <small>{t('{n} trucks', { n: c.vehicles.length })} · {t('rating')} {c.rating ?? '—'} · {t('{n} jobs', { n: c._count.carrierJobs })}{insuranceSoon(c) && <span className="warnline"> · {t('insurance expires soon')}</span>}</small>
+            {elig[c.id]?.blocks?.length > 0 && <small className="errline"><Icon n="block" /> {elig[c.id].blocks.join(' · ')}</small>}
+            {elig[c.id]?.warnings?.length > 0 && <small className="warnline">{elig[c.id].warnings.join(' · ')}</small>}</span>
         </button>
       ))}
     </div>
@@ -311,18 +325,38 @@ function QuoteBuilder({ s, carriers, busy, run }: { s: any; carriers: any[]; bus
 function Assign({ s, carriers, busy, run }: { s: any; carriers: any[]; busy: boolean; run: (f: () => Promise<unknown>) => void }) {
   const { t } = useLang();
   const c = carriers.find((x) => x.id === s.carrierId);
-  const vehicles = c?.vehicles.filter((v: any) => v.truckType === s.truckType) ?? [];
-  const [driverId, setDriverId] = useState(c?.users[0]?.id ?? '');
-  const [vehicleId, setVehicleId] = useState(vehicles[0]?.id ?? '');
+  const [el, setEl] = useState<any>(null);
+  const [driverId, setDriverId] = useState('');
+  const [vehicleId, setVehicleId] = useState('');
+  useEffect(() => {
+    api(`/ops/shipments/${s.id}/eligibility`).then((r) => {
+      setEl(r);
+      setDriverId(r.drivers.find((d: any) => d.eligible)?.id ?? '');
+      setVehicleId(r.vehicles.find((v: any) => v.eligible)?.id ?? '');
+    }).catch(() => undefined);
+  }, [s.id]);
   if (!c) return <span className="sub">{t('Carrier not found.')}</span>;
+  if (!el) return <span className="sub">{t('Checking licences, cards and insurance…')}</span>;
+  const drv = el.drivers.find((d: any) => d.id === driverId);
+  const veh = el.vehicles.find((v: any) => v.id === vehicleId);
+  const notes = [...(el.carrier.blocks ?? []), ...(drv?.warnings ?? []), ...(veh?.warnings ?? []), ...(el.carrier.warnings ?? [])];
+  const ready = (x: any[]) => x.filter((v) => v.eligible).length;
   return (<>
     <div className="calc"><div><span>{t('Booked with')}</span><b>{c.name}</b></div><div><span>{t('Status')}</span><b>{t('Offer sent to carrier drivers')}</b></div></div>
     <span className="sub">{t('If no driver accepts in the app, assign one directly:')}</span>
-    <label className="lbl" htmlFor="drv">{t('Driver')}</label>
-    <select id="drv" value={driverId} onChange={(e) => setDriverId(e.target.value)}>{c.users.map((u: any) => <option key={u.id} value={u.id}>{u.name}</option>)}</select>
-    <label className="lbl" htmlFor="veh">{t('Vehicle')}</label>
-    <select id="veh" value={vehicleId} onChange={(e) => setVehicleId(e.target.value)}>{vehicles.map((v: any) => <option key={v.id} value={v.id}>{v.plate} · {t(TRUCK[v.truckType])}</option>)}</select>
-    <button className="btn primary dp-btn" disabled={busy || !driverId || !vehicleId}
+    <label className="lbl" htmlFor="drv">{t('Driver')} <small className="sub">{t('{a} of {b} eligible', { a: ready(el.drivers), b: el.drivers.length })}</small></label>
+    <select id="drv" value={driverId} onChange={(e) => setDriverId(e.target.value)}>
+      <option value="">{t('Choose a driver')}</option>
+      {el.drivers.map((u: any) => <option key={u.id} value={u.id} disabled={!u.eligible}>{u.name}{u.eligible ? '' : ` · ${t('blocked')}: ${u.blocks.map((b: string) => b.split(': ').slice(1).join(': ')).join(', ')}`}</option>)}
+    </select>
+    <label className="lbl" htmlFor="veh">{t('Vehicle')} <small className="sub">{t('{a} of {b} eligible', { a: ready(el.vehicles), b: el.vehicles.length })}</small></label>
+    <select id="veh" value={vehicleId} onChange={(e) => setVehicleId(e.target.value)}>
+      <option value="">{t('Choose a truck')}</option>
+      {el.vehicles.map((v: any) => <option key={v.id} value={v.id} disabled={!v.eligible}>{v.plate} · {t(TRUCK[v.truckType])}{v.eligible ? '' : ` · ${t('blocked')}: ${v.blocks.map((b: string) => b.split(': ').slice(1).join(': ')).join(', ')}`}</option>)}
+    </select>
+    {notes.length > 0 && <div className="elig-notes">{notes.map((n: string) => <span key={n} className={el.carrier.blocks?.includes(n) ? 'errline' : 'warnline'}><Icon n={el.carrier.blocks?.includes(n) ? 'block' : 'warning'} /> {n}</span>)}</div>}
+    <span className="sub">{t('Expired registration, insurance, licence or operating card blocks only that truck or driver.')}</span>
+    <button className="btn primary dp-btn" disabled={busy || !driverId || !vehicleId || !el.carrier.eligible}
       onClick={() => run(() => api(`/ops/shipments/${s.id}/assign`, { method: 'POST', body: { driverId, vehicleId } }))}><Icon n="local_shipping" />{t('Assign and notify driver')}</button>
   </>);
 }

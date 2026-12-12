@@ -50,8 +50,8 @@ class StatusChip extends StatelessWidget {
 
 /// Progress bar fraction through the delivery journey.
 double journeyProgress(String status) {
-  const order = ['REQUESTED', 'QUOTED', 'BOOKED', 'ASSIGNED', 'AT_PICKUP', 'LOADED', 'IN_TRANSIT', 'AT_DROPOFF', 'DELIVERED'];
-  final i = order.indexOf(status);
+  const order = ['REQUESTED', 'QUOTED', 'BOOKED', 'ASSIGNED', 'EN_ROUTE', 'AT_PICKUP', 'LOADED', 'IN_TRANSIT', 'AT_DROPOFF', 'DELIVERED'];
+  final i = order.indexOf(status == 'DISPUTED' ? 'DELIVERED' : status);
   return i < 0 ? 0 : (i + 1) / order.length;
 }
 

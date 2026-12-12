@@ -1,4 +1,4 @@
-import { CargoType, ShipmentStatus, TruckType } from '@prisma/client';
+import { CargoType, IncidentStatus, IncidentType, ShipmentStatus, TruckType } from '@prisma/client';
 import { Type } from 'class-transformer';
 import {
   ArrayMaxSize, IsArray, IsBoolean, IsDateString, IsEnum, IsIn, IsInt, IsNumber, IsOptional, IsString,
@@ -62,7 +62,7 @@ export class AcceptJobDto {
 }
 
 export class MilestoneDto {
-  @IsIn([ShipmentStatus.AT_PICKUP, ShipmentStatus.LOADED, ShipmentStatus.IN_TRANSIT, ShipmentStatus.AT_DROPOFF])
+  @IsIn([ShipmentStatus.EN_ROUTE, ShipmentStatus.AT_PICKUP, ShipmentStatus.LOADED, ShipmentStatus.IN_TRANSIT, ShipmentStatus.AT_DROPOFF])
   status: ShipmentStatus;
   @IsOptional() @IsString() @MaxLength(300) note?: string;
   @IsOptional() @IsNumber() lat?: number;
@@ -71,6 +71,28 @@ export class MilestoneDto {
   /** At loading: the carrier's reservations or objections about the goods, with reasons (printed on the transport document). */
   @IsOptional() @IsString() @MaxLength(1000) reservations?: string;
   @IsOptional() @IsArray() @ArrayMaxSize(10) @IsString({ each: true }) reservationPhotos?: string[];
+}
+
+export class DeclineJobDto {
+  @IsString() @MinLength(3) @MaxLength(300) reason: string;
+}
+
+export class IncidentDto {
+  @IsEnum(IncidentType) type: IncidentType;
+  @IsString() @MinLength(5) @MaxLength(1000) description: string;
+  @IsOptional() @IsIn(['LOW', 'MEDIUM', 'HIGH']) severity?: string;
+  @IsOptional() @IsArray() @ArrayMaxSize(10) @IsString({ each: true }) photoUrls?: string[];
+  @IsOptional() @IsNumber() lat?: number;
+  @IsOptional() @IsNumber() lng?: number;
+}
+
+export class IncidentUpdateDto {
+  @IsOptional() @IsEnum(IncidentStatus) status?: IncidentStatus;
+  @IsOptional() @IsString() ownerId?: string;
+  @IsOptional() @IsString() @MaxLength(1000) note?: string;
+  @IsOptional() @IsIn(['NO_FAULT', 'CARRIER', 'SHIPPER', 'SHARED', 'THIRD_PARTY']) outcome?: string;
+  @IsOptional() @IsString() @MaxLength(1000) resolution?: string;
+  @IsOptional() @IsIn(['LOW', 'MEDIUM', 'HIGH']) severity?: string;
 }
 
 export class PodDto {

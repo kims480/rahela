@@ -98,6 +98,21 @@ class DemoBackend {
     return s;
   }
 
+  int _inc = 1;
+  /// Mirrors the API: damage, shortage or refusal after delivery opens a dispute and holds the payout.
+  void _addIncident(Map<String, dynamic> x, Map<String, dynamic> b) {
+    final delivered = x['status'] == 'DELIVERED' || x['status'] == 'DISPUTED';
+    final dispute = delivered && const ['DAMAGE', 'SHORTAGE', 'REFUSED'].contains(b['type']);
+    (x['incidents'] ??= <Map<String, dynamic>>[]).add({
+      'id': 'inc${_inc}', 'ref': 'INC-000${_inc++}', 'type': b['type'], 'status': 'OPEN', 'dispute': dispute,
+      'description': b['description'], 'createdAt': _iso(DateTime.now()),
+    });
+    if (dispute && x['status'] == 'DELIVERED') {
+      _event(x, 'DISPUTED', DateTime.now(), 'Dispute opened');
+      if (x['payout'] != null) x['payout']['status'] = 'ON_HOLD';
+    }
+  }
+
   void _event(Map<String, dynamic> s, String status, DateTime at, [String? note]) {
     (s['events'] as List).add({'status': status, 'at': _iso(at), 'note': note});
     s['status'] = status;
@@ -328,6 +343,9 @@ class DemoBackend {
       case 'cancel':
         _event(x, 'CANCELLED', DateTime.now(), 'Cancelled by shipper');
         return _view(x);
+      case 'incidents':
+        _addIncident(x, b);
+        return {'ok': true};
       case 'rate':
         x['rating'] = b['rating'];
         x['ratingComment'] = b['comment'];
@@ -337,7 +355,7 @@ class DemoBackend {
   }
 
   Object? _driver(String m, List<String> s, Map<String, dynamic> b) {
-    const activeSt = ['ASSIGNED', 'AT_PICKUP', 'LOADED', 'IN_TRANSIT', 'AT_DROPOFF'];
+    const activeSt = ['ASSIGNED', 'EN_ROUTE', 'AT_PICKUP', 'LOADED', 'IN_TRANSIT', 'AT_DROPOFF'];
     switch (s[1]) {
       case 'jobs':
         if (s.length == 2) {
@@ -365,6 +383,13 @@ class DemoBackend {
               x['lastLocationAt'] = _iso(DateTime.now());
             }
             return _view(x);
+          case 'decline':
+            if (!['ASSIGNED', 'EN_ROUTE'].contains(x['status'])) throw _Err(400, 'Too late to hand this job back');
+            x['driverId'] = null;
+            x['driver'] = null;
+            x['vehicle'] = null;
+            _event(x, 'BOOKED', DateTime.now(), 'Driver declined: ${b['reason']}');
+            return _view(x);
           case 'pod':
             final q = (x['quotes'] as List).first;
             _event(x, 'DELIVERED', DateTime.now(), b['quantityNote']);
@@ -374,6 +399,8 @@ class DemoBackend {
               'status': 'ISSUED', 'issuedAt': _iso(DateTime.now()), 'dueDate': _iso(DateTime.now().add(const Duration(days: 14))), 'payments': [],
             };
             x['payout'] = {'amount': q['carrierCost'], 'status': 'SCHEDULED', 'scheduledOn': _iso(DateTime.now().add(const Duration(days: 7)))};
+            final damage = b['damageNote'] as String?;
+            if (damage != null && damage.isNotEmpty) _addIncident(x, {'type': 'DAMAGE', 'description': damage});
             return _view(x);
         }
       case 'location':

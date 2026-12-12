@@ -5,6 +5,7 @@ import Shell, { Badge, Icon, Kpi } from '../../components/Shell';
 import { BOARD_STATUS } from '../../components/ShipmentBoard';
 import { Donut, Hero, Panel, Ring } from '../../components/ui';
 import LaneMap from '../../components/LaneMap';
+import { AttnItem, Attention } from '../../components/Attention';
 import { EChart, Viz } from '../../components/EChart';
 import { TRUCK, api, omr, route, money } from '../../lib/api';
 import { locale, tr, useLang } from '../../lib/i18n';
@@ -35,7 +36,9 @@ export default function Overview() {
   const [range, setRange] = useState<'7d' | '6m'>('7d');
   const { t, lang } = useLang();
   const [queue, setQueue] = useState<any[]>([]);
+  const [attn, setAttn] = useState<Attention | null>(null);
   useEffect(() => {
+    api('/ops/attention').then(setAttn).catch(() => undefined);
     api('/ops/dashboard').then(setD).catch((e) => setErr(e.message));
     api('/ops/shipments?view=queue').then(setQueue).catch(() => undefined);
   }, []);
@@ -104,10 +107,18 @@ export default function Overview() {
             <Kpi l="Delivered this month" v={d.kpis.completedJobsThisMonth} i="local_shipping" delta={jobsDelta} />
             <Kpi l="On-time pickup" v={pct(d.kpis.onTimeRate)} i="schedule" />
             <Kpi l="Quote acceptance" v={pct(d.kpis.quoteAcceptanceRate)} i="database" />
-            <Kpi l="Contribution per job" v={d.kpis.contributionPerJob == null ? '–' : money(d.kpis.contributionPerJob.toFixed(3))} i="bar_chart" />
+            <Kpi l="Contribution per job" v={d.kpis.contributionPerJob == null ? '–' : <Link href="/ops/finance?tab=margin" className={d.kpis.contributionPerJob < 0 ? 'warnline' : ''}>{money(d.kpis.contributionPerJob.toFixed(3))}</Link>} i="bar_chart" n="after gateway, messages, incidents, ops" />
             <Kpi l="Open receivables" v={money(Math.round(d.kpis.openReceivables).toLocaleString('en'))} i="account_balance_wallet" />
             <Kpi l="Active shippers" v={d.kpis.activeShippers} i="group" n={t('({n} approved carriers)', { n: d.now.carriers })} />
           </div>
+
+          {attn && (
+            <Panel className="nq nq-ov" title="Needs action" note={attn.counts.total ? t('{h} urgent · {m} today · {l} this week', { h: attn.counts.high, m: attn.counts.medium, l: attn.counts.low }) : undefined}
+              tools={<Link href="/ops/attention" className="link">{t('See all {n}', { n: attn.counts.total })}</Link>}>
+              {attn.items.length === 0 ? <div className="empty"><Icon n="task_alt" className="ok" /> {t('Nothing needs action right now.')}</div>
+                : <div className="nq-list">{attn.items.slice(0, 5).map((i, k) => <AttnItem key={k} i={i} />)}</div>}
+            </Panel>
+          )}
 
           <div className="ov-grid">
             <Panel className="ov-map" title="Lanes on the Oman map" tools={<span className="live-pill"><i />{t('Live shipments')}</span>}>

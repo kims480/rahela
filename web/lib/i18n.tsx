@@ -2,11 +2,12 @@
 import { createContext, ReactNode, useContext, useEffect, useState } from 'react';
 import { AR } from './ar';
 import { UR } from './ur';
+import { AR_BLUEPRINT, UR_BLUEPRINT } from './i18n-blueprint';
 
 let current: Lang = 'en';
 /** Translate outside React components (dialogs, map tooltips, formatters). Components should use useLang().t so they re-render on switch. */
 export function tr(s: string, v?: Record<string, string | number>): string {
-  let out = current === 'ar' ? AR[s] ?? s : current === 'ur' ? UR[s] ?? s : s;
+  let out = current === 'ar' ? AR[s] ?? AR_BLUEPRINT[s] ?? s : current === 'ur' ? UR[s] ?? UR_BLUEPRINT[s] ?? s : s;
   if (v) for (const k in v) out = out.split(`{${k}}`).join(String(v[k]));
   return out;
 }

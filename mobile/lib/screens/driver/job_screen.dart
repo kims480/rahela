@@ -13,8 +13,10 @@ import '../../widgets/calm.dart';
 import '../../widgets/common.dart';
 import '../../widgets/dash.dart';
 import '../../widgets/photo_picker.dart';
+import '../../widgets/report_problem.dart';
 
 const _steps = [
+  ('EN_ROUTE', 'Head to pickup', "I'm on my way"),
   ('AT_PICKUP', 'Arrive at pickup', "I've arrived"),
   ('LOADED', 'Load and photograph', 'Confirm loaded'),
   ('IN_TRANSIT', 'Start the trip', 'Start trip'),
@@ -39,6 +41,8 @@ class _JobScreenState extends State<JobScreen> {
   final _reservations = TextEditingController();
   final _receiver = TextEditingController();
   final _note = TextEditingController();
+  final _damage = TextEditingController();
+  bool _damaged = false;
   final _sig = SignatureController(penStrokeWidth: 2.5, penColor: W.navy);
 
   @override
@@ -62,8 +66,14 @@ class _JobScreenState extends State<JobScreen> {
   /// Index of the next step to perform.
   int get _next {
     final i = _steps.indexWhere((st) => st.$1 == _s!.status);
+    if (_s!.status == 'DISPUTED') return _steps.length;
     return _s!.status == 'ASSIGNED' ? 0 : i + 1;
   }
+
+  /// Before loading the driver can still hand the job back.
+  bool get _canHandBack => const ['ASSIGNED', 'EN_ROUTE'].contains(_s?.status);
+  /// The job is no longer this driver's (handed back or cancelled).
+  bool get _gone => _s != null && !_s!.isActive && !const ['DELIVERED', 'DISPUTED'].contains(_s!.status);
 
 
   @override
@@ -79,7 +89,11 @@ class _JobScreenState extends State<JobScreen> {
                   title: s.route),
               ClipRRect(borderRadius: BorderRadius.circular(20), child: SizedBox(height: 170, child: SchematicMap(s))),
               const SizedBox(height: 12),
-              if (finished)
+              if (_gone)
+                QuietLine(lx('This job is no longer assigned to you.', 'لم تعد هذه المهمة مسندة إليك.', 'یہ جاب اب آپ کے ذمے نہیں ہے۔'))
+              else if (finished && s.status == 'DISPUTED')
+                QuietLine(lx('Delivered with a problem reported. The payout is on hold until operations close the case.', 'تم التسليم مع بلاغ مشكلة. الدفعة معلّقة حتى تغلق العمليات البلاغ.', 'مسئلے کی رپورٹ کے ساتھ ڈیلیور ہوا۔ کیس بند ہونے تک ادائیگی روکی گئی ہے۔'))
+              else if (finished)
                 QuietLine(lx('Delivered. ${omr(s.acceptedQuote?.carrierCost ?? 0)} is scheduled for payout within 7 days.', 'تم التسليم. ${omr(s.acceptedQuote?.carrierCost ?? 0)} مجدولة للدفع خلال ٧ أيام.', 'ڈیلیور ہو گیا۔ ${omr(s.acceptedQuote?.carrierCost ?? 0)} کی ادائیگی 7 دن میں شیڈول ہے۔'))
               else
                 FocusBlock(
@@ -100,6 +114,24 @@ class _JobScreenState extends State<JobScreen> {
                   primary: _busy ? '…' : t(_steps[_next].$3),
                   onPrimary: _busy ? null : _advance,
                 ),
+              if (s.incidents.isNotEmpty) ...[
+                SectionTitle(lx('Problems reported', 'المشاكل المبلّغ عنها', 'رپورٹ شدہ مسائل')),
+                IncidentList(s.incidents),
+              ],
+              if (!_gone) ...[
+                const SizedBox(height: 12),
+                Row(children: [
+                  Expanded(child: ReportProblemButton(shipment: s, onReported: _load)),
+                  if (_canHandBack) ...[
+                    const SizedBox(width: 10),
+                    Expanded(child: SizedBox(height: 48, child: TextButton.icon(
+                      onPressed: _busy ? null : _handBack,
+                      icon: const Icon(Icons.undo_rounded, size: 20),
+                      label: Text(lx('Hand back job', 'إعادة المهمة', 'جاب واپس کریں')),
+                    ))),
+                  ],
+                ]),
+              ],
               const SizedBox(height: 12),
               Group(children: [
                 Row2(icon: Icons.radio_button_checked, iconColor: W.navy, title: '${t('Pickup')} · ${s.pickupCity}',
@@ -120,6 +152,7 @@ class _JobScreenState extends State<JobScreen> {
   }
 
   String _hint(Shipment s) => switch (_steps[_next].$1) {
+        'EN_ROUTE' => lx('Tap when you set off. The shipper and operations see you are on the way.', 'اضغط عند الانطلاق. يرى العميل والعمليات أنك في الطريق.', 'روانہ ہوتے وقت ٹیپ کریں۔ شپر اور آپریشنز دیکھیں گے کہ آپ راستے میں ہیں۔'),
         'AT_PICKUP' => lx('Tap when you reach ${s.pickupAddress}.', 'اضغط عند وصولك إلى ${s.pickupCity}.', '${s.pickupAddress} پہنچ کر ٹیپ کریں۔'),
         'LOADED' => lx('Take at least one photo of the cargo before you leave.', 'صوّر الحمولة قبل المغادرة.', 'روانگی سے پہلے سامان کی کم از کم ایک تصویر لیں۔'),
         'IN_TRANSIT' => lx('Tap as you leave. Your location is shared with the shipper.', 'اضغط عند المغادرة. نشارك موقعك مع العميل.', 'روانہ ہوتے وقت ٹیپ کریں۔ آپ کی لوکیشن شپر کے ساتھ شیئر ہوتی ہے۔'),
@@ -128,7 +161,7 @@ class _JobScreenState extends State<JobScreen> {
       };
 
   List<Widget> _stepInputs() {
-    if (_next == 1) {
+    if (_steps[_next].$1 == 'LOADED') {
       return [
         const SizedBox(height: 12),
         Wrap(spacing: 8, runSpacing: 8, children: [
@@ -183,7 +216,7 @@ class _JobScreenState extends State<JobScreen> {
         Text(t('Loading issues the transport document. Anything you note here is printed on it.'), style: TextStyle(color: W.muted, fontSize: 12.5)),
       ];
     }
-    if (_next == 4) {
+    if (_steps[_next].$1 == 'DELIVERED') {
       return [
         const SizedBox(height: 12),
         Container(
@@ -194,6 +227,17 @@ class _JobScreenState extends State<JobScreen> {
               TextField(controller: _receiver, decoration: const InputDecoration(labelText: 'Received by (name)')),
               const SizedBox(height: 8),
               TextField(controller: _note, decoration: const InputDecoration(labelText: 'Quantity / condition note')),
+              const SizedBox(height: 4),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                value: _damaged,
+                onChanged: (v) => setState(() => _damaged = v),
+                title: Text(lx('Goods damaged or missing', 'بضاعة تالفة أو ناقصة', 'سامان خراب یا کم ہے'), style: const TextStyle(fontWeight: FontWeight.w600)),
+                subtitle: Text(lx('Opens a dispute and holds the payout until operations check it.', 'يفتح نزاعاً ويعلّق الدفعة حتى تراجع العمليات.', 'تنازع کھلتا ہے اور آپریشنز کی جانچ تک ادائیگی روکی جاتی ہے۔'), style: const TextStyle(fontSize: 12.5)),
+              ),
+              if (_damaged)
+                TextField(controller: _damage, maxLines: 3, minLines: 1,
+                    decoration: InputDecoration(labelText: lx('What is damaged or missing?', 'ما التالف أو الناقص؟', 'کیا خراب یا کم ہے؟'))),
               const SizedBox(height: 10),
               Text('Receiver signature', style: TextStyle(fontSize: 12, color: W.muted)),
               const SizedBox(height: 6),
@@ -238,6 +282,10 @@ class _JobScreenState extends State<JobScreen> {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(lx('Add at least one cargo photo first.', 'أضف صورة واحدة على الأقل للحمولة أولاً.', 'پہلے سامان کی کم از کم ایک تصویر شامل کریں۔'))));
       return;
     }
+    if (step == 'DELIVERED' && _damaged && _damage.text.trim().length < 3) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(lx('Describe what is damaged or missing.', 'صف ما هو تالف أو ناقص.', 'بتائیں کیا خراب یا کم ہے۔'))));
+      return;
+    }
     if (step == 'DELIVERED' && (_receiver.text.trim().length < 2 || _sig.isEmpty)) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Enter the receiver name and capture a signature.')));
       return;
@@ -248,11 +296,27 @@ class _JobScreenState extends State<JobScreen> {
       if (step == 'DELIVERED') {
         final png = await _sig.toPngBytes();
         final sigUrl = png == null ? null : await api.upload(png, 'signature.png', 'image/png');
-        s = await api.pod(widget.id, receivedBy: _receiver.text.trim(), signatureUrl: sigUrl, note: _note.text.trim());
+        s = await api.pod(widget.id, receivedBy: _receiver.text.trim(), signatureUrl: sigUrl, note: _note.text.trim(), damageNote: _damaged ? _damage.text.trim() : null);
       } else {
         s = await api.milestone(widget.id, step, photos: step == 'LOADED' ? [for (final p in _photos) p.$2] : null, reservations: step == 'LOADED' ? _reservations.text.trim() : null);
       }
       setState(() => _s = s);
+    } catch (e) {
+      if (mounted) showError(context, e);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _handBack() async {
+    final reason = await askHandBack(context);
+    if (reason == null || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      final s = await context.read<Session>().api.declineJob(widget.id, reason);
+      if (!mounted) return;
+      setState(() => _s = s);
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(lx('Job handed back. Operations will reassign it.', 'أُعيدت المهمة. ستعيد العمليات تعيينها.', 'جاب واپس ہو گئی۔ آپریشنز اسے دوبارہ مقرر کریں گے۔'))));
     } catch (e) {
       if (mounted) showError(context, e);
     } finally {

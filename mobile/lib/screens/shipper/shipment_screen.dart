@@ -9,6 +9,7 @@ import '../../widgets/calm.dart';
 import '../../widgets/common.dart';
 import '../../widgets/dash.dart';
 import '../../widgets/transport_doc.dart';
+import '../../widgets/report_problem.dart';
 import '../../widgets/route_map.dart';
 
 /// One screen for the whole life of a shipment: waiting, quote approval, tracking, POD.
@@ -44,7 +45,7 @@ class _ShipmentScreenState extends State<ShipmentScreen> {
       builder: (context, s, reload) {
         final q = s.openQuote;
         final canCancel = const ['REQUESTED', 'QUOTED', 'BOOKED', 'ASSIGNED'].contains(s.status);
-        if (s.isActive || s.status == 'DELIVERED') return _tracking(s, reload, canCancel);
+        if (s.isActive || s.status == 'DELIVERED' || s.status == 'DISPUTED') return _tracking(s, reload, canCancel);
         return Scaffold(
           appBar: AppBar(title: Text(s.ref)),
           body: RefreshIndicator(
@@ -91,9 +92,9 @@ class _ShipmentScreenState extends State<ShipmentScreen> {
   Widget _tracking(Shipment s, Future<void> Function() reload, bool canCancel) {
     final ev = {for (final e in s.events) e.status: e};
     const steps = ['ASSIGNED', 'LOADED', 'IN_TRANSIT', 'AT_DROPOFF', 'DELIVERED'];
-    final order = ['BOOKED', 'ASSIGNED', 'AT_PICKUP', 'LOADED', 'IN_TRANSIT', 'AT_DROPOFF', 'DELIVERED'];
-    final at = order.indexOf(s.status);
-    final current = s.status == 'DELIVERED' ? steps.length : steps.lastIndexWhere((st) => order.indexOf(st) <= at);
+    final order = ['BOOKED', 'ASSIGNED', 'EN_ROUTE', 'AT_PICKUP', 'LOADED', 'IN_TRANSIT', 'AT_DROPOFF', 'DELIVERED'];
+    final at = order.indexOf(s.status == 'DISPUTED' ? 'DELIVERED' : s.status);
+    final current = (s.status == 'DELIVERED' || s.status == 'DISPUTED') ? steps.length : steps.lastIndexWhere((st) => order.indexOf(st) <= at);
     final km = s.distanceKm;
     final eta = estimatedArrival(s);
     final top = MediaQuery.paddingOf(context).top;
@@ -193,7 +194,13 @@ class _ShipmentScreenState extends State<ShipmentScreen> {
                       ])))),
                   icon: const Icon(Icons.list_alt_rounded, size: 18), label: Text(t('Timeline')))),
               ]),
-              if (s.status == 'DELIVERED') ...[const SizedBox(height: 14), _RateCard(s: s, onRated: () => setState(() => _v++))],
+              if (s.status == 'DELIVERED' || s.status == 'DISPUTED') ...[const SizedBox(height: 14), _RateCard(s: s, onRated: () => setState(() => _v++))],
+              if (s.incidents.isNotEmpty) ...[
+                SectionTitle(lx('Problems reported', 'المشاكل المبلّغ عنها', 'رپورٹ شدہ مسائل')),
+                IncidentList(s.incidents),
+              ],
+              const SizedBox(height: 12),
+              ReportProblemButton(shipment: s, onReported: () => setState(() => _v++)),
               const SizedBox(height: 14),
               Group(children: [
                 Row2(icon: Icons.radio_button_checked, iconColor: W.navy, title: '${t('Pickup')} · ${s.pickupCity}', sentence: s.pickupAddress, trailing: whenLabel(s.pickupAt)),
@@ -314,6 +321,7 @@ class _ShipmentScreenState extends State<ShipmentScreen> {
     const steps = [
       ('BOOKED', 'Booked'),
       ('ASSIGNED', 'Truck confirmed'),
+      ('EN_ROUTE', 'On the way to pickup'),
       ('AT_PICKUP', 'At pickup'),
       ('LOADED', 'Loaded and photographed'),
       ('IN_TRANSIT', 'On the way'),

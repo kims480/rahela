@@ -432,8 +432,8 @@ class ProgressRing extends StatelessWidget {
       'REQUESTED' => (W.dark ? const Color(0xFF4A3510) : const Color(0xFFFDEBCB), W.dark ? const Color(0xFFFFD58A) : const Color(0xFF8A5300)),
       'QUOTED' => (W.infoSoft, W.info),
       'BOOKED' => (W.dark ? const Color(0xFF2E2A4A) : const Color(0xFFEDE9FB), W.dark ? const Color(0xFFCBC2FF) : const Color(0xFF5B45B8)),
-      'DELIVERED' => (W.cardAlt, W.muted),
-      'CANCELLED' => (W.dark ? const Color(0xFF4A1E1A) : const Color(0xFFFBE6E3), W.dark ? const Color(0xFFFFB4AA) : const Color(0xFFB3261E)),
+      'DELIVERED' || 'EXPIRED' => (W.cardAlt, W.muted),
+      'CANCELLED' || 'NO_CARRIER' || 'DISPUTED' => (W.dark ? const Color(0xFF4A1E1A) : const Color(0xFFFBE6E3), W.dark ? const Color(0xFFFFB4AA) : const Color(0xFFB3261E)),
       _ => (W.dark ? const Color(0xFF1C3D2B) : const Color(0xFFDDF3E6), W.dark ? const Color(0xFF8BE0B0) : const Color(0xFF136B3E)),
     };
 
@@ -778,7 +778,7 @@ DateTime? estimatedArrival(Shipment s) {
   if (s.status == 'ASSIGNED' && s.pickupAt != null && s.pickupAt!.isAfter(DateTime.now())) {
     return s.pickupAt!.add(Duration(minutes: (km / 65 * 60).round() + 60));
   }
-  final mins = (km * (1 - journeyFraction(s)) / 65 * 60).round() + (s.status == 'AT_PICKUP' || s.status == 'ASSIGNED' ? 45 : 0);
+  final mins = (km * (1 - journeyFraction(s)) / 65 * 60).round() + (const ['ASSIGNED', 'EN_ROUTE', 'AT_PICKUP'].contains(s.status) ? 45 : 0);
   return DateTime.now().add(Duration(minutes: math.max(5, mins)));
 }
 
@@ -1050,7 +1050,7 @@ class ProgressShipmentRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (_, fg) = statusColors(s.status);
-    final f = switch (s.status) { 'ASSIGNED' => .10, 'AT_PICKUP' => .2, 'LOADED' => .35, 'IN_TRANSIT' => .6, 'AT_DROPOFF' => .9, 'DELIVERED' => 1.0, _ => .05 };
+    final f = switch (s.status) { 'ASSIGNED' => .10, 'EN_ROUTE' => .15, 'AT_PICKUP' => .2, 'LOADED' => .35, 'IN_TRANSIT' => .6, 'AT_DROPOFF' => .9, 'DELIVERED' || 'DISPUTED' => 1.0, _ => .05 };
     return InkWell(
       onTap: onTap,
       child: Padding(

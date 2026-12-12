@@ -4,8 +4,8 @@ import { Badge } from './Shell';
 import { CARGO, STATUS, TRUCK, city, when, route } from '../lib/api';
 import { useLang } from '../lib/i18n';
 
-const ORDER = ['REQUESTED', 'QUOTED', 'BOOKED', 'ASSIGNED', 'AT_PICKUP', 'LOADED', 'IN_TRANSIT', 'AT_DROPOFF', 'DELIVERED'];
-const progress = (s: string) => Math.max(0, (ORDER.indexOf(s) + 1) / ORDER.length);
+const ORDER = ['REQUESTED', 'QUOTED', 'BOOKED', 'ASSIGNED', 'EN_ROUTE', 'AT_PICKUP', 'LOADED', 'IN_TRANSIT', 'AT_DROPOFF', 'DELIVERED'];
+const progress = (s: string) => Math.max(0, (ORDER.indexOf(s === 'DISPUTED' ? 'DELIVERED' : s) + 1) / ORDER.length);
 
 export default function ShipmentCard({ s }: { s: any }) {
   const { t } = useLang();

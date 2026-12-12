@@ -5,7 +5,7 @@ import Shell, { Badge } from '../../../components/Shell';
 import { STATUS, TRUCK, api, city, when, route } from '../../../lib/api';
 import { useLang } from '../../../lib/i18n';
 
-const LABEL: Record<string, string> = { REQUESTED: 'Requested', QUOTED: 'Quoted', BOOKED: 'Booked', ASSIGNED: 'Truck confirmed', AT_PICKUP: 'Arrived at pickup',
+const LABEL: Record<string, string> = { REQUESTED: 'Requested', QUOTED: 'Quoted', BOOKED: 'Booked', ASSIGNED: 'Truck confirmed', EN_ROUTE: 'On the way to pickup', AT_PICKUP: 'Arrived at pickup',
   LOADED: 'Loaded', IN_TRANSIT: 'Departed', AT_DROPOFF: 'Arrived at drop-off', DELIVERED: 'Delivered', CANCELLED: 'Cancelled' };
 
 export default function Live() {

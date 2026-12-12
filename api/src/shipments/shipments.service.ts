@@ -1,4 +1,4 @@
-import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { CargoType, Prisma, Role, ShipmentStatus as S, TruckType } from '@prisma/client';
 import { AuditService } from '../common/audit.service';
 import { AuthUser } from '../common/auth';
@@ -10,21 +10,33 @@ import { ComplianceService } from '../compliance/compliance.service';
 import { WaybillService } from '../waybill/waybill.service';
 
 /** Allowed status moves. Anything else is rejected. */
-const FLOW: Record<S, S[]> = {
-  REQUESTED: [S.QUOTED, S.CANCELLED],
-  QUOTED: [S.BOOKED, S.REQUESTED, S.CANCELLED],
+export const FLOW: Record<S, S[]> = {
+  REQUESTED: [S.QUOTED, S.NO_CARRIER, S.EXPIRED, S.CANCELLED],
+  NO_CARRIER: [S.REQUESTED, S.QUOTED, S.EXPIRED, S.CANCELLED],
+  QUOTED: [S.BOOKED, S.REQUESTED, S.EXPIRED, S.CANCELLED],
   BOOKED: [S.ASSIGNED, S.CANCELLED],
-  ASSIGNED: [S.AT_PICKUP, S.BOOKED, S.CANCELLED],
+  // Back to BOOKED when the driver declines; ASSIGNED -> AT_PICKUP stays for app versions without "On my way".
+  ASSIGNED: [S.EN_ROUTE, S.AT_PICKUP, S.BOOKED, S.CANCELLED],
+  EN_ROUTE: [S.AT_PICKUP, S.BOOKED, S.CANCELLED],
   AT_PICKUP: [S.LOADED, S.CANCELLED],
   LOADED: [S.IN_TRANSIT],
   IN_TRANSIT: [S.AT_DROPOFF],
   AT_DROPOFF: [S.DELIVERED],
-  DELIVERED: [],
+  // A damage, shortage or refusal case after delivery; back to DELIVERED when every such case is closed.
+  DELIVERED: [S.DISPUTED],
+  DISPUTED: [S.DELIVERED],
   CANCELLED: [],
+  EXPIRED: [],
 };
 
 /** Milestones a driver may record, in order. DELIVERED needs a POD (see deliver()). */
-export const DRIVER_STEPS: S[] = [S.AT_PICKUP, S.LOADED, S.IN_TRANSIT, S.AT_DROPOFF];
+export const DRIVER_STEPS: S[] = [S.EN_ROUTE, S.AT_PICKUP, S.LOADED, S.IN_TRANSIT, S.AT_DROPOFF];
+/** A driver is on the job (GPS kept, counted as live). */
+export const ACTIVE_STATUSES: S[] = [S.ASSIGNED, S.EN_ROUTE, S.AT_PICKUP, S.LOADED, S.IN_TRANSIT, S.AT_DROPOFF];
+/** Completed jobs for revenue and reports (a dispute does not undo the delivery). */
+export const DONE_STATUSES: S[] = [S.DELIVERED, S.DISPUTED];
+/** Requests not booked this long after their pickup time expire. */
+const EXPIRE_AFTER_H = 24;
 
 export interface CreateShipmentInput {
   pickupAddress: string; pickupCity: string; pickupLat?: number; pickupLng?: number;
@@ -43,6 +55,8 @@ export const shipmentInclude = {
   events: { orderBy: { at: 'asc' as const } },
   pod: true,
   invoice: true,
+  incidents: { orderBy: { createdAt: 'desc' as const }, select: { id: true, ref: true, type: true, severity: true, status: true, dispute: true,
+    description: true, photoUrls: true, raisedByRole: true, outcome: true, resolution: true, createdAt: true, resolvedAt: true } },
 } satisfies Prisma.ShipmentInclude;
 
 /** PRD FR-013/FR-015: maximum load per vehicle category, in tonnes. */
@@ -53,7 +67,17 @@ const INVOICE_TERMS_DAYS = 7;
 const addDays = (d: Date, n: number) => new Date(d.getTime() + n * 86_400_000);
 
 @Injectable()
-export class ShipmentsService {
+export class ShipmentsService implements OnModuleInit, OnModuleDestroy {
+  private timer?: NodeJS.Timeout;
+  onModuleInit() {
+    if (process.env.NODE_ENV === 'test') return;
+    const run = () => this.expireStale().then((n) => n && new Logger('Shipments').log(`${n} unbooked requests expired`)).catch(() => undefined);
+    setTimeout(run, 90_000).unref();
+    this.timer = setInterval(run, 3_600_000);
+    this.timer.unref();
+  }
+  onModuleDestroy() { if (this.timer) clearInterval(this.timer); }
+
   constructor(private promos: PromotionsService, private compliance: ComplianceService, private waybill: WaybillService, private prisma: PrismaService, private audit: AuditService, private notify: NotificationsService) {}
 
   async get(id: string, user: AuthUser) {
@@ -80,7 +104,7 @@ export class ShipmentsService {
     throw new ForbiddenException();
   }
 
-  private async move(id: string, to: S, actorId: string, extra: Partial<Prisma.ShipmentEventUncheckedCreateInput> = {},
+  async move(id: string, to: S, actorId: string | null, extra: Partial<Prisma.ShipmentEventUncheckedCreateInput> = {},
     data: Prisma.ShipmentUncheckedUpdateInput = {}, tx: Prisma.TransactionClient = this.prisma) {
     const s = await tx.shipment.findUniqueOrThrow({ where: { id } });
     if (!FLOW[s.status].includes(to)) {
@@ -183,7 +207,7 @@ export class ShipmentsService {
    * Points are only kept while the driver is on an active job (PDPL: no off-duty tracking).
    */
   async updateLocation(u: AuthUser, lat: number, lng: number, extra: { speedKmh?: number; heading?: number; accuracyM?: number } = {}) {
-    const where = { driverId: u.sub, status: { in: [S.ASSIGNED, S.AT_PICKUP, S.LOADED, S.IN_TRANSIT, S.AT_DROPOFF] } };
+    const where = { driverId: u.sub, status: { in: ACTIVE_STATUSES } };
     const jobs = await this.prisma.shipment.findMany({ where, select: { id: true, vehicleId: true } });
     if (!jobs.length) return { updated: 0 };
     const at = new Date();
@@ -230,9 +254,49 @@ export class ShipmentsService {
     if (!driver || driver.role !== Role.DRIVER || driver.companyId !== s.carrierId) throw new BadRequestException('Driver must belong to the booked carrier');
     if (!vehicle || vehicle.carrierId !== s.carrierId) throw new BadRequestException('Vehicle must belong to the booked carrier');
     if (vehicle.truckType !== s.truckType) throw new BadRequestException(`Vehicle type ${vehicle.truckType} does not match requested ${s.truckType}`);
-    await this.compliance.enforce({ carrierId: s.carrierId, vehicleId, driverId });
-    await this.move(id, S.ASSIGNED, u.sub, { note: `${driver.name} · ${vehicle.plate}` }, { driverId, vehicleId });
+    const warnings = await this.compliance.enforce({ carrierId: s.carrierId, vehicleId, driverId });
+    await this.move(id, S.ASSIGNED, u.sub, { note: `${driver.name} · ${vehicle.plate}${warnings.length ? ` · warning: ${warnings.join('; ')}` : ''}` }, { driverId, vehicleId });
     return this.get(id, u);
+  }
+
+  /** Driver hands an assigned job back before pickup; it returns to the carrier's offers and operations are told. */
+  async declineJob(id: string, u: AuthUser, reason: string) {
+    const s = await this.prisma.shipment.findUniqueOrThrow({ where: { id } });
+    if (s.driverId !== u.sub) throw new ForbiddenException();
+    if (s.status !== S.ASSIGNED && s.status !== S.EN_ROUTE) throw new BadRequestException('You can only hand back a job before reaching the pickup. Report a problem instead.');
+    await this.move(id, S.BOOKED, u.sub, { note: `Driver declined: ${reason}`, kind: 'DRIVER_DECLINED' }, { driverId: null, vehicleId: null });
+    this.notify.driverDeclined(id, reason).catch(() => undefined);
+    return { ok: true };
+  }
+
+  /** Operations found no carrier: the shipper is told and the request can be reopened later. */
+  async noCarrier(id: string, u: AuthUser, reason?: string) {
+    await this.move(id, S.NO_CARRIER, u.sub, { note: reason ?? 'No carrier available for this date' });
+    return this.get(id, u);
+  }
+
+  async reopen(id: string, u: AuthUser) {
+    const s = await this.prisma.shipment.findUniqueOrThrow({ where: { id } });
+    if (s.pickupAt < new Date()) throw new BadRequestException('The pickup time has passed. Ask the shipper for a new date first.');
+    await this.move(id, S.REQUESTED, u.sub, { note: 'Reopened by operations' });
+    return this.get(id, u);
+  }
+
+  /** Requests whose pickup time passed a day ago without a booking expire (runs hourly). */
+  async expireStale(now = new Date()) {
+    const cutoff = new Date(now.getTime() - EXPIRE_AFTER_H * 3_600_000);
+    const stale = await this.prisma.shipment.findMany({ where: { status: { in: [S.REQUESTED, S.QUOTED, S.NO_CARRIER] }, pickupAt: { lt: cutoff } }, select: { id: true } });
+    let n = 0;
+    for (const s of stale) {
+      try {
+        await this.prisma.$transaction(async (tx) => {
+          await tx.quote.updateMany({ where: { shipmentId: s.id, status: 'SENT' }, data: { status: 'EXPIRED' } });
+          await this.move(s.id, S.EXPIRED, null as any, { note: `Not booked within ${EXPIRE_AFTER_H} h of the pickup time` }, {}, tx);
+        });
+        n++;
+      } catch { /* changed meanwhile */ }
+    }
+    return n;
   }
 
   // ---------- Driver ----------
@@ -248,6 +312,8 @@ export class ShipmentsService {
     if (s.driverId !== u.sub) throw new ForbiddenException();
     if (!DRIVER_STEPS.includes(to)) throw new BadRequestException('Use the POD endpoint to complete delivery');
     if (to === S.LOADED && !(extra.photoUrls?.length)) throw new BadRequestException('Loading needs at least one cargo photo');
+    // Blueprint: eligibility is checked again when the trip starts (a card may have expired since assignment).
+    if (s.status === S.ASSIGNED) await this.compliance.enforce({ carrierId: s.carrierId, vehicleId: s.vehicleId, driverId: s.driverId });
     // Article 20 bis: no goods move without a transport document. It is issued at loading (or before departure for older jobs).
     const needsDoc = (to === S.LOADED || to === S.IN_TRANSIT) && !s.waybillNo;
     await this.prisma.$transaction(async (tx) => {

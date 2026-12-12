@@ -7,8 +7,8 @@ import { useLang } from '../../../lib/i18n';
 
 const FILTERS: [string, (s: any) => boolean][] = [
   ['All', () => true],
-  ['Open', (s) => !['DELIVERED', 'CANCELLED'].includes(s.status)],
-  ['Delivered', (s) => s.status === 'DELIVERED'],
+  ['Open', (s) => !['DELIVERED', 'CANCELLED', 'EXPIRED', 'DISPUTED'].includes(s.status)],
+  ['Delivered', (s) => s.status === 'DELIVERED' || s.status === 'DISPUTED'],
   ['Cancelled', (s) => s.status === 'CANCELLED'],
 ];
 

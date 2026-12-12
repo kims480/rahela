@@ -49,6 +49,8 @@ async function main() {
     prisma.payment.deleteMany({ where: { invoiceId: { in: invIds } } }),
     prisma.invoice.deleteMany({ where: inS }),
     prisma.payout.deleteMany({ where: { OR: [inS, { carrierId: { in: coIds } }] } }),
+    prisma.incidentUpdate.deleteMany({ where: { incident: inS } }),
+    prisma.incident.deleteMany({ where: inS }),
     prisma.proofOfDelivery.deleteMany({ where: inS }),
     prisma.shipmentCharge.deleteMany({ where: inS }),
     prisma.shipmentEvent.deleteMany({ where: inS }),
@@ -61,6 +63,9 @@ async function main() {
     // Records that only point at a demo person keep their history but lose the link.
     prisma.shipmentEvent.updateMany({ where: { actorId: { in: userIds } }, data: { actorId: null } }),
     prisma.shipment.updateMany({ where: { dispatcherId: { in: userIds } }, data: { dispatcherId: null } }),
+    prisma.incident.updateMany({ where: { raisedById: { in: userIds } }, data: { raisedById: null } }),
+    prisma.incident.updateMany({ where: { ownerId: { in: userIds } }, data: { ownerId: null } }),
+    prisma.incidentUpdate.updateMany({ where: { authorId: { in: userIds } }, data: { authorId: null } }),
     prisma.notification.deleteMany({ where: { userId: { in: userIds } } }),
     prisma.device.deleteMany({ where: { userId: { in: userIds } } }),
     prisma.broadcastMessage.deleteMany({ where: { userId: { in: userIds } } }),

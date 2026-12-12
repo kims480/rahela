@@ -46,7 +46,7 @@ export const TOOLS: Tool[] = [
     run: (g, a) => g.tracking(a) },
   { name: 'list_shipments', title: 'Shipping requests', scope: 'shipments',
     description: 'All shipping requests in a time range, optionally by status. Paged (100 per page).',
-    inputSchema: { type: 'object', properties: { ...DATES, status: str('Shipment status', { enum: ['REQUESTED', 'QUOTED', 'BOOKED', 'ASSIGNED', 'AT_PICKUP', 'LOADED', 'IN_TRANSIT', 'AT_DROPOFF', 'DELIVERED', 'CANCELLED'] }),
+    inputSchema: { type: 'object', properties: { ...DATES, status: str('Shipment status', { enum: ['REQUESTED', 'QUOTED', 'NO_CARRIER', 'BOOKED', 'ASSIGNED', 'EN_ROUTE', 'AT_PICKUP', 'LOADED', 'IN_TRANSIT', 'AT_DROPOFF', 'DELIVERED', 'DISPUTED', 'CANCELLED', 'EXPIRED'] }),
       page: { type: 'integer', minimum: 1 } } },
     run: (g, a, c) => g.shipments(a, c) },
   { name: 'list_transport_documents', title: 'Transport documents', scope: 'shipments',
