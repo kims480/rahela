@@ -103,7 +103,7 @@ Without template SIDs, WhatsApp sends free text, which only works in the Twilio 
 
 ## Deployment: rahela.dandywaves.com
 
-Every push to `main` runs **CI** (API tests, web build, Flutter analyze and tests). When CI passes, **Deploy** copies the code to the Hostinger VPS over SSH and runs `docker compose` there (`deploy/docker-compose.prod.yml`): PostgreSQL, API, web, and Caddy, which issues the HTTPS certificate automatically.
+Every push to `main` runs **CI** (API tests, web build, Flutter analyze and tests). When CI passes, **Deploy** copies the code to the Hostinger VPS over SSH and runs `docker compose` there (`deploy/docker-compose.prod.yml`): PostgreSQL, API and web. HTTPS comes from the VPS's shared Caddy in `/opt/proxy`, which also serves the other sites on the VPS; the deploy installs `deploy/rahela.caddy` there and reloads it, and Caddy issues the certificate automatically.
 
 | Path | Goes to |
 |---|---|
@@ -135,7 +135,7 @@ Everything runs in containers on the VPS (`deploy/docker-compose.prod.yml`):
 
 | Service | Copies | Role | Backup / failover |
 |---|---|---|---|
-| caddy | 1 | HTTPS, load balancer (least connections, retries, benches failing copies) | restarted by Docker |
+| caddy (shared, `/opt/proxy`) | 1 | HTTPS, load balancer (least connections, retries, benches failing copies); config in `deploy/rahela.caddy` | restarted by Docker |
 | api | 2 | NestJS API | the balancer skips an unhealthy copy; autoheal restarts it |
 | web | 2 | Next.js portals | same |
 | db | 1 | PostgreSQL 16 primary | `db-replica` hot standby (streaming replication) |

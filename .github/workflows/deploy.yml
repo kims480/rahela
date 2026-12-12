@@ -2,7 +2,9 @@ name: Deploy to rahela.dandywaves.com (Hostinger VPS)
 
 # Same idea as Gamma Dental: on every push to main, GitHub Actions copies the code
 # to the Hostinger server over SSH and runs the post-deploy commands there.
-# Here the server is a VPS running Docker (API + web + PostgreSQL + Caddy HTTPS).
+# Here the server is a VPS running Docker (API + web + PostgreSQL). HTTPS comes from the
+# shared Caddy in /opt/proxy, which serves every site on this VPS; this deploy installs
+# deploy/rahela.caddy there as its site file and reloads it.
 #
 # Repository secrets (Settings > Secrets and variables > Actions):
 #   VPS_HOST        VPS IP address (hPanel > VPS > Overview)
@@ -121,6 +123,10 @@ jobs:
             IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'replicator') THEN CREATE ROLE replicator WITH REPLICATION LOGIN; END IF;
           END \$\$;" -c "ALTER ROLE replicator WITH PASSWORD '$REPL_PASSWORD'" </dev/null
           $C up -d --build --remove-orphans
+          # HTTPS: the VPS's shared Caddy (/opt/proxy, joined to the rahela_default network) serves this site
+          [ -d /opt/proxy/sites ] || { echo "::error::Shared proxy /opt/proxy is missing on the VPS"; exit 1; }
+          sed "s/{\$DOMAIN}/$DOMAIN/" rahela.caddy > /opt/proxy/sites/rahela.caddy
+          docker exec proxy-caddy-1 caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile </dev/null
           # Load demo data on the first deploy, or when asked
           if [ ! -f .seeded ] || [ "$RESET" = "1" ]; then
             for i in $(seq 1 30); do $C exec -T api npx prisma migrate status </dev/null >/dev/null 2>&1 && break; sleep 4; done
