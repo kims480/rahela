@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
-import 'package:intl/intl.dart';
+import 'package:intl/intl.dart' hide TextDirection;
 import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
 
@@ -10,31 +10,229 @@ import '../../session.dart';
 import '../../theme.dart';
 import '../../widgets/calm.dart';
 import '../../widgets/common.dart';
+import '../../widgets/dash.dart';
 import '../common/account_tab.dart';
 import '../notifications_screen.dart';
 import 'mtcit_screen.dart';
 import 'ops_shipment_screen.dart';
 
-/// Dispatcher and super-admin app. Dispatchers run the board; admins also get the
-/// executive overview, approvals and MTCIT compliance. Deletes and secret settings stay on the web console.
+/// Dispatcher and super-admin app. Both land on the overview dashboard; admins also get
+/// MTCIT compliance. Deletes and secret settings stay on the web console.
 class OpsHome extends StatelessWidget {
   final bool admin;
   const OpsHome({super.key, required this.admin});
   @override
-  Widget build(BuildContext context) => RoleShell(tabs: [
-        if (admin) (Icons.insights_outlined, Icons.insights, 'Overview', (k) => _Overview(key: k)),
-        (Icons.dashboard_outlined, Icons.dashboard, 'Dispatch', (k) => _Board(key: k)),
-        (Icons.fact_check_outlined, Icons.fact_check, 'Approvals', (k) => _Approvals(key: k)),
-        if (admin) (Icons.gavel_outlined, Icons.gavel, 'MTCIT', (k) => MtcitScreen(key: k))
-        else (Icons.feedback_outlined, Icons.feedback, 'Feedback', (k) => FeedbackList(key: k)),
-        (Icons.person_outline, Icons.person, 'Account', (k) => AccountTab(key: k, roleLabel: admin ? 'Super admin' : 'Dispatcher')),
-      ]);
+  Widget build(BuildContext context) => RoleShell(
+        onCenter: (c) => _opsActions(c, admin),
+        centerLabel: t('Quick actions'),
+        tabs: [
+          (Icons.home_outlined, Icons.home_rounded, 'Home', (k) => _Overview(key: k, admin: admin)),
+          (Icons.local_shipping_outlined, Icons.local_shipping, 'Dispatch', (k) => _Board(key: k)),
+          if (admin) (Icons.verified_user_outlined, Icons.verified_user, 'MTCIT', (k) => MtcitScreen(key: k))
+          else (Icons.fact_check_outlined, Icons.fact_check, 'Approvals', (k) => _Approvals(key: k)),
+          (Icons.person_outline, Icons.person, 'Account', (k) => AccountTab(key: k, roleLabel: admin ? 'Super admin' : 'Dispatcher')),
+        ],
+      );
 }
+
+/// Which list the dispatch board opens on; dashboard tiles set it before switching tabs.
+final dispatchView = ValueNotifier<String>('REQUESTED');
+
+void openDispatch(BuildContext context, String view) {
+  dispatchView.value = view;
+  ShellScope.goTo(context, 1);
+}
+
+void _push(BuildContext context, String title, Widget body) => Navigator.push(context, MaterialPageRoute(
+    builder: (_) => Scaffold(appBar: AppBar(title: Text(title)), body: body)));
+
+void _opsActions(BuildContext context, bool admin) => showActionSheet(context, t('Quick actions'), [
+      QuickAction(Icons.request_quote_outlined, t('Quote a request'), () => openDispatch(context, 'REQUESTED')),
+      QuickAction(Icons.assignment_ind_outlined, t('Assign a truck'), () => openDispatch(context, 'BOOKED')),
+      QuickAction(Icons.share_location_outlined, t('Track live shipments'), () => openDispatch(context, _live)),
+      QuickAction(Icons.fact_check_outlined, t('Review carrier approvals'), () => _push(context, t('Approvals'), const _Approvals())),
+      if (admin) QuickAction(Icons.insights_outlined, t('Reports and analytics'), () => _push(context, t('Reports and analytics'), const _Reports())),
+    ]);
+
+const _live = 'ASSIGNED,AT_PICKUP,LOADED,IN_TRANSIT,AT_DROPOFF';
 
 String pct(dynamic v) => v == null ? '—' : '${(num0(v) * 100).round()}%';
 
+/// Data the overview needs, loaded together. Optional parts fall back quietly.
+class _OverviewData {
+  final Map<String, dynamic> d;
+  final List<Shipment> all;
+  final int approvals;
+  final (int, int)? mtcit;
+  _OverviewData(this.d, this.all, this.approvals, this.mtcit);
+}
+
 class _Overview extends StatelessWidget {
-  const _Overview({super.key});
+  final bool admin;
+  const _Overview({super.key, required this.admin});
+
+  Future<_OverviewData> _load(BuildContext context) async {
+    final api = context.read<Session>().api;
+    final (d, rows) = (await api.map('/ops/dashboard'), await api.list('/ops/shipments'));
+    var approvals = 0;
+    (int, int)? mtcit;
+    try {
+      final carriers = await api.list('/ops/carriers');
+      approvals = carriers.where((c) => c['status'] == 'PENDING').length +
+          carriers.expand((c) => (c['documents'] as List? ?? [])).where((x) => x['status'] == 'PENDING' && x['fileUrl'] != null).length;
+    } catch (_) {}
+    if (admin) {
+      try {
+        final m = await api.map('/ops/mtcit/policies');
+        mtcit = ((m['summary']?['COMPLIANT'] ?? 0) as int, (m['total'] ?? 0) as int);
+      } catch (_) {}
+    }
+    return _OverviewData(d, rows.map((j) => Shipment(Map<String, dynamic>.from(j))).toList(), approvals, mtcit);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final session = context.read<Session>();
+    return Loader<_OverviewData>(
+      load: () => _load(context),
+      builder: (context, data, reload) {
+        final k = Map<String, dynamic>.from(data.d['kpis'] ?? {});
+        final now = Map<String, dynamic>.from(data.d['now'] ?? {});
+        final months = ((data.d['months'] as List?) ?? []).cast<Map>().toList();
+        final live = data.all.where((s) => s.isActive).toList()..sort((a, b) => journeyFraction(b).compareTo(journeyFraction(a)));
+        final requested = data.all.where((s) => s.status == 'REQUESTED').toList()
+          ..sort((a, b) => (a.pickupAt ?? DateTime(2100)).compareTo(b.pickupAt ?? DateTime(2100)));
+        final toAssign = data.all.where((s) => s.status == 'BOOKED' && s.driverName == null).length;
+        String? delta;
+        var up = true;
+        if (months.length >= 2) {
+          final a = num0(months[months.length - 2]['jobs']), b = num0(months.last['jobs']);
+          if (a > 0) { final p = ((b - a) / a * 100).round(); delta = '${p.abs()}%'; up = p >= 0; }
+        }
+        void open(Shipment s) async {
+          await Navigator.push(context, MaterialPageRoute(builder: (_) => OpsShipmentScreen(id: s.id)));
+          reload();
+        }
+        return DashPage(
+          onRefresh: reload,
+          hero: DashHero(
+            name: session.name,
+            role: t('Operations'),
+            roleIcon: Icons.work_outline_rounded,
+            demo: session.isDemo,
+            bell: const NotificationBell(),
+            kpis: [
+              Kpi(Icons.local_shipping_outlined, '${now['moving'] ?? 0}', t('Loads on the road'), onTap: () => openDispatch(context, _live)),
+              Kpi(Icons.request_quote_outlined, '${now['waitingQuote'] ?? 0}', t('Waiting for quote'), onTap: () => openDispatch(context, 'REQUESTED')),
+              Kpi(Icons.people_alt_outlined, '${now['awaitingShipper'] ?? 0}', t('Waiting for shipper'), onTap: () => openDispatch(context, 'QUOTED')),
+              Kpi(Icons.verified_outlined, pct(k['onTimeRate']), t('On-time pickup'), accent: true),
+            ],
+          ),
+          children: [
+            QuickActions([
+              QuickAction(Icons.request_quote_outlined, t('Quote requests'), () => openDispatch(context, 'REQUESTED'), primary: true),
+              QuickAction(Icons.assignment_ind_outlined, t('Assign trucks'), () => openDispatch(context, 'BOOKED'), badge: toAssign),
+              QuickAction(Icons.share_location_outlined, t('Track shipments'), () => openDispatch(context, _live)),
+              QuickAction(Icons.fact_check_outlined, t('Carrier approvals'), () => _push(context, t('Approvals'), const _Approvals()), badge: data.approvals),
+            ]),
+            const SizedBox(height: 16),
+            LiveShipmentsCard(title: t('Live shipments across Oman'), live: live, onOpen: open, onExpand: () => openDispatch(context, _live)),
+            if (requested.isNotEmpty) ...[
+              const SizedBox(height: 16),
+              ListCard(
+                title: lx('Requests to price (${requested.length})', 'طلبات بانتظار التسعير (${requested.length})', 'قیمت کے منتظر (${requested.length})'),
+                icon: Icons.alarm_rounded,
+                iconColor: const Color(0xFFC08A2E),
+                onAll: () => openDispatch(context, 'REQUESTED'),
+                children: [for (final s in requested.take(3)) _UrgentRow(s, onTap: () => open(s))],
+              ),
+            ],
+            if (live.isNotEmpty) ...[
+              const SizedBox(height: 16),
+              ListCard(
+                title: lx('Active shipments (${live.length})', 'الشحنات النشطة (${live.length})', 'فعال شپمنٹس (${live.length})'),
+                icon: Icons.local_shipping_outlined,
+                onAll: () => openDispatch(context, _live),
+                children: [for (final s in live.take(4)) ProgressShipmentRow(s, onTap: () => open(s))],
+              ),
+            ],
+            const SizedBox(height: 16),
+            MonthCard(title: t('This month'), stats: [
+              MonthStat(t('Delivered'), '${k['completedJobsThisMonth'] ?? 0}', delta: delta, up: up),
+              MonthStat(t('Quote acceptance'), pct(k['quoteAcceptanceRate'])),
+              MonthStat(t('Contribution per job'), k['contributionPerJob'] == null ? '—' : omr(num0(k['contributionPerJob']))),
+              MonthStat(t('Open receivables'), omr(num0(k['openReceivables']))),
+            ]),
+            const SizedBox(height: 16),
+            QuickActions(height: 92, [
+              QuickAction(Icons.dashboard_outlined, t('Dispatch board'), () => openDispatch(context, 'REQUESTED')),
+              if (admin)
+                QuickAction(Icons.gavel_rounded, t('MTCIT compliance'), () => ShellScope.goTo(context, 2),
+                    trailing: data.mtcit == null ? null : ProgressRing(data.mtcit!.$1, data.mtcit!.$2))
+              else
+                QuickAction(Icons.fact_check_outlined, t('Carrier approvals'), () => ShellScope.goTo(context, 2), badge: data.approvals),
+              QuickAction(Icons.insights_rounded, t('Reports & analytics'), () => _push(context, t('Reports and analytics'), const _Reports())),
+              QuickAction(Icons.feedback_outlined, t('Feedback'), () => _push(context, t('Feedback'), const FeedbackList())),
+            ]),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _UrgentRow extends StatelessWidget {
+  final Shipment s;
+  final VoidCallback onTap;
+  const _UrgentRow(this.s, {required this.onTap});
+  @override
+  Widget build(BuildContext context) {
+    final urgent = s.pickupAt != null && s.pickupAt!.difference(DateTime.now()).inHours < 24;
+    final muted = TextStyle(fontSize: 12, color: W.muted);
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        child: Row(children: [
+          Container(width: 38, height: 38, decoration: BoxDecoration(color: W.navySoft, borderRadius: BorderRadius.circular(11)),
+              child: Icon(Icons.local_shipping_outlined, size: 19, color: W.navy)),
+          const SizedBox(width: 12),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              Text(s.ref, style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: W.ink)),
+              const SizedBox(width: 8),
+              if (urgent) _Flag(t('Urgent'), const Color(0xFFD93B2B)),
+            ]),
+            Text('${routeOf(s.pickupCity, s.dropCity)} · ${s.shipperName ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: W.ink.withValues(alpha: .8))),
+            const SizedBox(height: 2),
+            Text('${dayTime(s.pickupAt)} · ${tons(s.weightT)} · ${s.truckLabel}', style: muted),
+          ])),
+          Icon(Directionality.of(context) == TextDirection.rtl ? Icons.chevron_left : Icons.chevron_right, color: W.muted),
+        ]),
+      ),
+    );
+  }
+}
+
+class _Flag extends StatelessWidget {
+  final String text;
+  final Color color;
+  final IconData? icon;
+  const _Flag(this.text, this.color, {this.icon});
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+        decoration: BoxDecoration(color: color.withValues(alpha: W.dark ? .25 : .12), borderRadius: BorderRadius.circular(99)),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          if (icon != null) ...[Icon(icon, size: 13, color: color), const SizedBox(width: 3)],
+          Text(text, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: color)),
+        ]),
+      );
+}
+
+/// The previous executive overview, kept as the reports screen: KPIs, lanes on the map, gross value by month.
+class _Reports extends StatelessWidget {
+  const _Reports();
   @override
   Widget build(BuildContext context) {
     final api = context.read<Session>().api;
@@ -45,16 +243,9 @@ class _Overview extends StatelessWidget {
         final now = Map<String, dynamic>.from(d['now'] ?? {});
         final lanes = ((d['lanes'] as List?) ?? []).cast<Map>().toList();
         final months = ((d['months'] as List?) ?? []).cast<Map>().toList();
-        final first = context.read<Session>().name.split(' ').first;
         return RefreshIndicator(
           onRefresh: reload,
           child: ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 28), children: [
-            CalmHeader(overline: dateTitle(), title: lx('Hello $first', 'مرحباً $first', 'السلام علیکم $first'), actions: [
-              HeaderIcon(Icons.notifications_none_rounded, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const NotificationsScreen()))),
-            ]),
-            Padding(padding: const EdgeInsets.fromLTRB(6, 0, 6, 12), child: Text(
-              lx('${now['moving'] ?? 0} loads on the road, ${now['waitingQuote'] ?? 0} waiting for a quote, ${now['awaitingShipper'] ?? 0} waiting for the shipper.', '${now['moving'] ?? 0} شحنة في الطريق، ${now['waitingQuote'] ?? 0} بانتظار التسعير، ${now['awaitingShipper'] ?? 0} بانتظار موافقة الشاحن.', '${now['moving'] ?? 0} لوڈ راستے میں، ${now['waitingQuote'] ?? 0} کوٹیشن کے منتظر، ${now['awaitingShipper'] ?? 0} شپر کی منظوری کے منتظر۔'),
-              style: TextStyle(fontSize: 15, color: W.muted))),
             statGrid([
               Stat(t('Delivered this month'), '${k['completedJobsThisMonth'] ?? 0}'),
               Stat(t('On-time pickup'), pct(k['onTimeRate'])),
@@ -75,12 +266,6 @@ class _Overview extends StatelessWidget {
               SectionTitle(t('Gross value by month')),
               _Bars(months.map((m) => ('${m['month']}', num0(m['gmv']))).toList()),
             ],
-            const SizedBox(height: 12),
-            Group(children: [
-              Row2(icon: Icons.feedback_outlined, title: t('Feedback and bug reports'), sentence: t('From customers, carriers and drivers'),
-                  onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => Scaffold(appBar: AppBar(backgroundColor: W.bg), body: const FeedbackList()))),
-                  trailingWidget: Icon(Icons.chevron_right, color: W.muted)),
-            ]),
           ]),
         );
       },
@@ -153,55 +338,179 @@ class _Board extends StatefulWidget {
 }
 
 class _BoardState extends State<_Board> {
-  String _view = 'REQUESTED';
   int _v = 0;
+  String _q = '';
   static const _views = {
-    'REQUESTED': 'To quote', 'QUOTED': 'With shipper', 'BOOKED': 'To assign',
-    'ASSIGNED,AT_PICKUP,LOADED,IN_TRANSIT,AT_DROPOFF': 'Live',
+    'ALL': 'All',
+    'REQUESTED': 'To quote',
+    'QUOTED': 'With shipper',
+    'BOOKED': 'To assign',
+    _live: 'Live',
   };
+
+  bool _in(Shipment s, String view) => view == 'ALL' ? s.status != 'CANCELLED' && s.status != 'DELIVERED' : view.split(',').contains(s.status);
+
+  Future<void> _open(Shipment s) async {
+    await Navigator.push(context, MaterialPageRoute(builder: (_) => OpsShipmentScreen(id: s.id)));
+    setState(() => _v++);
+  }
+
   @override
   Widget build(BuildContext context) {
     final api = context.read<Session>().api;
-    return Column(children: [
-      CalmHeader(overline: dateTitle(), title: t('Dispatch')),
-      SizedBox(height: 44, child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 16), children: [
-        for (final e in _views.entries) Padding(
-          padding: const EdgeInsetsDirectional.only(end: 8),
-          child: ChoiceChip(label: Text(t(e.value)), selected: _view == e.key, onSelected: (_) => setState(() => _view = e.key), showCheckmark: false,
-              selectedColor: W.navy, labelStyle: TextStyle(color: _view == e.key ? W.onNavy : W.ink, fontWeight: FontWeight.w600)),
-        ),
-      ])),
-      Expanded(child: Loader<List<dynamic>>(
-        key: ValueKey('$_view$_v'),
-        load: () => api.list('/ops/shipments?status=$_view'),
+    return ValueListenableBuilder<String>(
+      valueListenable: dispatchView,
+      builder: (context, view, _) => Loader<List<dynamic>>(
+        key: ValueKey(_v),
+        load: () => api.list('/ops/shipments'),
         builder: (context, rows, reload) {
-          final list = rows.map((j) => Shipment(Map<String, dynamic>.from(j))).toList();
-          if (list.isEmpty) return Center(child: Text(t('Nothing here.'), style: TextStyle(color: W.muted)));
-          return RefreshIndicator(
+          final all = rows.map((j) => Shipment(Map<String, dynamic>.from(j))).toList();
+          final q = _q.toLowerCase();
+          final list = all.where((s) => _in(s, view)).where((s) => q.isEmpty ||
+              [s.ref, s.pickupCity, s.dropCity, s.shipperName ?? '', t(s.cargoLabel), s.cargoLabel].any((x) => x.toLowerCase().contains(q))).toList();
+          final open = all.where((s) => _in(s, 'ALL')).toList();
+          final quoted = all.where((s) => s.openQuote != null).fold<double>(0, (a, s) => a + s.openQuote!.total);
+          return DashPage(
             onRefresh: reload,
-            child: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 28), children: [
-              Group(children: [
-                for (final s in list)
-                  Row2(
-                    icon: s.isActive ? Icons.local_shipping_outlined : Icons.schedule, iconColor: s.isActive ? W.navy : W.muted,
-                    title: '${s.ref} · ${s.route}',
-                    sentence: [
-                      s.shipperName ?? '',
-                      '${s.truckLabel} · ${t(s.cargoLabel)} ${s.weightT.toStringAsFixed(1)} t',
-                      if (s.isActive) shipmentSentence(s) else dayTime(s.pickupAt),
-                    ].where((x) => x.isNotEmpty).join(' · '),
-                    trailingWidget: Icon(Icons.chevron_right, color: W.muted),
-                    onTap: () async {
-                      await Navigator.push(context, MaterialPageRoute(builder: (_) => OpsShipmentScreen(id: s.id)));
-                      setState(() => _v++);
-                    },
+            hero: DashHero(
+              title: t('Shipment requests'),
+              subtitle: t('Price requests, send quotes and assign trucks'),
+              bell: const NotificationBell(),
+              kpis: [
+                Kpi(Icons.assignment_outlined, '${open.length}', t('Open requests'), onTap: () => dispatchView.value = 'ALL'),
+                Kpi(Icons.request_quote_outlined, '${all.where((s) => s.status == 'REQUESTED').length}', t('Need a quote'), accent: true, onTap: () => dispatchView.value = 'REQUESTED'),
+                Kpi(Icons.local_shipping_outlined, '${all.where((s) => s.isActive).length}', t('In progress'), onTap: () => dispatchView.value = _live),
+                Kpi(Icons.payments_outlined, NumberFormat.compact().format(quoted), t('Quoted, OMR')),
+              ],
+            ),
+            children: [
+              SizedBox(
+                height: 40,
+                child: ListView(scrollDirection: Axis.horizontal, children: [
+                  for (final e in _views.entries) Padding(
+                    padding: const EdgeInsetsDirectional.only(end: 8),
+                    child: ChoiceChip(
+                      label: Text('${t(e.value)} (${all.where((s) => _in(s, e.key)).length})'),
+                      selected: view == e.key,
+                      onSelected: (_) => dispatchView.value = e.key,
+                      showCheckmark: false,
+                      shape: StadiumBorder(side: BorderSide(color: view == e.key ? W.navy : W.line)),
+                      backgroundColor: W.card,
+                      selectedColor: W.navy,
+                      labelStyle: TextStyle(color: view == e.key ? W.onNavy : W.ink, fontWeight: FontWeight.w600),
+                    ),
                   ),
-              ]),
-            ]),
+                ]),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                onChanged: (v) => setState(() => _q = v),
+                decoration: InputDecoration(
+                  prefixIcon: Icon(Icons.search_rounded, color: W.muted),
+                  hintText: t('Search by reference, customer or cargo'),
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: W.line)),
+                  enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: W.line)),
+                ),
+              ),
+              const SizedBox(height: 14),
+              if (list.isEmpty)
+                Padding(padding: const EdgeInsets.all(28), child: Center(child: Text(t('Nothing here.'), style: TextStyle(color: W.muted)))),
+              for (final s in list) _RequestCard(s, onOpen: () => _open(s)),
+            ],
           );
         },
-      )),
-    ]);
+      ),
+    );
+  }
+}
+
+/// A request on the dispatch board: route, load facts, customer, last quote and the next action.
+class _RequestCard extends StatelessWidget {
+  final Shipment s;
+  final VoidCallback onOpen;
+  const _RequestCard(this.s, {required this.onOpen});
+  @override
+  Widget build(BuildContext context) {
+    final hours = s.pickupAt?.difference(DateTime.now()).inHours;
+    final (flag, color, icon) = s.isActive
+        ? (t(s.statusLabel), const Color(0xFF176B43), Icons.local_shipping_outlined)
+        : hours != null && hours < 24 ? (t('Urgent'), const Color(0xFFD93B2B), Icons.bolt_rounded)
+        : hours != null && hours < 48 ? (t('Soon'), const Color(0xFFC08A2E), Icons.signal_cellular_alt_rounded)
+        : (t('Normal'), const Color(0xFF2FA36B), Icons.eco_outlined);
+    final q = s.openQuote ?? (s.quotes.isEmpty ? null : s.quotes.last);
+    final primary = switch (s.status) {
+      'REQUESTED' => (t('Issue quote'), Icons.request_quote_outlined),
+      'QUOTED' => (t('Review quote'), Icons.request_quote_outlined),
+      'BOOKED' => (t('Assign truck'), Icons.assignment_ind_outlined),
+      _ => (t('Track'), Icons.share_location_outlined),
+    };
+    final created = parseDate(s.raw['createdAt']);
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+      decoration: dashCard(),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Container(width: 38, height: 38, decoration: BoxDecoration(color: W.navySoft, borderRadius: BorderRadius.circular(11)),
+              child: Icon(Icons.inventory_2_outlined, size: 20, color: W.navy)),
+          const SizedBox(width: 10),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(s.ref, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: W.ink)),
+            Row(children: [
+              Icon(Icons.place_rounded, size: 14, color: const Color(0xFF2FA36B)),
+              const SizedBox(width: 3),
+              Flexible(child: Text(routeOf(s.pickupCity, s.dropCity), maxLines: 1, overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: W.ink))),
+            ]),
+          ])),
+          Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            _Flag(flag, color, icon: icon),
+            if (created != null && agoLabel(created).isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4),
+                child: Text(agoLabel(created), style: TextStyle(fontSize: 11.5, color: W.muted))),
+          ]),
+        ]),
+        const SizedBox(height: 12),
+        FactsRow([
+          (Icons.layers_outlined, t('Cargo'), t(s.cargoLabel)),
+          (Icons.scale_outlined, t('Weight'), tons(s.weightT)),
+          (Icons.local_shipping_outlined, t('Truck'), s.truckLabel),
+        ]),
+        const SizedBox(height: 10),
+        Divider(height: 1, color: W.line),
+        const SizedBox(height: 10),
+        Row(children: [
+          Icon(Icons.apartment_rounded, size: 18, color: W.navy),
+          const SizedBox(width: 8),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(s.shipperName ?? '—', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: W.ink)),
+            Text([s.contactName, dayTime(s.pickupAt)].where((x) => x != null && x.isNotEmpty).join(' · '), maxLines: 1, overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 12, color: W.muted)),
+          ])),
+          if (q != null)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(color: W.dark ? const Color(0xFF3A2E14) : const Color(0xFFFBF3E2), borderRadius: BorderRadius.circular(12)),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                Text(t('Last quote'), style: TextStyle(fontSize: 10.5, color: W.muted)),
+                Text(omr(q.total), style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: W.ink)),
+              ]),
+            ),
+        ]),
+        const SizedBox(height: 12),
+        Row(children: [
+          Expanded(flex: 3, child: FilledButton.icon(
+            onPressed: onOpen, icon: Icon(primary.$2, size: 18), label: Text(primary.$1),
+            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(44)),
+          )),
+          const SizedBox(width: 10),
+          Expanded(flex: 2, child: OutlinedButton.icon(
+            onPressed: onOpen, icon: const Icon(Icons.open_in_new_rounded, size: 17), label: Text(t('Details')),
+            style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(44), foregroundColor: const Color(0xFF9A6B1C),
+                side: const BorderSide(color: Color(0xFFD9B26A))),
+          )),
+        ]),
+      ]),
+    );
   }
 }
 

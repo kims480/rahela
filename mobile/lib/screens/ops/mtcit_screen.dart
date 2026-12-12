@@ -31,7 +31,7 @@ class _MtcitScreenState extends State<MtcitScreen> {
   int _v = 0;
   @override
   Widget build(BuildContext context) => Column(children: [
-        CalmHeader(overline: t('Ministerial Decision 114/2021'), title: t('MTCIT')),
+        CalmHeader(overline: t('Ministerial Decision 114/2021'), title: t('MTCIT'), inset: true),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
           child: SegmentedButton<String>(

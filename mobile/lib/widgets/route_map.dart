@@ -3,14 +3,53 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../api/models.dart';
+import '../i18n.dart';
 import '../theme.dart';
+import 'dash.dart';
 
 /// OpenStreetMap view of a shipment: pickup (navy), drop-off (amber) and the truck's last position (blue).
 /// Switch to a commercially licensed tile provider before production traffic.
-class RouteMapView extends StatelessWidget {
+/// Starts on the schematic corridor map (works offline, matches the design); a button switches to street tiles.
+class RouteMapView extends StatefulWidget {
   final Shipment s;
   final double height;
-  const RouteMapView(this.s, {super.key, this.height = 220});
+  final bool rounded, street;
+  const RouteMapView(this.s, {super.key, this.height = 220, this.rounded = true, this.street = false});
+  @override
+  State<RouteMapView> createState() => _RouteMapViewState();
+}
+
+class _RouteMapViewState extends State<RouteMapView> {
+  late bool _street = widget.street;
+  @override
+  Widget build(BuildContext context) => ClipRRect(
+        borderRadius: BorderRadius.circular(widget.rounded ? 18 : 0),
+        child: SizedBox(
+          height: widget.height,
+          child: Stack(fit: StackFit.expand, children: [
+            if (_street) _StreetMap(widget.s, height: widget.height) else SchematicMap(widget.s),
+            if (!widget.street)
+              PositionedDirectional(
+                top: 8, end: 8,
+                child: Material(
+                  color: Colors.white, shape: const CircleBorder(), elevation: 2,
+                  child: IconButton(
+                    visualDensity: VisualDensity.compact,
+                    tooltip: _street ? t('Simple map') : t('Street map'),
+                    onPressed: () => setState(() => _street = !_street),
+                    icon: Icon(_street ? Icons.map_outlined : Icons.layers_outlined, size: 20, color: const Color(0xFF176B43)),
+                  ),
+                ),
+              ),
+          ]),
+        ),
+      );
+}
+
+class _StreetMap extends StatelessWidget {
+  final Shipment s;
+  final double height;
+  const _StreetMap(this.s, {this.height = 220});
 
   LatLng _city(String c, double? lat, double? lng) {
     if (lat != null && lng != null) return LatLng(lat, lng);
@@ -28,7 +67,7 @@ class RouteMapView extends StatelessWidget {
         decoration: BoxDecoration(color: c, shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 3),
             boxShadow: const [BoxShadow(color: Color(0x55000000), blurRadius: 4)]));
     return ClipRRect(
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.zero,
       child: SizedBox(
         height: height,
         child: FlutterMap(
