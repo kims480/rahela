@@ -3,9 +3,10 @@ import Link from 'next/link';
 import LogoMorph from '../../components/LogoMorph';
 import LangSwitch from '../../components/LangSwitch';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { MfaSetup } from '../../components/Mfa';
 import { useOtp } from '../../components/OtpForm';
-import { api, homeFor, setToken } from '../../lib/api';
+import { api, getToken, homeFor, saveSession } from '../../lib/api';
 import { useLang } from '../../lib/i18n';
 
 type Mode = 'code' | 'password' | 'reset';
@@ -21,9 +22,21 @@ export default function Login() {
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const enter = (r: { token: string; user: { role: string } }) => {
+  // Second step (authenticator code) and forced authenticator setup for staff.
+  const [challenge, setChallenge] = useState<string | null>(null);
+  const [mfaCode, setMfaCode] = useState('');
+  const [setup, setSetup] = useState<string | null>(null);
+  useEffect(() => {
+    if (new URLSearchParams(location.search).get('setup') === 'mfa' && getToken()) {
+      api('/auth/me').then((u) => setSetup(homeFor(u.role))).catch(() => undefined);
+    }
+  }, []);
+
+  const enter = (r: { token?: string; refreshToken?: string; mfaRequired?: boolean; mfaToken?: string; mfaSetupRequired?: boolean; user: { role: string } }) => {
     if (r.user.role === 'DRIVER') throw new Error(t('Driver accounts use the Rahelah mobile app.'));
-    setToken(r.token);
+    if (r.mfaRequired) { setChallenge(r.mfaToken!); setMfaCode(''); return; }
+    saveSession(r);
+    if (r.mfaSetupRequired) { setSetup(homeFor(r.user.role)); return; }
     router.replace(homeFor(r.user.role));
   };
 
@@ -31,7 +44,8 @@ export default function Login() {
     e.preventDefault();
     setErr(null); setBusy(true);
     try {
-      if (mode === 'password') enter(await api('/auth/login', { method: 'POST', body: { login: ident, password } }));
+      if (challenge) enter(await api('/auth/mfa/verify', { method: 'POST', body: { mfaToken: challenge, code: mfaCode.trim() } }));
+      else if (mode === 'password') enter(await api('/auth/login', { method: 'POST', body: { login: ident, password } }));
       else if (!otp.sent) await otp.send();
       else if (mode === 'reset') enter(await api('/auth/password/reset', { method: 'POST', body: { phone: otp.e164, code: otp.code, newPassword: password } }));
       else enter(await api('/auth/otp/verify', { method: 'POST', body: { phone: otp.e164, code: otp.code } }));
@@ -49,6 +63,31 @@ export default function Login() {
         </button>
       </div>
       {mode === 'reset' && <span className="sub">{t('At least 8 characters, with a letter and a number.')}</span>}
+    </div>
+  );
+
+  if (setup) return (
+    <div className="login">
+      <div className="box">
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}><LogoMorph size={40} /><h2 style={{ fontSize: 22, margin: 0 }}>{t('Add an authenticator app')}</h2></div>
+        <MfaSetup required onDone={() => router.replace(setup)} />
+      </div>
+    </div>
+  );
+
+  if (challenge) return (
+    <div className="login">
+      <form className="box" onSubmit={submit}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}><LogoMorph size={40} /><h2 style={{ fontSize: 22, margin: 0 }}>{t('Two-step sign-in')}</h2></div>
+        <span className="sub">{t('Enter the 6-digit code from your authenticator app.')}</span>
+        <div className="field"><label className="lbl" htmlFor="mfa">{t('Code')}</label>
+          <input id="mfa" dir="ltr" value={mfaCode} onChange={(e) => setMfaCode(e.target.value.slice(0, 12))} inputMode="text" autoComplete="one-time-code" autoFocus required
+            style={{ fontSize: 20, letterSpacing: 6, textAlign: 'center' }} />
+          <span className="sub">{t('Lost your phone? Type one of your recovery codes instead.')}</span></div>
+        {err && <span className="err">{t(err)}</span>}
+        <button className="btn primary" style={{ height: 46 }} disabled={busy}>{t('Verify and sign in')}</button>
+        <button type="button" className="link" onClick={() => { setChallenge(null); setErr(null); }}>{t('Back to sign in')}</button>
+      </form>
     </div>
   );
 

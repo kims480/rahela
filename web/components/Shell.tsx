@@ -5,7 +5,7 @@ import LangSwitch from './LangSwitch';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { Fragment, ReactNode, useEffect, useRef, useState } from 'react';
-import { api, getToken, homeFor, setToken, when } from '../lib/api';
+import { api, getToken, homeFor, signOut, when } from '../lib/api';
 import { useLang } from '../lib/i18n';
 import { noteText } from '../lib/notes';
 import { guideFor } from '../lib/guides';
@@ -83,7 +83,7 @@ export default function Shell({ area, title, sub, actions, children }: { area: A
           <button className="iconbtn" onClick={() => setTheme(dark ? 'light' : 'dark')} aria-label={t(dark ? 'Light theme' : 'Dark theme')} title={t(dark ? 'Light theme' : 'Dark theme')}><Icon n={dark ? 'light_mode' : 'dark_mode'} /></button>
           <button className="iconbtn" onClick={() => setFeedback(true)} aria-label={t('Feedback and problems')} title={t('Feedback and problems')}><Icon n="feedback" /></button>
           <Bell />
-          <button className="iconbtn" onClick={() => { setToken(null); router.replace('/login'); }} aria-label={t('Sign out')} title={t('Sign out')}><Icon n="logout" className="flip" /></button>
+          <button className="iconbtn" onClick={async () => { await signOut(); router.replace('/login'); }} aria-label={t('Sign out')} title={t('Sign out')}><Icon n="logout" className="flip" /></button>
         </header>
         <main className="main">
           {(sub || actions) && (

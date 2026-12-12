@@ -34,7 +34,7 @@ describe('integration settings (e2e)', () => {
   it('is for admins only', async () => {
     await request(http).get('/api/v1/admin/settings').set(as('dispatcher')).expect(403);
     const r = await request(http).get('/api/v1/admin/settings').set(as('admin')).expect(200);
-    expect(r.body.groups.map((g: any) => g.id)).toEqual(['messaging', 'signin', 'payments', 'email', 'github', 'naql', 'mtcit', 'social', 'push']);
+    expect(r.body.groups.map((g: any) => g.id)).toEqual(['messaging', 'signin', 'security', 'payments', 'email', 'github', 'naql', 'mtcit', 'social', 'push']);
     expect(r.body.status.messaging).toBe('off');
   });
 

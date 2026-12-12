@@ -1,5 +1,5 @@
 'use client';
-import { API_URL, ApiError, getToken } from './api';
+import { API_URL, ApiError, authFetch } from './api';
 
 export const NETS = ['FACEBOOK', 'INSTAGRAM', 'TIKTOK', 'SNAPCHAT', 'WHATSAPP'] as const;
 export type Net = (typeof NETS)[number];
@@ -34,7 +34,7 @@ export function NetIcon({ n, size = 22 }: { n: Net | string; size?: number }) {
 export async function uploadMedia(file: File): Promise<{ url: string; type: 'IMAGE' | 'VIDEO' }> {
   const fd = new FormData();
   fd.append('file', file);
-  const res = await fetch(`${API_URL}/ops/social/media`, { method: 'POST', headers: { Authorization: `Bearer ${getToken()}` }, body: fd });
+  const res = await authFetch(`${API_URL}/ops/social/media`, { method: 'POST', body: fd });
   const j = await res.json().catch(() => null);
   if (!res.ok) throw new ApiError(res.status, j?.message ?? 'Upload failed');
   return j;

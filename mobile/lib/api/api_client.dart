@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -21,8 +22,21 @@ class ApiException implements Exception {
   String toString() => message;
 }
 
+/// Staff account with an authenticator: sign-in needs a second code.
+class MfaRequired implements Exception {
+  final String mfaToken;
+  MfaRequired(this.mfaToken);
+}
+
 class Api {
   String? token;
+  /// Renews the 15-minute [token] quietly; rotated on every use.
+  String? refreshToken;
+  /// Called after a refresh so the session can save the new pair.
+  void Function(String token, String refreshToken)? onTokens;
+  /// Called when the session cannot be renewed (signed out elsewhere, expired).
+  void Function()? onSignedOut;
+  Completer<bool>? _refreshing;
   http.Client _http;
   final http.Client _real;
   Api([http.Client? client]) : this._(client ?? http.Client());
@@ -36,14 +50,49 @@ class Api {
 
   Map<String, String> get _headers => {
         'Content-Type': 'application/json',
+        'X-Session': 'refresh',
         if (token != null) 'Authorization': 'Bearer $token',
       };
 
-  Future<dynamic> _send(String method, String path, [Object? body]) async {
+  static final _signInStep = RegExp(r'^/auth/(otp|login|register|password|refresh|logout|mfa/verify)');
+
+  /// Swap the refresh token for a new pair, once even if several calls get 401 together.
+  Future<bool> refresh() async {
+    if (_refreshing != null) return _refreshing!.future;
+    final rt = refreshToken;
+    if (rt == null || isDemo) return false;
+    final c = _refreshing = Completer<bool>();
+    try {
+      final req = http.Request('POST', Uri.parse('$apiUrl/auth/refresh'))
+        ..headers.addAll({'Content-Type': 'application/json', 'X-Session': 'refresh'})
+        ..body = jsonEncode({'refreshToken': rt});
+      final res = await http.Response.fromStream(await _http.send(req).timeout(const Duration(seconds: 20)));
+      if (res.statusCode >= 400) {
+        c.complete(false);
+      } else {
+        final d = jsonDecode(res.body) as Map;
+        token = d['token'];
+        refreshToken = d['refreshToken'];
+        onTokens?.call(token!, refreshToken!);
+        c.complete(true);
+      }
+    } catch (_) {
+      c.complete(false);
+    } finally {
+      _refreshing = null;
+    }
+    return c.future;
+  }
+
+  Future<dynamic> _send(String method, String path, [Object? body, bool retry = true]) async {
     final uri = Uri.parse('$apiUrl$path');
     final req = http.Request(method, uri)..headers.addAll(_headers);
     if (body != null) req.body = jsonEncode(body);
     final res = await http.Response.fromStream(await _http.send(req).timeout(const Duration(seconds: 20)));
+    if (res.statusCode == 401 && retry && token != null && !_signInStep.hasMatch(path)) {
+      if (await refresh()) return _send(method, path, body, false);
+      if (refreshToken != null) onSignedOut?.call();
+    }
     final data = res.body.isEmpty ? null : jsonDecode(res.body);
     if (res.statusCode >= 400) {
       final msg = data is Map ? (data['message'] is List ? (data['message'] as List).join('\n') : data['message']?.toString()) : null;
@@ -73,6 +122,13 @@ class Api {
       Map<String, dynamic>.from(await post('/auth/login', {'login': login, 'password': password}));
   Future<Map<String, dynamic>> resetPassword(String phone, String code, String newPassword) async =>
       Map<String, dynamic>.from(await post('/auth/password/reset', {'phone': phone, 'code': code, 'newPassword': newPassword}));
+  Future<Map<String, dynamic>> verifyMfa(String mfaToken, String code) async =>
+      Map<String, dynamic>.from(await post('/auth/mfa/verify', {'mfaToken': mfaToken, 'code': code}));
+  Future<void> logout() async {
+    try {
+      await post('/auth/logout', {if (refreshToken != null) 'refreshToken': refreshToken});
+    } catch (_) {}
+  }
   Future<Map<String, dynamic>> setCredentials(Map<String, dynamic> body) async =>
       Map<String, dynamic>.from(await post('/auth/me/credentials', body));
 
@@ -127,11 +183,12 @@ class Api {
       }));
 
   /// Upload a photo or signature, returns its URL path.
-  Future<String> upload(Uint8List bytes, String filename, String mime) async {
+  Future<String> upload(Uint8List bytes, String filename, String mime, [bool retry = true]) async {
     final req = http.MultipartRequest('POST', Uri.parse('$apiUrl/files'))
       ..headers['Authorization'] = 'Bearer $token'
       ..files.add(http.MultipartFile.fromBytes('file', bytes, filename: filename, contentType: MediaType.parse(mime)));
     final res = await http.Response.fromStream(await _http.send(req));
+    if (res.statusCode == 401 && retry && await refresh()) return upload(bytes, filename, mime, false);
     if (res.statusCode >= 400) throw ApiException(res.statusCode, 'Upload failed');
     return jsonDecode(res.body)['url'];
   }

@@ -7,6 +7,7 @@ import { AuthUser, CurrentUser, Roles } from '../common/auth';
 import { PrismaService } from '../common/prisma.service';
 import { AssignDto } from '../shipments/dto';
 import { ShipmentsService, shipmentInclude } from '../shipments/shipments.service';
+import { SessionsService } from '../auth/sessions.service';
 
 class VehicleDto {
   @IsEnum(TruckType) truckType: TruckType;
@@ -36,7 +37,7 @@ const ACTIVE: ShipmentStatus[] = ['ASSIGNED', 'AT_PICKUP', 'LOADED', 'IN_TRANSIT
 @Roles(Role.CARRIER_ADMIN)
 @Controller('carrier')
 export class CarrierController {
-  constructor(private prisma: PrismaService, private svc: ShipmentsService, private audit: AuditService) {}
+  constructor(private prisma: PrismaService, private svc: ShipmentsService, private audit: AuditService, private sessions: SessionsService) {}
 
   @Get('overview')
   async overview(@CurrentUser() u: AuthUser) {
@@ -120,7 +121,10 @@ export class CarrierController {
   async setDriverActive(@Param('id') id: string, @CurrentUser() u: AuthUser, @Body() dto: VehiclePatchDto) {
     const d = await this.prisma.user.findUnique({ where: { id } });
     if (!d || d.companyId !== u.companyId || d.role !== Role.DRIVER) throw new ForbiddenException();
-    return this.prisma.user.update({ where: { id }, data: { active: dto.active ?? true }, select: { id: true, active: true } });
+    const r = await this.prisma.user.update({ where: { id }, data: { active: dto.active ?? true }, select: { id: true, active: true } });
+    if (!r.active) await this.sessions.revokeUser(id);
+    await this.audit.log(u.sub, r.active ? 'driver.activated' : 'driver.deactivated', 'User', id);
+    return r;
   }
 
   @Get('documents')

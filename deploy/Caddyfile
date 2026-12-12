@@ -3,6 +3,16 @@
 # is down, and benches a copy for 30 s after 3 failures. /api/v1/public/health reports API + database status.
 {$DOMAIN} {
 	encode gzip
+	# Browser security headers (assessment: security phase). HSTS keeps every visit on HTTPS.
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "SAMEORIGIN"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(self), geolocation=(self), microphone=(), payment=()"
+		-Server
+		-X-Powered-By
+	}
 	@api path /api/* /uploads/*
 	handle @api {
 		reverse_proxy {

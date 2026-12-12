@@ -5,7 +5,7 @@ import LangSwitch from '../../components/LangSwitch';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useState } from 'react';
 import { useOtp } from '../../components/OtpForm';
-import { CITIES, api, homeFor, setToken } from '../../lib/api';
+import { CITIES, api, homeFor, saveSession } from '../../lib/api';
 import { useLang } from '../../lib/i18n';
 
 function SignupForm() {
@@ -29,7 +29,7 @@ function SignupForm() {
       if (!otp.sent) await otp.send();
       else {
         const r = await api('/auth/register', { method: 'POST', body: { phone: otp.e164, code: otp.code, type, name, companyName: company, crNumber: cr || undefined, city, marketing: offers, campaign: campaignSlug() } });
-        setToken(r.token);
+        saveSession(r);
         router.replace(type === 'CARRIER' ? '/carrier/documents' : homeFor(r.user.role));
       }
     } catch (e: any) { setErr(e.message); } finally { setBusy(false); }

@@ -9,7 +9,14 @@ class Session extends ChangeNotifier {
   final Api api;
   Map<String, dynamic>? user;
   bool ready = false;
-  Session(this.api);
+  Session(this.api) {
+    api.onTokens = (t, r) async {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('token', t);
+      await prefs.setString('refreshToken', r);
+    };
+    api.onSignedOut = () => signOut(server: false);
+  }
 
   String? get role => user?['role'];
   String get name => user?['name'] ?? '';
@@ -37,6 +44,7 @@ class Session extends ChangeNotifier {
       return;
     }
     api.token = prefs.getString('token');
+    api.refreshToken = prefs.getString('refreshToken');
     if (api.token != null) {
       try {
         user = Map<String, dynamic>.from(await api.get('/auth/me'));
@@ -48,13 +56,10 @@ class Session extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> signIn(String phone, String code) async {
-    final res = await api.verifyOtp(phone, code);
-    api.token = res['token'];
-    user = Map<String, dynamic>.from(res['user']);
-    (await SharedPreferences.getInstance()).setString('token', api.token!);
-    notifyListeners();
-  }
+  Future<void> signIn(String phone, String code) async => _start(await api.verifyOtp(phone, code));
+
+  /// Second step for staff with an authenticator app (code, or a recovery code).
+  Future<void> completeMfa(String mfaToken, String code) async => _start(await api.verifyMfa(mfaToken, code));
 
   Future<void> signInWithPassword(String login, String password) async => _start(await api.passwordLogin(login, password));
 
@@ -62,9 +67,21 @@ class Session extends ChangeNotifier {
       _start(await api.resetPassword(phone, code, newPassword));
 
   Future<void> _start(Map<String, dynamic> res) async {
+    if (res['mfaRequired'] == true) throw MfaRequired(res['mfaToken']);
+    if (res['mfaSetupRequired'] == true) {
+      api.token = res['token'];
+      api.refreshToken = res['refreshToken'];
+      await api.logout();
+      api.token = null;
+      api.refreshToken = null;
+      throw ApiException(403, 'Add an authenticator app first: sign in on the web console, then open Sign-in and security.');
+    }
     api.token = res['token'];
+    api.refreshToken = res['refreshToken'];
     user = Map<String, dynamic>.from(res['user']);
-    (await SharedPreferences.getInstance()).setString('token', api.token!);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('token', api.token!);
+    if (api.refreshToken != null) await prefs.setString('refreshToken', api.refreshToken!);
     notifyListeners();
   }
 
@@ -74,20 +91,17 @@ class Session extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> register(Map<String, dynamic> body) async {
-    final res = await api.register(body);
-    api.token = res['token'];
-    user = Map<String, dynamic>.from(res['user']);
-    (await SharedPreferences.getInstance()).setString('token', api.token!);
-    notifyListeners();
-  }
+  Future<void> register(Map<String, dynamic> body) async => _start(await api.register(body));
 
-  Future<void> signOut() async {
+  Future<void> signOut({bool server = true}) async {
+    if (server && !api.isDemo && api.token != null) await api.logout();
     api.token = null;
+    api.refreshToken = null;
     user = null;
     api.useClient(null);
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove('token');
+    await prefs.remove('refreshToken');
     await prefs.remove('demoRole');
     notifyListeners();
   }

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../i18n.dart';
+import '../api/api_client.dart';
 import '../session.dart';
 import '../theme.dart';
 import '../widgets/calm.dart';
@@ -34,6 +35,36 @@ class _LoginScreenState extends State<LoginScreen> {
       if (mounted) showError(context, e);
     } finally {
       if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  /// Staff with an authenticator app: ask for the second code, then finish signing in.
+  Future<void> _withMfa(Session session, Future<void> Function() step) async {
+    try {
+      await step();
+    } on MfaRequired catch (m) {
+      if (!mounted) return;
+      final ctl = TextEditingController();
+      final code = await showDialog<String>(
+        context: context,
+        builder: (c) => AlertDialog(
+          title: Text(t('Two-step sign-in')),
+          content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(t('Enter the 6-digit code from your authenticator app.')),
+            const SizedBox(height: 12),
+            TextField(controller: ctl, autofocus: true, keyboardType: TextInputType.visiblePassword, textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 22, letterSpacing: 6), decoration: InputDecoration(labelText: t('Code'))),
+            const SizedBox(height: 8),
+            Text(t('Lost your phone? Type one of your recovery codes instead.'), style: Theme.of(c).textTheme.bodySmall),
+          ]),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(c), child: Text(t('Cancel'))),
+            FilledButton(onPressed: () => Navigator.pop(c, ctl.text.trim()), child: Text(t('Verify and sign in'))),
+          ],
+        ),
+      );
+      if (code == null || code.isEmpty) return;
+      await session.completeMfa(m.mfaToken, code);
     }
   }
 
@@ -165,14 +196,14 @@ class _LoginScreenState extends State<LoginScreen> {
                 ? null
                 : () => _run(() async {
                       if (_mode == 'password') {
-                        await session.signInWithPassword(_ident.text.trim(), _pw.text);
+                        await _withMfa(session, () => session.signInWithPassword(_ident.text.trim(), _pw.text));
                       } else if (!_codeSent) {
                         _hint = await session.api.requestOtp(_e164);
                         setState(() => _codeSent = true);
                       } else if (_mode == 'reset') {
-                        await session.resetPassword(_e164, _code.text.trim(), _pw.text);
+                        await _withMfa(session, () => session.resetPassword(_e164, _code.text.trim(), _pw.text));
                       } else {
-                        await session.signIn(_e164, _code.text.trim());
+                        await _withMfa(session, () => session.signIn(_e164, _code.text.trim()));
                       }
                     }),
             child: Text(_mode == 'password' ? t('Sign in') : !_codeSent ? t('Send code') : _mode == 'reset' ? t('Save password and sign in') : t('Sign in')),

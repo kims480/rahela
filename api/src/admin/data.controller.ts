@@ -6,6 +6,7 @@ import { AuthUser, CurrentUser, Roles } from '../common/auth';
 import { PrismaService } from '../common/prisma.service';
 import { ENTITIES, Entity, Field } from './crud';
 import { CONSIGNMENT_FIELDS } from '../waybill/waybill.service';
+import { SessionsService } from '../auth/sessions.service';
 
 const entity = (id: string): Entity => {
   const e = ENTITIES.find((x) => x.id === id);
@@ -32,7 +33,7 @@ function coerce(f: Field, v: unknown) {
 @Roles(Role.ADMIN)
 @Controller('ops/data')
 export class DataController {
-  constructor(private prisma: PrismaService, private audit: AuditService) {}
+  constructor(private prisma: PrismaService, private audit: AuditService, private sessions: SessionsService) {}
   private repo(e: Entity) { return (this.prisma as any)[e.model]; }
 
   @Get()
@@ -110,6 +111,8 @@ export class DataController {
     const r = await this.repo(e).update({ where: { id: rid }, data, include: e.include }).catch((x: any) => this.fail(x));
     const changed = Object.fromEntries(Object.keys(data).filter((k) => String(before[k]) !== String(r[k])).map((k) => [k, { from: before[k], to: r[k] }]));
     await this.audit.log(u.sub, 'admin.update', e.label, rid, changed);
+    // Deactivated or moved to another role/company: end their sessions now, not in 15 minutes.
+    if (e.id === 'users' && ['active', 'role', 'companyId'].some((k) => k in changed)) await this.sessions.revokeUser(rid);
     return this.view(e, r);
   }
 
@@ -129,6 +132,7 @@ export class DataController {
     const soft = e.remove.mode === 'soft' ? e.remove : e.blockedSoft;
     if (!soft) throw new BadRequestException(`This ${e.label.toLowerCase()} is linked to other records and cannot be deleted.`);
     await this.repo(e).update({ where: { id: rid }, data: soft.data });
+    if (e.id === 'users') await this.sessions.revokeUser(rid);
     await this.audit.log(u.sub, 'admin.archive', e.label, rid, { label: e.display(rec), state: soft.label });
     return { result: soft.label };
   }

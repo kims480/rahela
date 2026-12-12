@@ -1,4 +1,6 @@
-import { BadRequestException, Body, Controller, Get, HttpException, HttpStatus, Post, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Delete, Get, HttpException, HttpStatus, Param, Post, Req, UnauthorizedException } from '@nestjs/common';
+import type { Request } from 'express';
+import { SessionsService } from './sessions.service';
 import { JwtService } from '@nestjs/jwt';
 import { IsBoolean, IsEmail, IsIn, IsOptional, IsString, Matches, MaxLength, MinLength, ValidateIf } from 'class-validator';
 import { asOmanPhone, hashPassword, PASSWORD_RULE, USERNAME_RULE, verifyPassword } from './password';
@@ -9,7 +11,7 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { MessagingService } from '../notifications/messaging.service';
 import { SettingsService } from '../settings/settings.service';
 import { createHash, randomInt } from 'crypto';
-import { AuthUser, CurrentUser, Public } from '../common/auth';
+import { AllowEnroll, AuthUser, CurrentUser, Public, Roles } from '../common/auth';
 import { PrismaService } from '../common/prisma.service';
 
 class PhoneDto {
@@ -51,6 +53,21 @@ class ResetPasswordDto extends VerifyOtpDto {
   @Matches(PASSWORD_RULE, { message: PW_MSG }) newPassword: string;
 }
 
+class RefreshDto {
+  @IsString() @MaxLength(200) refreshToken: string;
+}
+class LogoutDto {
+  @IsOptional() @IsString() @MaxLength(200) refreshToken?: string;
+  /** Also sign out every other device. */
+  @IsOptional() @IsBoolean() everywhere?: boolean;
+}
+class MfaCodeDto {
+  @IsString() @MaxLength(20) code: string;
+}
+class MfaVerifyDto extends MfaCodeDto {
+  @IsString() @MaxLength(1000) mfaToken: string;
+}
+
 class MessagingPrefDto {
   @IsBoolean() enabled: boolean;
 }
@@ -60,7 +77,7 @@ const DEV_CODE = '123456';
 
 @Controller('auth')
 export class AuthController {
-  constructor(private prisma: PrismaService, private jwt: JwtService, private audit: AuditService, private notify: NotificationsService, private messaging: MessagingService, private settings: SettingsService, private cache: CacheService) {}
+  constructor(private prisma: PrismaService, private jwt: JwtService, private audit: AuditService, private notify: NotificationsService, private messaging: MessagingService, private settings: SettingsService, private cache: CacheService, private sessions: SessionsService) {}
 
   /** Demo codes (123456), switchable by admins under Settings. */
   private async devMode() {
@@ -102,24 +119,19 @@ export class AuthController {
     await this.prisma.otpCode.deleteMany({ where: { phone: dto.phone } });
   }
 
-  private session(user: { id: string; role: Role; companyId: string | null; name: string }) {
-    const payload: AuthUser = { sub: user.id, role: user.role, companyId: user.companyId, name: user.name };
-    return this.jwt.sign(payload);
-  }
-
   @Public()
   @Post('otp/verify')
-  async verify(@Body() dto: VerifyOtpDto) {
+  async verify(@Body() dto: VerifyOtpDto, @Req() req: Request) {
     await this.checkOtp(dto);
     const user = await this.prisma.user.findUnique({ where: { phone: dto.phone }, include: { company: true } });
     if (!user || !user.active) throw new BadRequestException('Account not found. Sign up first.');
-    return { token: this.session(user), user };
+    return { ...(await this.sessions.start(user, req, 'mobile code')), user };
   }
 
   /** Self sign-up for a business. Shippers can book at once; carriers wait for verification. */
   @Public()
   @Post('register')
-  async register(@Body() dto: RegisterDto) {
+  async register(@Body() dto: RegisterDto, @Req() req: Request) {
     if (await this.prisma.user.findUnique({ where: { phone: dto.phone } })) throw new BadRequestException('This number already has an account. Sign in instead.');
     if (dto.crNumber && await this.prisma.company.findUnique({ where: { crNumber: dto.crNumber } })) {
       throw new BadRequestException('A company with this CR number is already registered. Ask its admin to add you.');
@@ -140,9 +152,10 @@ export class AuthController {
     await this.audit.log(user.id, 'register', 'Company', company.id, { type: dto.type });
     const staff = await this.prisma.user.findMany({ where: { role: { in: [Role.DISPATCHER, Role.ADMIN] } }, select: { id: true } });
     await this.notify.send(staff.map((x) => x.id), `New ${isCarrier ? 'carrier' : 'shipper'} sign-up`, `${company.name} · ${dto.city}`, isCarrier ? '/ops/carriers' : '/ops/shippers');
-    return { token: this.session(user), user };
+    return { ...(await this.sessions.issue(user, req, 'sign-up')), user };
   }
 
+  @AllowEnroll()
   @Get('me')
   async me(@CurrentUser() u: AuthUser) {
     const user = await this.prisma.user.findUnique({ where: { id: u.sub }, include: { company: true, credential: { select: { updatedAt: true } } } });
@@ -154,7 +167,7 @@ export class AuthController {
   /** Sign in with username, email or mobile number plus password (alternative to phone + code). */
   @Public()
   @Post('login')
-  async login(@Body() dto: PasswordLoginDto) {
+  async login(@Body() dto: PasswordLoginDto, @Req() req: Request) {
     const id = dto.login.trim().toLowerCase();
     const phone = asOmanPhone(id);
     const user = await this.prisma.user.findFirst({
@@ -172,7 +185,7 @@ export class AuthController {
     }
     await this.prisma.credential.update({ where: { userId: user.id }, data: { failed: 0, lockedUntil: null } });
     const { credential, ...rest } = user;
-    return { token: this.session(user), user: rest };
+    return { ...(await this.sessions.start(user, req, 'password')), user: rest };
   }
 
   /** Set username, email and password for the signed-in user. Changing an existing password needs the current one. */
@@ -195,20 +208,23 @@ export class AuthController {
       await this.prisma.credential.upsert({ where: { userId: u.sub }, create: { userId: u.sub, passwordHash }, update: { passwordHash, failed: 0, lockedUntil: null } });
     }
     await this.audit.log(u.sub, 'credentials.updated', 'User', u.sub, { fields: [...Object.keys(data), ...(dto.newPassword ? ['password'] : [])] });
+    // A new password signs out every other device.
+    if (dto.newPassword) await this.sessions.revokeUser(u.sub, u.sid);
     return this.me(u);
   }
 
   /** Forgot password: prove the phone with a code, then set a new password. */
   @Public()
   @Post('password/reset')
-  async resetPassword(@Body() dto: ResetPasswordDto) {
+  async resetPassword(@Body() dto: ResetPasswordDto, @Req() req: Request) {
     await this.checkOtp(dto);
     const user = await this.prisma.user.findUnique({ where: { phone: dto.phone }, include: { company: true } });
     if (!user || !user.active) throw new BadRequestException('Account not found');
     const passwordHash = await hashPassword(dto.newPassword);
     await this.prisma.credential.upsert({ where: { userId: user.id }, create: { userId: user.id, passwordHash }, update: { passwordHash, failed: 0, lockedUntil: null } });
     await this.audit.log(user.id, 'password.reset', 'User', user.id, {});
-    return { token: this.session(user), user };
+    await this.sessions.revokeUser(user.id);
+    return { ...(await this.sessions.start(user, req, 'password reset')), user };
   }
 
   /** Opt in or out of WhatsApp/SMS shipment updates (sign-in codes are always sent). */
@@ -221,5 +237,93 @@ export class AuthController {
   @Post('me/marketing')
   setMarketing(@CurrentUser() u: AuthUser, @Body() dto: MessagingPrefDto) {
     return this.prisma.user.update({ where: { id: u.sub }, data: { marketingOptIn: dto.enabled, marketingOptInAt: dto.enabled ? new Date() : null }, select: { id: true, marketingOptIn: true } });
+  }
+
+  // ---- sessions ----
+
+  /** Swap a refresh token for a new pair (the old one stops working). */
+  @Public()
+  @Post('refresh')
+  refresh(@Body() dto: RefreshDto, @Req() req: Request) {
+    return this.sessions.refresh(dto.refreshToken, req);
+  }
+
+  @Public()
+  @Post('logout')
+  async logout(@Body() dto: LogoutDto, @Req() req: Request) {
+    // The access token is optional here: an expired one must still be able to sign out.
+    let u: AuthUser | null = null;
+    const h = req.headers.authorization;
+    if (h?.startsWith('Bearer ')) { try { u = this.jwt.verify<AuthUser>(h.slice(7), { ignoreExpiration: true }); } catch { /* ignore */ } }
+    await this.sessions.logout({ refreshToken: dto.refreshToken, sid: u?.sid });
+    if (dto.everywhere && u) await this.sessions.revokeUser(u.sub);
+    if (u) await this.audit.log(u.sub, dto.everywhere ? 'session.end-all' : 'session.end', 'User', u.sub, {});
+    return { ok: true };
+  }
+
+  /** Devices signed in to this account. */
+  @AllowEnroll()
+  @Get('sessions')
+  listSessions(@CurrentUser() u: AuthUser) {
+    return this.sessions.list(u.sub, u.sid);
+  }
+
+  @AllowEnroll()
+  @Delete('sessions/:id')
+  async endSession(@CurrentUser() u: AuthUser, @Param('id') id: string) {
+    const own = await this.prisma.refreshToken.findFirst({ where: { family: id, userId: u.sub }, select: { id: true } });
+    if (own) await this.sessions.revokeFamily(id);
+    await this.audit.log(u.sub, 'session.end', 'User', u.sub, { device: id });
+    return { ok: true };
+  }
+
+  /** Sign out every other device, keep this one. */
+  @AllowEnroll()
+  @Post('sessions/others/end')
+  async endOthers(@CurrentUser() u: AuthUser) {
+    const n = await this.sessions.revokeUser(u.sub, u.sid);
+    await this.audit.log(u.sub, 'session.end-others', 'User', u.sub, { devices: n });
+    return { ended: n };
+  }
+
+  // ---- two-step sign-in (authenticator app) ----
+
+  /** Second step of sign-in for accounts with an authenticator. */
+  @Public()
+  @Post('mfa/verify')
+  mfaVerify(@Body() dto: MfaVerifyDto, @Req() req: Request) {
+    return this.sessions.completeMfa(dto.mfaToken, dto.code, req);
+  }
+
+  @AllowEnroll()
+  @Get('mfa')
+  mfaStatus(@CurrentUser() u: AuthUser) {
+    return this.sessions.mfaStatus(u.sub, u.role);
+  }
+
+  /** Start adding an authenticator: returns the secret and the otpauth:// link for the QR code. */
+  @AllowEnroll()
+  @Post('mfa/setup')
+  mfaSetup(@CurrentUser() u: AuthUser) {
+    return this.sessions.mfaSetup(u);
+  }
+
+  /** Confirm with the first code. Returns one-time recovery codes (shown once) and a fresh session. */
+  @AllowEnroll()
+  @Post('mfa/enable')
+  mfaEnable(@CurrentUser() u: AuthUser, @Body() dto: MfaCodeDto, @Req() req: Request) {
+    return this.sessions.mfaEnable(u, dto.code, req);
+  }
+
+  @Post('mfa/disable')
+  mfaDisable(@CurrentUser() u: AuthUser, @Body() dto: MfaCodeDto) {
+    return this.sessions.mfaDisable(u, dto.code);
+  }
+
+  /** Admin: remove a staff member's authenticator (lost phone) and sign them out everywhere. */
+  @Roles(Role.ADMIN)
+  @Post('mfa/reset/:userId')
+  mfaReset(@CurrentUser() u: AuthUser, @Param('userId') userId: string) {
+    return this.sessions.mfaReset(u.sub, userId);
   }
 }

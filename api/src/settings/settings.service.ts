@@ -76,6 +76,11 @@ export const GROUPS: Group[] = [
     fields: [{ key: 'OTP_DEV_MODE', label: 'Demo codes (123456)', type: 'boolean' }],
   },
   {
+    id: 'security', title: 'Security', ready: true,
+    description: 'Two-step sign-in for the operations team. With "Required", admins and dispatchers must add an authenticator app (Google or Microsoft Authenticator) at their next sign-in.',
+    fields: [{ key: 'STAFF_MFA', label: 'Two-step sign-in for admins and dispatchers', type: 'select', options: [['optional', 'Optional'], ['required', 'Required']] }],
+  },
+  {
     id: 'payments', title: 'Payments', ready: true,
     description: 'Bank transfer details shown to shippers, and the card payment provider.',
     fields: [
@@ -168,7 +173,7 @@ export const GROUPS: Group[] = [
 
 export const FIELDS = new Map(GROUPS.flatMap((g) => g.fields.map((f) => [f.key, f] as const)));
 const DEFAULTS: Record<string, string> = {
-  MESSAGING_CHANNELS: 'whatsapp,sms', SMSGW_METHOD: 'POST', SMTP_PORT: '587', COMPANY_LEGAL_NAME: 'Rahelah', COMPANY_ADDRESS: 'Muscat, Sultanate of Oman', GITHUB_ISSUES: 'off', NAQL_MODE: 'off', MTCIT_ENFORCEMENT: 'warn', MTCIT_DOC_FEE: '1.000', HOSTING_IN_OMAN: 'no', GITHUB_REPO: 'kims480/rahela', GITHUB_LABELS: 'bug,from-app', META_GRAPH_VERSION: 'v21.0', OTP_DEV_MODE: 'false', PAYMENT_PROVIDER: 'demo', THAWANI_ENV: 'uat', SOCIAL_MODE: 'demo', SITE_URL: 'https://rahela.dandywaves.com', SOCIAL_GRAPH_VERSION: 'v26.0', TIKTOK_PRIVACY: 'PUBLIC_TO_EVERYONE', SNAP_POST_AS: 'story',
+  MESSAGING_CHANNELS: 'whatsapp,sms', SMSGW_METHOD: 'POST', SMTP_PORT: '587', COMPANY_LEGAL_NAME: 'Rahelah', COMPANY_ADDRESS: 'Muscat, Sultanate of Oman', GITHUB_ISSUES: 'off', NAQL_MODE: 'off', MTCIT_ENFORCEMENT: 'warn', MTCIT_DOC_FEE: '1.000', HOSTING_IN_OMAN: 'no', GITHUB_REPO: 'kims480/rahela', GITHUB_LABELS: 'bug,from-app', META_GRAPH_VERSION: 'v21.0', OTP_DEV_MODE: 'false', PAYMENT_PROVIDER: 'demo', THAWANI_ENV: 'uat', SOCIAL_MODE: 'demo', SITE_URL: 'https://rahela.dandywaves.com', SOCIAL_GRAPH_VERSION: 'v26.0', TIKTOK_PRIVACY: 'PUBLIC_TO_EVERYONE', SNAP_POST_AS: 'story', STAFF_MFA: 'optional',
 };
 
 @Injectable()
@@ -181,6 +186,10 @@ export class SettingsService {
     // Another API copy saved settings: reload on next read.
     shared.on('settings', () => { this.cache = null; });
   }
+
+  /** Encrypt / decrypt other secrets at rest with the same key (e.g. authenticator secrets). */
+  seal(plain: string) { return this.encrypt(plain); }
+  unseal(stored: string) { return this.decrypt(stored); }
 
   private encrypt(plain: string) {
     const iv = randomBytes(12);

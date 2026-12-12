@@ -374,6 +374,14 @@ const _ar = <String, String>{
   'Expired': 'منتهي',
   'Guide': 'الدليل',
   'Short animated walkthroughs of every workflow': 'جولات قصيرة متحركة لكل إجراء',
+  "Two-step sign-in": "التحقق بخطوتين",
+  "Enter the 6-digit code from your authenticator app.": "أدخل الرمز المكوّن من 6 أرقام من تطبيق المصادقة.",
+  "Code": "الرمز",
+  "Lost your phone? Type one of your recovery codes instead.": "فقدت هاتفك؟ اكتب أحد رموز الاسترداد بدلًا من ذلك.",
+  "Verify and sign in": "تحقق وسجّل الدخول",
+  "Add an authenticator app first: sign in on the web console, then open Sign-in and security.": "أضف تطبيق المصادقة أولًا: سجّل الدخول في لوحة الويب ثم افتح الدخول والأمان.",
+  "Your session has ended. Please sign in again.": "انتهت جلستك. يرجى تسجيل الدخول مجددًا.",
+  "Wrong code": "رمز خاطئ",
 };
 /// Urdu. Machine-drafted: have a native Urdu speaker review before launch.
 const _ur = <String, String>{
@@ -748,6 +756,14 @@ const _ur = <String, String>{
   "Expired": "میعاد ختم",
   'Guide': 'گائیڈ',
   'Short animated walkthroughs of every workflow': 'ہر عمل کی مختصر متحرک رہنمائی',
+  "Two-step sign-in": "دو مرحلہ سائن ان",
+  "Enter the 6-digit code from your authenticator app.": "اپنی تصدیقی ایپ سے 6 ہندسوں کا کوڈ درج کریں۔",
+  "Code": "کوڈ",
+  "Lost your phone? Type one of your recovery codes instead.": "فون گم ہو گیا؟ اس کے بجائے اپنا کوئی ریکوری کوڈ لکھیں۔",
+  "Verify and sign in": "تصدیق کریں اور سائن ان کریں",
+  "Add an authenticator app first: sign in on the web console, then open Sign-in and security.": "پہلے تصدیقی ایپ شامل کریں: ویب کنسول میں سائن ان کریں، پھر سائن ان اور سیکیورٹی کھولیں۔",
+  "Your session has ended. Please sign in again.": "آپ کا سیشن ختم ہو گیا۔ براہ کرم دوبارہ سائن ان کریں۔",
+  "Wrong code": "غلط کوڈ",
 };
 
 class L {

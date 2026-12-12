@@ -138,6 +138,8 @@ model User {
   devices             Device[]
   credential          Credential?
   broadcastMessages   BroadcastMessage[]
+  refreshTokens       RefreshToken[]
+  mfa                 MfaFactor?
 
   // Foreign keys and list filters used by the portals (review 11 Dec 2026).
   @@index([companyId])
@@ -387,6 +389,11 @@ model AuditLog {
   entityId String
   data     Json?
   at       DateTime @default(now())
+  /// Tamper evidence: seq orders the chain, hash = SHA-256(prevHash + this entry). Editing or deleting any
+  /// earlier entry breaks every hash after it (Ops > Audit log > Verify).
+  seq      Int?     @unique
+  prevHash String?
+  hash     String?
 
   @@index([entity, entityId])
   // Foreign keys and list filters used by the portals (review 11 Dec 2026).
@@ -827,4 +834,38 @@ model CampaignClick {
   at         DateTime @default(now())
 
   @@index([campaignId, at])
+}
+
+/// Rotating refresh tokens. One family per sign-in (device); each refresh replaces the token.
+/// Re-using an old token signs that device out (stolen token), and sign-out revokes the family.
+model RefreshToken {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  family    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  createdAt DateTime  @default(now())
+  usedAt    DateTime?
+  revokedAt DateTime?
+  device    String?
+  ip        String?
+
+  @@index([userId])
+  @@index([family])
+}
+
+/// Authenticator-app (TOTP, RFC 6238) second step for staff. Kept apart from User so it never leaks.
+model MfaFactor {
+  userId        String    @id
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// AES-256-GCM encrypted base32 secret.
+  secret        String?
+  pendingSecret String?
+  enabledAt     DateTime?
+  /// Last accepted 30-second step, so a code cannot be used twice.
+  lastStep      Int       @default(0)
+  /// SHA-256 of unused one-time recovery codes.
+  recovery      String[]  @default([])
+  updatedAt     DateTime  @updatedAt
 }

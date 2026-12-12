@@ -1,0 +1,120 @@
+name: Security scans
+
+# Runs beside CI (it never blocks a deploy). Results land in each run's summary;
+# a red run means a finding worth fixing: a leaked secret, a critical package flaw or a Docker/IaC issue.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "17 2 * * 1" # Mondays 06:17 Muscat: dependencies get new advisories even when code doesn't change
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  secrets:
+    name: Leaked secrets (gitleaks)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: Scan history for keys, tokens and passwords
+        run: |
+          curl -sSL https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz | tar -xz gitleaks
+          ./gitleaks git --redact --no-banner --exit-code 1 --report-format markdown --report-path gitleaks.md . || { cat gitleaks.md >> "$GITHUB_STEP_SUMMARY"; exit 1; }
+          echo "No secrets found in git history." >> "$GITHUB_STEP_SUMMARY"
+
+  dependencies:
+    name: Package advisories (npm audit)
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix: { app: [api, web] }
+    defaults: { run: { working-directory: "${{ matrix.app }}" } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Audit production packages (fails on critical)
+        run: |
+          echo "### npm audit: ${{ matrix.app }}" >> "$GITHUB_STEP_SUMMARY"
+          npm audit --omit=dev > audit.txt || true
+          { echo '```'; tail -40 audit.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          npm audit --omit=dev --audit-level=critical
+
+  trivy:
+    name: Files, Dockerfiles and config (Trivy)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Vulnerabilities, secrets and misconfiguration (fails on fixable critical)
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln,secret,misconfig
+          severity: CRITICAL
+          ignore-unfixed: true
+          skip-dirs: mobile/build,web/.next,api/dist
+          exit-code: "1"
+          format: table
+      - name: Report HIGH findings too (does not fail)
+        if: always()
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln,misconfig
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          skip-dirs: mobile/build,web/.next,api/dist
+          exit-code: "0"
+          format: table
+          output: trivy.txt
+      - if: always()
+        run: '{ echo "### Trivy (high and critical)"; echo "\`\`\`"; head -200 trivy.txt 2>/dev/null; echo "\`\`\`"; } >> "$GITHUB_STEP_SUMMARY"'
+
+  code:
+    name: Code patterns (Semgrep)
+    runs-on: ubuntu-latest
+    container: { image: semgrep/semgrep }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Security rules for TypeScript, Node and React (report)
+        run: |
+          semgrep scan --config p/typescript --config p/nodejsscan --config p/react --config p/secrets \
+            --exclude mobile --exclude '*.spec.ts' --metrics off --text --output semgrep.txt api web || true
+          { echo "### Semgrep"; echo '```'; head -300 semgrep.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          semgrep scan --config p/secrets --metrics off --error --exclude mobile api web
+
+  codeql:
+    name: CodeQL (JavaScript/TypeScript)
+    runs-on: ubuntu-latest
+    # Code scanning results need a public repo or GitHub Code Security on a private one; skip quietly otherwise.
+    continue-on-error: true
+    permissions: { contents: read, security-events: write, actions: read }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: github/codeql-action/init@v3
+        with: { languages: javascript-typescript, queries: security-extended }
+      - uses: github/codeql-action/analyze@v3
+
+  zap:
+    name: Live site scan (OWASP ZAP baseline)
+    # Passive scan of the public site, weekly or on demand only (never on every push).
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: zaproxy/action-baseline@v0.15.0
+        with:
+          target: https://rahela.dandywaves.com
+          allow_issue_writing: false
+          fail_action: false
+          artifact_name: zap-report

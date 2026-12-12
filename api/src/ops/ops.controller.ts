@@ -150,7 +150,12 @@ export class OpsController {
 
   @Get('users')
   users() {
-    return this.prisma.user.findMany({ where: { role: { in: ['DISPATCHER', 'ADMIN'] } }, orderBy: { name: 'asc' } });
+    return this.prisma.user.findMany({ where: { role: { in: ['DISPATCHER', 'ADMIN'] } }, orderBy: { name: 'asc' } })
+      .then(async (us) => {
+        const f = await this.prisma.mfaFactor.findMany({ where: { userId: { in: us.map((x) => x.id) }, enabledAt: { not: null } }, select: { userId: true } });
+        const on = new Set(f.map((x) => x.userId));
+        return us.map((x) => ({ ...x, mfa: on.has(x.id) }));
+      });
   }
 
   @Post('users')
@@ -160,6 +165,13 @@ export class OpsController {
     const user = await this.prisma.user.create({ data: dto });
     await this.audit.log(u.sub, 'create', 'User', user.id, { role: dto.role });
     return user;
+  }
+
+  /** Walk the tamper-evident chain and report the first broken entry, if any. */
+  @Roles(Role.ADMIN)
+  @Get('audit/verify')
+  verifyAudit() {
+    return this.audit.verify();
   }
 
   @Get('audit')

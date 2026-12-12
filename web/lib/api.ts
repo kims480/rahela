@@ -8,18 +8,66 @@ export class ApiError extends Error {
 }
 
 export const getToken = () => (typeof window === 'undefined' ? null : localStorage.getItem('wasl_token'));
-export const setToken = (t: string | null) => (t ? localStorage.setItem('wasl_token', t) : localStorage.removeItem('wasl_token'));
+const getRefresh = () => (typeof window === 'undefined' ? null : localStorage.getItem('wasl_refresh'));
+/** Save (or clear) the session. The access token lasts 15 minutes; the refresh token renews it quietly. */
+export const setToken = (t: string | null, refresh?: string | null) => {
+  if (t) localStorage.setItem('wasl_token', t); else localStorage.removeItem('wasl_token');
+  if (refresh) localStorage.setItem('wasl_refresh', refresh); else if (!t || refresh === null) localStorage.removeItem('wasl_refresh');
+};
+/** Every sign-in response: store the session if it is one (not a second-step challenge). */
+export const saveSession = (r: { token?: string; refreshToken?: string }) => { if (r.token) setToken(r.token, r.refreshToken ?? null); };
+
+let refreshing: Promise<boolean> | null = null;
+/** Swap the refresh token for a new pair once, even when several requests hit 401 together. */
+export function refreshSession(): Promise<boolean> {
+  const rt = getRefresh();
+  if (!rt) return Promise.resolve(false);
+  refreshing ??= fetch(`${API_URL}/auth/refresh`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Session': 'refresh' }, body: JSON.stringify({ refreshToken: rt }) })
+    .then(async (res) => {
+      if (!res.ok) return false;
+      const d = await res.json();
+      setToken(d.token, d.refreshToken);
+      return true;
+    })
+    .catch(() => false)
+    .finally(() => { setTimeout(() => { refreshing = null; }, 0); });
+  return refreshing;
+}
+
+/** fetch with the session: adds the token, renews it on 401 and retries once. */
+export async function authFetch(url: string, init: RequestInit = {}, retry = true): Promise<Response> {
+  const headers = new Headers(init.headers);
+  headers.set('X-Session', 'refresh');
+  const tok = getToken();
+  if (tok) headers.set('Authorization', `Bearer ${tok}`);
+  const res = await fetch(url, { ...init, headers });
+  if (res.status === 401 && retry && tok && (await refreshSession())) return authFetch(url, init, false);
+  return res;
+}
+
+/** Sign out this browser (ends the session on the server too). */
+export async function signOut(everywhere = false) {
+  const rt = getRefresh();
+  await fetch(`${API_URL}/auth/logout`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(getToken() ? { Authorization: `Bearer ${getToken()}` } : {}) }, body: JSON.stringify({ ...(rt ? { refreshToken: rt } : {}), ...(everywhere ? { everywhere: true } : {}) }) }).catch(() => undefined);
+  setToken(null);
+}
 
 export async function api<T = any>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
-  const res = await fetch(`${API_URL}${path}`, {
+  // Sign-in steps: no session yet, so no renew-and-retry and no redirect on a wrong code.
+  const isAuth = /^\/auth\/(otp|login|register|password|refresh|logout|mfa\/verify)/.test(path);
+  const res = await (isAuth ? fetch : authFetch)(`${API_URL}${path}`, {
     method: init.method ?? 'GET',
-    headers: { 'Content-Type': 'application/json', ...(getToken() ? { Authorization: `Bearer ${getToken()}` } : {}) },
+    headers: { 'Content-Type': 'application/json', 'X-Session': 'refresh', ...(isAuth && getToken() ? { Authorization: `Bearer ${getToken()}` } : {}) },
     body: init.body === undefined ? undefined : JSON.stringify(init.body),
   });
   const data = res.status === 204 ? null : await res.json().catch(() => null);
-  if (res.status === 401 && typeof window !== 'undefined' && !path.startsWith('/auth')) {
+  if (res.status === 401 && typeof window !== 'undefined' && !isAuth) {
     setToken(null);
     window.location.href = '/login';
+  }
+  // Staff who must add an authenticator first.
+  if (res.status === 403 && data?.code === 'MFA_SETUP_REQUIRED' && typeof window !== 'undefined' && !location.pathname.startsWith('/login')) {
+    window.location.href = '/login?setup=mfa';
   }
   if (!res.ok) {
     const m = data?.message;
@@ -71,7 +119,7 @@ export const SERVICE: Record<string, string> = {
 export async function upload(file: File): Promise<string> {
   const fd = new FormData();
   fd.append('file', file);
-  const res = await fetch(`${API_URL}/files`, { method: 'POST', headers: { Authorization: `Bearer ${getToken()}` }, body: fd });
+  const res = await authFetch(`${API_URL}/files`, { method: 'POST', body: fd });
   if (!res.ok) throw new ApiError(res.status, 'Upload failed');
   return (await res.json()).url;
 }

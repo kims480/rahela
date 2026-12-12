@@ -78,6 +78,9 @@ describe('password sign-in (e2e)', () => {
     const r = await request(http).post('/api/v1/auth/password/reset').send({ phone: PHONE, code: '123456', newPassword: 'Reset2026x' }).expect(201);
     expect(r.body.token).toBeTruthy();
     await login('gulf.steel', 'Reset2026x').expect(201); // reset also clears the lock
+    // A reset signs out every earlier session; the new one works.
+    await request(http).get('/api/v1/auth/me').set(auth()).expect(401);
+    token = r.body.token;
   });
 
   it('refuses a username someone else has', async () => {

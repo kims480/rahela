@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { api, when } from '../lib/api';
+import { api, signOut, when } from '../lib/api';
+import { MfaSetup } from './Mfa';
 import { useLang } from '../lib/i18n';
 
 /** Profile > Sign-in and security: username, email and password as an alternative to phone codes. */
@@ -21,6 +22,26 @@ export function AccountDialog({ me, onClose, onSaved }: { me: any; onClose: () =
   };
 
   useEffect(() => { ref.current?.showModal(); }, []);
+
+  // Two-step sign-in and signed-in devices.
+  const [mfa, setMfa] = useState<{ enabled: boolean; enabledAt?: string; recoveryLeft: number; required: boolean; staff: boolean } | null>(null);
+  const [mfaMode, setMfaMode] = useState<'idle' | 'setup' | 'off'>('idle');
+  const [offCode, setOffCode] = useState('');
+  const [devices, setDevices] = useState<any[]>([]);
+  const loadSec = () => { api('/auth/mfa').then(setMfa).catch(() => undefined); api('/auth/sessions').then(setDevices).catch(() => undefined); };
+  useEffect(loadSec, []);
+  const turnOff = async () => {
+    setErr(null);
+    try { await api('/auth/mfa/disable', { method: 'POST', body: { code: offCode } }); setMfaMode('idle'); setOffCode(''); loadSec(); } catch (e: any) { setErr(e.message); }
+  };
+  const endDevice = async (id: string) => { await api(`/auth/sessions/${id}`, { method: 'DELETE' }); loadSec(); };
+  const endOthers = async () => { const r = await api('/auth/sessions/others/end', { method: 'POST' }); setOk(t('Signed out of {n} other devices.').replace('{n}', String(r.ended))); loadSec(); };
+  const device = (ua?: string | null) => {
+    const u = ua ?? '';
+    const app = /Dart|okhttp|Rahelah/i.test(u) ? t('Rahelah app') : /Edg\//.test(u) ? 'Edge' : /Chrome\//.test(u) ? 'Chrome' : /Firefox\//.test(u) ? 'Firefox' : /Safari\//.test(u) ? 'Safari' : t('Browser');
+    const os = /Android/.test(u) ? 'Android' : /iPhone|iPad/.test(u) ? 'iOS' : /Windows/.test(u) ? 'Windows' : /Mac OS/.test(u) ? 'macOS' : /Linux/.test(u) ? 'Linux' : '';
+    return os ? `${app} · ${os}` : app;
+  };
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
@@ -64,6 +85,32 @@ export function AccountDialog({ me, onClose, onSaved }: { me: any; onClose: () =
         {me.role === 'SHIPPER' && <label style={{ display: 'flex', gap: 10, alignItems: 'flex-start', fontSize: 13 }}>
           <input type="checkbox" checked={offers} onChange={(e) => toggleOffers(e.target.checked)} style={{ width: 18, height: 18, marginTop: 2 }} />
           <span><b>{t('Offers and news on WhatsApp')}</b><br /><span className="sub">{t('Promo codes and new lanes, a few times a month. Your number is never shared with social networks.')}</span></span></label>}
+        {mfa && (mfa.staff || mfa.enabled) && <div className="field" style={{ gap: 6, paddingTop: 12, borderTop: '1px solid var(--md-outline-variant)' }}>
+          <span className="lbl">{t('Two-step sign-in')}</span>
+          {mfaMode === 'setup' ? <MfaSetup onDone={() => { setMfaMode('idle'); loadSec(); }} onCancel={() => setMfaMode('idle')} />
+            : mfa.enabled ? <>
+              <span className="sub">✓ {t('On since')} {when(mfa.enabledAt)} · {t('{n} recovery codes left').replace('{n}', String(mfa.recoveryLeft))}</span>
+              {!mfa.required && (mfaMode === 'off'
+                ? <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                  <input aria-label={t('Code')} dir="ltr" placeholder={t('Code from the app')} value={offCode} onChange={(e) => setOffCode(e.target.value)} style={{ flex: 1 }} />
+                  <button type="button" className="btn danger" onClick={turnOff}>{t('Turn off')}</button>
+                  <button type="button" className="btn text" onClick={() => setMfaMode('idle')}>{t('Cancel')}</button></div>
+                : <button type="button" className="btn text" style={{ alignSelf: 'flex-start' }} onClick={() => setMfaMode('off')}>{t('Turn off two-step sign-in')}</button>)}
+            </>
+            : <>
+              <span className="sub">{t('Ask for a code from an authenticator app after your password or SMS code.')}</span>
+              <button type="button" className="btn tonal" style={{ alignSelf: 'flex-start' }} onClick={() => setMfaMode('setup')}><span className="ms" aria-hidden="true">shield_lock</span>{t('Turn on')}</button>
+            </>}
+        </div>}
+        {devices.length > 0 && <div className="field" style={{ gap: 6, paddingTop: 12, borderTop: '1px solid var(--md-outline-variant)' }}>
+          <span className="lbl">{t('Signed-in devices')}</span>
+          {devices.map((d) => <div key={d.id} style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 13 }}>
+            <span className="ms" aria-hidden="true" style={{ color: 'var(--md-on-surface-variant)' }}>{/Android|iPhone|Dart/.test(d.device ?? '') ? 'smartphone' : 'computer'}</span>
+            <span style={{ flex: 1, minWidth: 0 }}><b>{device(d.device)}</b>{d.current && <span className="sub"> · {t('this device')}</span>}<br /><span className="sub">{t('Active')} {when(d.lastActiveAt)}</span></span>
+            {!d.current && <button type="button" className="btn text" onClick={() => endDevice(d.id)}>{t('Sign out')}</button>}
+          </div>)}
+          {devices.length > 1 && <button type="button" className="btn text" style={{ alignSelf: 'flex-start' }} onClick={endOthers}>{t('Sign out of all other devices')}</button>}
+        </div>}
         {err && <span className="err">{err}</span>}
         {ok && <span className="sub" style={{ color: 'var(--md-primary)', fontWeight: 600 }}>✓ {ok}</span>}
         <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>

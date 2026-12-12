@@ -6,6 +6,8 @@ import { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { AppModule } from './app.module';
 import { uploadDir } from './files/files.controller';
+import { serveUploads } from './common/file-links';
+import { PrismaErrors } from './common/prisma-errors';
 
 // Tracking log and API call ids are BIGINT; send them as strings in JSON.
 (BigInt.prototype as any).toJSON = function () { return this.toString(); };
@@ -14,8 +16,9 @@ export async function createApp() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, { logger: ['error', 'warn', 'log'] });
   app.setGlobalPrefix('api/v1');
   app.enableCors({ origin: process.env.CORS_ORIGIN?.split(',') ?? true });
+  app.useGlobalFilters(new PrismaErrors());
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }));
-  app.useStaticAssets(uploadDir(), { prefix: '/uploads' });
+  app.use('/uploads', serveUploads(uploadDir())); // signed, expiring links only (see common/file-links.ts)
   app.set('trust proxy', 1); // behind Caddy: real client IP for API-key allow-lists and audit
   docs(app);
   return app;
