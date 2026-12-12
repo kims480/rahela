@@ -2,7 +2,7 @@
 # Hot standby: on first start, copy the primary with pg_basebackup (-R writes the
 # standby settings), then follow it by streaming replication. Read-only until promoted:
 #   (standby settings must be >= the primary's: max_connections, max_wal_senders, ...)
-#   docker compose -p rahela -f docker-compose.prod.yml exec db-replica su postgres -c "pg_ctl promote"
+#   docker compose -p rahela -f docker-compose.prod.yml exec -T db-replica psql -U wasl -d wasl -c "select pg_promote()"
 set -euo pipefail
 export PGDATA=/var/lib/postgresql/data
 if [ ! -s "$PGDATA/PG_VERSION" ]; then
