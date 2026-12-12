@@ -19,10 +19,11 @@ on:
     branches: [main]
   workflow_dispatch:
     inputs:
-      reset_demo_data:
-        description: "Wipe the database and reload the demo data"
-        type: boolean
-        default: false
+      demo_data:
+        description: "Sample (demo) data in the live database: keep it, check what would be removed, or remove it"
+        type: choice
+        options: [keep, check, remove]
+        default: keep
 
 concurrency:
   group: deploy-vps
@@ -96,9 +97,9 @@ jobs:
       - name: Build and start containers
         if: steps.cfg.outputs.ready == 'true'
         env:
-          RESET: ${{ inputs.reset_demo_data && '1' || '0' }}
+          DEMO_DATA: ${{ inputs.demo_data || 'keep' }}
         run: |
-          ssh -i ~/.ssh/id_deploy "$TARGET" "DOMAIN=$DOMAIN RESET=$RESET bash -s" <<'REMOTE'
+          ssh -i ~/.ssh/id_deploy "$TARGET" "DOMAIN=$DOMAIN DEMO_DATA=$DEMO_DATA bash -s" <<'REMOTE'
           set -euo pipefail
           cd /opt/rahela/deploy
           # Docker (Hostinger's Ubuntu + Docker template already has it)
@@ -127,11 +128,16 @@ jobs:
           [ -d /opt/proxy/sites ] || { echo "::error::Shared proxy /opt/proxy is missing on the VPS"; exit 1; }
           sed "s/{\$DOMAIN}/$DOMAIN/" rahela.caddy > /opt/proxy/sites/rahela.caddy
           docker exec proxy-caddy-1 caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile </dev/null
-          # Load demo data on the first deploy, or when asked
-          if [ ! -f .seeded ] || [ "$RESET" = "1" ]; then
-            for i in $(seq 1 30); do $C exec -T api npx prisma migrate status </dev/null >/dev/null 2>&1 && break; sleep 4; done
-            $C exec -T api npx prisma db seed </dev/null && touch .seeded
-          fi
+          # Live data only: no sample data is ever loaded here. The seed only creates the first admin on an empty
+          # database (BOOTSTRAP_ADMIN_* in deploy/.env) and never deletes anything.
+          for i in $(seq 1 30); do $C exec -T api npx prisma migrate status </dev/null >/dev/null 2>&1 && break; sleep 4; done
+          $C exec -T api npx prisma db seed </dev/null || echo "::warning::Bootstrap seed failed"
+          # Removing the old demo rows is a one-off, run by hand from the Actions tab (check first, then remove).
+          case "$DEMO_DATA" in
+            check)  $C exec -T api npx ts-node prisma/purge-demo.ts </dev/null ;;
+            remove) $C exec -T db pg_dump -U wasl -d wasl -Fc </dev/null > "/opt/rahela/backup-before-demo-purge-$(date +%Y%m%d-%H%M%S).dump"
+                    $C exec -T api npx ts-node prisma/purge-demo.ts --apply </dev/null ;;
+          esac
           docker image prune -f >/dev/null
           $C ps
           # Replication status (standby should show as streaming within a minute or two)

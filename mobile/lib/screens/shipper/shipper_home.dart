@@ -115,7 +115,6 @@ class _TodayState extends State<_Today> {
             name: session.name,
             role: session.companyName.isEmpty ? t('Shipper') : session.companyName,
             roleIcon: Icons.apartment_rounded,
-            demo: session.isDemo,
             bell: const NotificationBell(),
             kpis: [
               Kpi(Icons.local_shipping_outlined, '${moving.length}', t('On the road'), onTap: moving.isEmpty ? null : () => go(moving.first)),

@@ -63,5 +63,5 @@ jobs:
           TAG="mobile-v$VERSION"
           gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --target "$GITHUB_SHA" \
             --title "Rahela mobile $VERSION" \
-            --notes "Android APK for shippers and drivers. Connects to $API_URL. Demo OTP 123456."
+            --notes "Android APK for shippers and drivers. Connects to $API_URL (live data)."
           gh release upload "$TAG" "Rahela-$VERSION.apk" --clobber

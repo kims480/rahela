@@ -92,6 +92,10 @@ class Shipment {
   Quote? get acceptedQuote => quotes.where((q) => q.status == 'ACCEPTED').firstOrNull ?? quotes.firstOrNull;
   List<ShipmentEvent> get events => ((raw['events'] ?? []) as List).map((e) => ShipmentEvent(e)).toList();
   double? get invoiceTotal => raw['invoice'] == null ? null : _d(raw['invoice']['total']);
+  double? get pickupLat => (raw['pickupLat'] as num?)?.toDouble();
+  double? get pickupLng => (raw['pickupLng'] as num?)?.toDouble();
+  double? get dropLat => (raw['dropLat'] as num?)?.toDouble();
+  double? get dropLng => (raw['dropLng'] as num?)?.toDouble();
   double? get lastLat => (raw['lastLat'] as num?)?.toDouble();
   double? get lastLng => (raw['lastLng'] as num?)?.toDouble();
   DateTime? get lastLocationAt => _dt(raw['lastLocationAt']);

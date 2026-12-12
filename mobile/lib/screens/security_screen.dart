@@ -86,9 +86,7 @@ class _SecurityScreenState extends State<SecurityScreen> {
         _field(t(_hasPw ? 'New password' : 'Choose a password'), _next, secret: true, fill: const [AutofillHints.newPassword]),
         Text(t('At least 8 characters, with a letter and a number.'), style: TextStyle(color: W.muted, fontSize: 12.5)),
         const SizedBox(height: 22),
-        FilledButton(onPressed: _busy || _s.isDemo ? null : _save, child: Text(t('Save'))),
-        if (_s.isDemo) Padding(padding: const EdgeInsets.only(top: 8),
-            child: Text(t('Not available in the demo.'), textAlign: TextAlign.center, style: TextStyle(color: W.muted))),
+        FilledButton(onPressed: _busy ? null : _save, child: Text(t('Save'))),
       ]),
     );
   }

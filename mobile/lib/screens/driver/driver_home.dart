@@ -95,7 +95,6 @@ class _DriverHomeState extends State<DriverHome> {
                 name: session.name,
                 role: session.companyName.isEmpty ? t('Driver') : session.companyName,
                 roleIcon: Icons.badge_outlined,
-                demo: session.isDemo,
                 bell: NotificationBell(key: ValueKey('bell$_v')),
                 actions: [
                   InkWell(

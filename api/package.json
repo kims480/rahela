@@ -9,7 +9,9 @@
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
     "db:seed": "ts-node prisma/seed.ts",
-    "test:e2e": "jest --config test/jest-e2e.json --runInBand --forceExit"
+    "test:e2e": "jest --config test/jest-e2e.json --runInBand --forceExit",
+    "seed:demo": "ts-node prisma/demo-seed.ts",
+    "purge:demo": "ts-node prisma/purge-demo.ts"
   },
   "prisma": {
     "seed": "ts-node prisma/seed.ts"

@@ -66,7 +66,7 @@ class _ShipmentScreenState extends State<ShipmentScreen> {
                   Row2(icon: Icons.receipt_long_outlined, title: t('Invoice'), sentence: '${s.invoice?['number'] ?? ''}',
                       trailing: omr(s.invoiceTotal!)),
               ]),
-              if (!context.read<Session>().isDemo && s.status != 'CANCELLED') ...[
+              if (s.status != 'CANCELLED') ...[
                 SectionTitle(t('Transport document')),
                 TransportDocSection(key: ValueKey('doc$_v'), shipmentId: s.id, canEdit: true),
               ],
@@ -95,7 +95,7 @@ class _ShipmentScreenState extends State<ShipmentScreen> {
     final at = order.indexOf(s.status);
     final current = s.status == 'DELIVERED' ? steps.length : steps.lastIndexWhere((st) => order.indexOf(st) <= at);
     final km = s.distanceKm;
-    final eta = s.status == 'DELIVERED' ? null : DateTime.now().add(Duration(minutes: (((km ?? 100) * (1 - journeyFraction(s))) / 65 * 60).round() + 10));
+    final eta = estimatedArrival(s);
     final top = MediaQuery.paddingOf(context).top;
     return Scaffold(
       body: RefreshIndicator(
@@ -154,7 +154,7 @@ class _ShipmentScreenState extends State<ShipmentScreen> {
                   (Icons.inventory_2_outlined, t('Cargo'), t(s.cargoLabel)),
                   (Icons.scale_outlined, t('Weight'), tons(s.weightT)),
                   (Icons.route_outlined, t('Distance'), km == null ? '—' : kms(km)),
-                  (Icons.schedule_rounded, eta == null ? t('Delivered') : t('ETA'), eta == null ? whenLabel(ev['DELIVERED']?.at) : hm(eta)),
+                  (Icons.schedule_rounded, s.status == 'DELIVERED' ? t('Delivered') : t('ETA'), s.status == 'DELIVERED' ? whenLabel(ev['DELIVERED']?.at) : eta == null ? '—' : hm(eta)),
                 ]),
               ),
               const SizedBox(height: 12),
@@ -201,10 +201,8 @@ class _ShipmentScreenState extends State<ShipmentScreen> {
                 if (s.invoiceTotal != null)
                   Row2(icon: Icons.receipt_long_outlined, title: t('Invoice'), sentence: '${s.invoice?['number'] ?? ''}', trailing: omr(s.invoiceTotal!)),
               ]),
-              if (!context.read<Session>().isDemo) ...[
-                SectionTitle(t('Transport document')),
-                TransportDocSection(key: ValueKey('doc$_v'), shipmentId: s.id, canEdit: true),
-              ],
+              SectionTitle(t('Transport document')),
+              TransportDocSection(key: ValueKey('doc$_v'), shipmentId: s.id, canEdit: true),
               if (canCancel)
                 Padding(padding: const EdgeInsets.only(top: 14), child: Center(child: TextButton(
                   onPressed: _busy ? null : () => _confirmCancel(s.id),

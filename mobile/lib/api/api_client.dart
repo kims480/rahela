@@ -11,7 +11,7 @@ import 'models.dart';
 ///   flutter run --dart-define=API_URL=https://api.example.om/api/v1
 /// Android emulator reaches the host machine on 10.0.2.2.
 /// Set at build time: --build-name is mirrored here with --dart-define=APP_VERSION.
-const appVersion = String.fromEnvironment('APP_VERSION', defaultValue: '1.7.0');
+const appVersion = String.fromEnvironment('APP_VERSION', defaultValue: '1.10.0');
 const apiUrl = String.fromEnvironment('API_URL', defaultValue: 'http://10.0.2.2:3000/api/v1');
 
 class ApiException implements Exception {
@@ -44,8 +44,7 @@ class Api {
       : _http = c,
         _real = c;
 
-  /// Offline demo mode: requests are answered inside the app.
-  bool get isDemo => _http != _real;
+  /// Swap the HTTP client (tests only); null restores the real one.
   void useClient(http.Client? c) => _http = c ?? _real;
 
   Map<String, String> get _headers => {
@@ -60,7 +59,7 @@ class Api {
   Future<bool> refresh() async {
     if (_refreshing != null) return _refreshing!.future;
     final rt = refreshToken;
-    if (rt == null || isDemo) return false;
+    if (rt == null) return false;
     final c = _refreshing = Completer<bool>();
     try {
       final req = http.Request('POST', Uri.parse('$apiUrl/auth/refresh'))

@@ -80,6 +80,11 @@ services:
       PAYMENT_PROVIDER: ${PAYMENT_PROVIDER:-demo}
       CORS_ORIGIN: https://${DOMAIN}
       UPLOAD_DIR: /data/uploads
+      # First admin on an empty database (used once by "prisma db seed"; see api/prisma/seed.ts)
+      BOOTSTRAP_ADMIN_PHONE: ${BOOTSTRAP_ADMIN_PHONE:-}
+      BOOTSTRAP_ADMIN_NAME: ${BOOTSTRAP_ADMIN_NAME:-}
+      BOOTSTRAP_ADMIN_USERNAME: ${BOOTSTRAP_ADMIN_USERNAME:-}
+      BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:-}
       # SMS / WhatsApp (see README "Notifications"). Unset = log only. Can also be set in Ops > Settings.
       MESSAGING_PROVIDER: ${MESSAGING_PROVIDER:-log}
       MESSAGING_CHANNELS: ${MESSAGING_CHANNELS:-whatsapp,sms}

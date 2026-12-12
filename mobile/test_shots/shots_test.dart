@@ -1,6 +1,6 @@
 // Screenshot harness for design reviews (not part of CI):
 //   flutter test test_shots/shots_test.dart --dart-define=OUT=/tmp/shots
-// Renders the offline demo for each role, in light/dark and en/ar, at phone size.
+// Renders the in-memory test backend for each role, in light/dark and en/ar, at phone size.
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -15,6 +15,8 @@ import 'package:wasl_mobile/i18n.dart';
 import 'package:wasl_mobile/main.dart';
 import 'package:wasl_mobile/session.dart';
 import 'package:wasl_mobile/theme.dart';
+
+import '../test/fake_backend.dart';
 
 const out = String.fromEnvironment('OUT', defaultValue: '/tmp/shots');
 const only = String.fromEnvironment('ONLY');
@@ -58,13 +60,18 @@ Future<void> boot(WidgetTester tester, String role, {bool dark = false, String l
   tester.view.physicalSize = const Size(824, 1830);
   tester.view.devicePixelRatio = 2;
   // ignore: invalid_use_of_visible_for_testing_member
-  SharedPreferences.setMockInitialValues({if (role.isNotEmpty) 'demoRole': role, 'themeMode': dark ? 'dark' : 'light'});
+  SharedPreferences.setMockInitialValues({'themeMode': dark ? 'dark' : 'light'});
   L.set(lang);
   themeMode.value = dark ? ThemeMode.dark : ThemeMode.light;
   late Session session;
   await tester.runAsync(() async {
     session = Session(Api());
     await session.restore();
+    if (role.isNotEmpty) {
+      final fake = DemoBackend(role);
+      // ignore: invalid_use_of_visible_for_testing_member
+      session.useFakeBackend(fake.client, fake.user);
+    }
   });
   await tester.pumpWidget(RepaintBoundary(key: _key, child: ChangeNotifierProvider.value(value: session, child: const WaslApp())));
   await tester.runAsync(() async {
