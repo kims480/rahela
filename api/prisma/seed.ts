@@ -31,7 +31,7 @@ async function main() {
     const passwordHash = await hashPassword(password);
     await prisma.credential.upsert({ where: { userId: user.id }, update: { passwordHash, failed: 0, lockedUntil: null }, create: { userId: user.id, passwordHash } });
   }
-  console.log(`Bootstrap: admin ${phone}${username ? ` (${username})` : ''} is ready${password ? ' with a password' : ''}.`);
+  console.log(`Bootstrap: first admin account is ready${password ? ' with a password' : ''}.`);
 }
 
 main().catch((e) => { console.error(e); process.exit(1); }).finally(() => prisma.$disconnect());
