@@ -67,7 +67,7 @@ class _SecurityScreenState extends State<SecurityScreen> {
     final pwAt = DateTime.tryParse('${_s.user?['passwordUpdatedAt'] ?? ''}')?.toLocal();
     return Scaffold(
       backgroundColor: W.bg,
-      appBar: AppBar(backgroundColor: W.bg, elevation: 0, scrolledUnderElevation: 0),
+      appBar: AppBar(),
       body: ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 28), children: [
         CalmHeader(overline: '${_s.user?['phone'] ?? ''}', title: t('Sign-in and security')),
         Padding(padding: const EdgeInsets.fromLTRB(4, 4, 4, 16),

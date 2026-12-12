@@ -7,6 +7,7 @@ import '../../session.dart';
 import '../../theme.dart';
 import '../../widgets/calm.dart';
 import '../../widgets/common.dart';
+import '../../widgets/dash.dart';
 import '../security_screen.dart';
 
 /// Account tab shared by every role: sign-in, language, theme, feedback, sign out.
@@ -80,7 +81,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(backgroundColor: W.bg, surfaceTintColor: W.bg, title: Text(t('Feedback and problems'))),
+        appBar: AppBar(title: Text(t('Feedback and problems'))),
         body: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 24), children: [
           SegmentedButton<String>(
             segments: [
@@ -103,33 +104,48 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
 }
 
 /// Bottom-navigation shell used by the carrier, dispatcher and admin apps.
+/// The first tab is the dashboard; it shows edge to edge under the green hero.
 class RoleShell extends StatefulWidget {
   final List<(IconData, IconData, String, Widget Function(Key))> tabs;
-  const RoleShell({super.key, required this.tabs});
+  /// Optional centre "+" in the bottom bar.
+  final void Function(BuildContext context)? onCenter;
+  final String centerLabel;
+  const RoleShell({super.key, required this.tabs, this.onCenter, this.centerLabel = ''});
   @override
   State<RoleShell> createState() => _RoleShellState();
+}
+
+/// Lets a tab switch to another tab (a dashboard tile opening the dispatch board).
+class ShellScope extends InheritedWidget {
+  final void Function(int index) go;
+  const ShellScope({super.key, required this.go, required super.child});
+  static void goTo(BuildContext context, int index) => context.getInheritedWidgetOfExactType<ShellScope>()?.go(index);
+  @override
+  bool updateShouldNotify(ShellScope old) => false;
 }
 
 class _RoleShellState extends State<RoleShell> {
   int _tab = 0;
   final _v = <int, int>{};
+  void _go(int i) => setState(() { _v[i] = (_v[i] ?? 0) + 1; _tab = i; });
   @override
-  Widget build(BuildContext context) => Scaffold(
-        body: SafeArea(bottom: false, child: IndexedStack(index: _tab, children: [
-          for (var i = 0; i < widget.tabs.length; i++) widget.tabs[i].$4(ValueKey('tab$i-${_v[i] ?? 0}')),
-        ])),
-        bottomNavigationBar: NavigationBar(
-          selectedIndex: _tab,
-          height: 68,
-          backgroundColor: W.card,
-          surfaceTintColor: W.card,
-          indicatorColor: W.navySoft,
-          labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-          // Re-tapping a tab (or switching to it) reloads it.
-          onDestinationSelected: (i) => setState(() { _v[i] = (_v[i] ?? 0) + 1; _tab = i; }),
-          destinations: [
-            for (final x in widget.tabs) NavigationDestination(icon: Icon(x.$1), selectedIcon: Icon(x.$2, color: W.navy), label: t(x.$3)),
-          ],
+  Widget build(BuildContext context) => ShellScope(
+        go: _go,
+        child: Scaffold(
+          body: IndexedStack(index: _tab, children: [
+            for (var i = 0; i < widget.tabs.length; i++)
+              i == 0
+                  ? widget.tabs[i].$4(ValueKey('tab$i-${_v[i] ?? 0}'))
+                  : SafeArea(bottom: false, child: widget.tabs[i].$4(ValueKey('tab$i-${_v[i] ?? 0}'))),
+          ]),
+          bottomNavigationBar: DashNavBar(
+            index: _tab,
+            // Re-tapping a tab (or switching to it) reloads it.
+            onTap: _go,
+            onCenter: widget.onCenter == null ? null : () => widget.onCenter!(context),
+            centerTooltip: widget.centerLabel,
+            tabs: [for (final x in widget.tabs) DashTab(x.$1, x.$2, t(x.$3))],
+          ),
         ),
       );
 }
@@ -174,7 +190,7 @@ class Stat extends StatelessWidget {
         borderRadius: BorderRadius.circular(18),
         child: Container(
           padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-          decoration: BoxDecoration(color: W.card, borderRadius: BorderRadius.circular(18)),
+          decoration: cardDecoration(),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(label, style: TextStyle(fontSize: 13, color: W.muted)),
             const SizedBox(height: 4),

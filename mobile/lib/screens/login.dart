@@ -7,6 +7,7 @@ import '../session.dart';
 import '../theme.dart';
 import '../widgets/calm.dart';
 import '../widgets/common.dart';
+import '../widgets/dash.dart';
 import 'signup.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -83,6 +84,10 @@ class _LoginScreenState extends State<LoginScreen> {
                 sentence: t('Book trucks, approve quotes, track loads, pay invoices'), onTap: () => Navigator.pop(c, 'SHIPPER')),
             Row2(icon: Icons.local_shipping_outlined, iconColor: W.navy, title: t('A driver'),
                 sentence: t('Take offers and run a job from pickup to signature'), onTap: () => Navigator.pop(c, 'DRIVER')),
+            Row2(icon: Icons.warehouse_outlined, iconColor: W.navy, title: t('A carrier company'),
+                sentence: t('Fleet, drivers, compliance documents and payouts'), onTap: () => Navigator.pop(c, 'CARRIER_ADMIN')),
+            Row2(icon: Icons.insights_outlined, iconColor: W.navy, title: t('Rahelah operations'),
+                sentence: t('Dashboard, dispatch board, approvals and MTCIT compliance'), onTap: () => Navigator.pop(c, 'ADMIN')),
           ]),
         ]),
       )),
@@ -125,8 +130,7 @@ class _LoginScreenState extends State<LoginScreen> {
   Widget build(BuildContext context) {
     final session = context.read<Session>();
     return Scaffold(
-      backgroundColor: W.dark ? const Color(0xFF0D3D27) : const Color(0xFF176B43),
-      body: SafeArea(
+      body: HeroBackground(child: SafeArea(
         child: ListView(padding: const EdgeInsets.all(24), children: [
           Row(children: [
             const Spacer(),
@@ -242,7 +246,7 @@ class _LoginScreenState extends State<LoginScreen> {
               child: const Text('Change number', style: TextStyle(color: Color(0xFFB7D3C3))),
             ),
         ]),
-      ),
+      )),
     );
   }
 }
