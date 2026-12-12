@@ -6,6 +6,7 @@
      BOOTSTRAP_ADMIN_NAME      shown in the console (default "Platform admin")
      BOOTSTRAP_ADMIN_USERNAME  optional, for password sign-in
      BOOTSTRAP_ADMIN_PASSWORD  optional, at least 8 characters with a letter and a digit
+     ENSURE_ADMIN_PHONE        one-off: make this number an admin even if admins already exist
 
    Sample data for local development lives in demo-seed.ts (npm run seed:demo). */
 import { PrismaClient } from '@prisma/client';
@@ -15,6 +16,14 @@ const prisma = new PrismaClient();
 
 async function main() {
   const admins = await prisma.user.count({ where: { role: 'ADMIN', active: true } });
+  // ENSURE_ADMIN_PHONE (Deploy workflow input "admin_phone"): make this number an active admin even when others exist.
+  const ensure = asOmanPhone(process.env.ENSURE_ADMIN_PHONE ?? '');
+  if (ensure) {
+    const u = await prisma.user.findUnique({ where: { phone: ensure } });
+    if (u) await prisma.user.update({ where: { id: u.id }, data: { role: 'ADMIN', active: true } });
+    else await prisma.user.create({ data: { phone: ensure, name: process.env.BOOTSTRAP_ADMIN_NAME?.trim() || 'Platform admin', role: 'ADMIN' } });
+    return console.log(`Bootstrap: requested admin account ${u ? 'promoted' : 'created'}.`);
+  }
   if (admins > 0) return console.log(`Bootstrap: ${admins} active admin account(s) already exist, nothing to do.`);
   const phone = asOmanPhone(process.env.BOOTSTRAP_ADMIN_PHONE ?? '');
   if (!phone) return console.log('Bootstrap: no admin yet. Set BOOTSTRAP_ADMIN_PHONE (and optionally BOOTSTRAP_ADMIN_USERNAME/PASSWORD) and run it again.');
