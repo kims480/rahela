@@ -159,7 +159,8 @@ describe('security (e2e)', () => {
   describe('ownership and roles', () => {
     it('every ops and admin route refuses a shipper', async () => {
       const r = await signIn(SHIPPER);
-      const stack = app.getHttpAdapter().getInstance()._router.stack as any[];
+      const ex = app.getHttpAdapter().getInstance();
+      const stack = (ex.router ?? ex._router).stack as any[]; // Express 5: app.router
       const routes = stack.filter((l) => l.route).flatMap((l) => Object.keys(l.route.methods).map((m) => [m, l.route.path as string]))
         .filter(([, p]) => /^\/api\/v1\/(ops|admin)\//.test(p));
       expect(routes.length).toBeGreaterThan(50);
