@@ -19,15 +19,15 @@ type Group = { id: string; label?: string; items: NavItem[]; admin?: boolean; fo
 
 /** Navigation per portal. Main items first, then folded groups so the rail stays short. */
 export const NAV: Record<Area, Group[]> = {
-  app: [{ id: 'main', items: [['/app', 'Overview', 'space_dashboard'], ['/app/new', 'New request', 'add_road'], ['/app/shipments', 'Shipments', 'local_shipping', 'waiting'], ['/app/invoices', 'Invoices', 'receipt_long']] }],
-  carrier: [{ id: 'main', items: [['/carrier', 'Overview', 'space_dashboard'], ['/carrier/jobs', 'Jobs', 'work', 'offers'], ['/carrier/fleet', 'Fleet', 'airport_shuttle'], ['/carrier/drivers', 'Drivers', 'badge'], ['/carrier/documents', 'Documents', 'description'], ['/carrier/payouts', 'Payouts', 'payments']] }],
+  app: [{ id: 'main', items: [['/app', 'Overview', 'insights'], ['/app/new', 'New request', 'add_road'], ['/app/shipments', 'Shipments', 'local_shipping', 'waiting'], ['/app/invoices', 'Invoices', 'receipt_long']] }],
+  carrier: [{ id: 'main', items: [['/carrier', 'Overview', 'insights'], ['/carrier/jobs', 'Jobs', 'work', 'offers'], ['/carrier/fleet', 'Fleet', 'airport_shuttle'], ['/carrier/drivers', 'Drivers', 'badge'], ['/carrier/documents', 'Documents', 'description'], ['/carrier/payouts', 'Payouts', 'payments']] }],
   ops: [
     { id: 'main', items: [
-      ['/ops', 'Overview', 'space_dashboard'], ['/ops/dispatch', 'Dispatch', 'view_kanban', 'toAssign'], ['/ops/requests', 'Requests', 'request_quote', 'needsQuote'],
-      ['/ops/orders', 'Orders', 'inventory_2'], ['/ops/carriers', 'Carriers', 'local_shipping'], ['/ops/fleet', 'Fleet', 'airport_shuttle'],
-      ['/ops/finance', 'Finance', 'account_balance_wallet'], ['/ops/files', 'Documents', 'description'],
-      ['/ops/mtcit/registrations', 'MTCIT', 'verified', undefined, true], ['/ops/mtcit', 'Compliance', 'shield', undefined, true],
-      ['/ops/reports', 'Reports', 'bar_chart'], ['/ops/settings', 'Settings', 'settings', undefined, true],
+      ['/ops', 'Overview', 'insights'], ['/ops/dispatch', 'Dispatch', 'dashboard', 'toAssign'], ['/ops/requests', 'Requests', 'request_quote', 'needsQuote'],
+      ['/ops/orders', 'Orders', 'list_alt'], ['/ops/carriers', 'Carriers', 'local_shipping'], ['/ops/fleet', 'Fleet', 'airport_shuttle'],
+      ['/ops/finance', 'Finance', 'account_balance_wallet'], ['/ops/files', 'Documents', 'folder_open'],
+      ['/ops/mtcit/registrations', 'MTCIT', 'verified', undefined, true], ['/ops/mtcit', 'Compliance', 'gavel', undefined, true],
+      ['/ops/reports', 'Reports', 'monitoring'], ['/ops/settings', 'Settings', 'settings', undefined, true],
     ] },
     { id: 'work', label: 'Workspace', fold: true, items: [
       ['/ops/live', 'Live map', 'route'], ['/ops/shippers', 'Shippers', 'apartment'], ['/ops/feedback', 'Feedback', 'feedback'], ['/ops/staff', 'Staff & audit', 'manage_accounts'],
@@ -109,7 +109,7 @@ export default function Shell({ area, title, sub, actions, children }: { area: A
     const on = href === best; const n = badge ? counts[badge] : 0;
     return (
       <Link key={href} href={href} className={`nav ${on ? 'on' : ''}`} aria-current={on ? 'page' : undefined} title={t(label)}>
-        <Icon n={icon} fill={on} /><span className="lbl-t">{t(label)}</span>
+        <span className="nav-ic"><Icon n={icon} fill={on} /></span><span className="lbl-t">{t(label)}</span>
         {n > 0 && <span className="nbadge">{n}</span>}
       </Link>
     );

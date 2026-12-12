@@ -1276,3 +1276,19 @@ td { height: 46px; padding: 6px 10px; font-size: 12.5px; }
   .board .dpanel { position: static; max-height: none; }
 }
 @media (max-width: 1100px) { .board .dpanel { position: static; max-height: none; } }
+/* ---- Sidebar icons: classic outlined glyphs in a rounded indicator (user preference, 12 Dec) ---- */
+.side a.nav { height: 42px; padding: 0 8px; gap: 10px; }
+.nav-ic { width: 40px; height: 30px; border-radius: 15px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; transition: background .15s; }
+.side a.nav .nav-ic .ms { font-size: 21px; font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24; }
+.side a.nav:hover .nav-ic { background: rgba(255,255,255,.1); }
+.side a.nav:hover { background: transparent; }
+.side a.nav.on { background: rgba(255,255,255,.12); box-shadow: none; }
+.side a.nav.on .nav-ic { background: #d6f5e1; color: #0b3d24; }
+.side a.nav.on .nav-ic .ms { font-variation-settings: 'FILL' 1, 'wght' 500, 'GRAD' 0, 'opsz' 24; }
+[data-theme="dark"] .side a.nav.on .nav-ic { background: #93d5aa; color: #003920; }
+@media (max-width: 1180px) and (min-width: 841px) {
+  .side a.nav { height: auto; padding: 4px 0 6px; gap: 3px; background: transparent !important; }
+  .side a.nav .nav-ic { width: 52px; height: 30px; }
+  .side a.nav.on .lbl-t { color: #fff; }
+}
+@media (max-width: 1180px) and (min-width: 841px) { .side .brand > span { display: none; } }
