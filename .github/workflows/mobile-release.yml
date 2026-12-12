@@ -52,7 +52,7 @@ jobs:
             --dart-define=API_URL="$API_URL"
           cp build/app/outputs/flutter-apk/app-release.apk "../Rahela-$VERSION.apk"
           keytool -printcert -jarfile "../Rahela-$VERSION.apk" | grep -i sha256 || true
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: Rahela-${{ env.VERSION }}-apk
           path: Rahela-${{ env.VERSION }}.apk
