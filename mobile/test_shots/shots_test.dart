@@ -143,6 +143,11 @@ final flows = <String, (String role, Flow flow)>{
     await shot(tester, '$tag-driver-home');
     await tap(tester, find.text('Barka → Sohar').first);
     await shot(tester, '$tag-driver-job');
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -500));
+    await settle(tester);
+    await shot(tester, '$tag-driver-job2');
+    await tap(tester, find.text(lx('Report a problem', 'الإبلاغ عن مشكلة', 'مسئلہ رپورٹ کریں')).first);
+    await shot(tester, '$tag-driver-report');
   }),
 };
 

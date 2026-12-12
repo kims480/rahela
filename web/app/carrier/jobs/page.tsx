@@ -29,7 +29,14 @@ function JobCard({ s, tab, drivers, vehicles, onDone }: { s: any; tab: string; d
   const [d, setD] = useState(drivers[0]?.id ?? '');
   const [v, setV] = useState(vehicles[0]?.id ?? '');
   const [err, setErr] = useState<string | null>(null);
-  useEffect(() => { if (!d && drivers[0]) setD(drivers[0].id); if (!v && vehicles[0]) setV(vehicles[0].id); }, [drivers, vehicles, d, v]);
+  const [el, setEl] = useState<any>(null);
+  useEffect(() => { if (tab === 'offers') api(`/carrier/jobs/${s.id}/eligibility`).then(setEl).catch(() => undefined); }, [s.id, tab]);
+  const ok = (list: any[] | undefined, id: string) => !list || list.find((x) => x.id === id)?.eligible !== false;
+  const why = (list: any[] | undefined, id: string) => list?.find((x) => x.id === id)?.blocks?.map((b: string) => b.split(': ').slice(1).join(': ')).join(', ');
+  useEffect(() => {
+    if (!d || !ok(el?.drivers, d)) setD(drivers.find((x) => ok(el?.drivers, x.id))?.id ?? '');
+    if (!v || !ok(el?.vehicles, v)) setV(vehicles.find((x) => ok(el?.vehicles, x.id))?.id ?? '');
+  }, [drivers, vehicles, el]); // eslint-disable-line react-hooks/exhaustive-deps
   const q = s.quotes?.[0];
   return (
     <div className="card scard">
@@ -44,11 +51,13 @@ function JobCard({ s, tab, drivers, vehicles, onDone }: { s: any; tab: string; d
       {tab === 'offers' && (<>
         {vehicles.length === 0 ? <span className="err">{t('No active {truck} in your fleet.', { truck: t(TRUCK[s.truckType]) })}</span> : (
           <div className="grid2" style={{ gap: 8 }}>
-            <select aria-label={t('Driver')} value={d} onChange={(e) => setD(e.target.value)}>{drivers.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
-            <select aria-label={t('Truck')} value={v} onChange={(e) => setV(e.target.value)}>{vehicles.map((x) => <option key={x.id} value={x.id}>{x.plate}</option>)}</select>
+            <select aria-label={t('Driver')} value={d} onChange={(e) => setD(e.target.value)}>{drivers.map((x) => <option key={x.id} value={x.id} disabled={!ok(el?.drivers, x.id)}>{x.name}{ok(el?.drivers, x.id) ? '' : ` · ${t('blocked')}: ${why(el?.drivers, x.id)}`}</option>)}</select>
+            <select aria-label={t('Truck')} value={v} onChange={(e) => setV(e.target.value)}>{vehicles.map((x) => <option key={x.id} value={x.id} disabled={!ok(el?.vehicles, x.id)}>{x.plate}{ok(el?.vehicles, x.id) ? '' : ` · ${t('blocked')}: ${why(el?.vehicles, x.id)}`}</option>)}</select>
           </div>)}
+        {el && !el.carrier.eligible && <span className="errline">{el.carrier.blocks.join(' · ')}</span>}
+        {el && (el.vehicles.some((x: any) => !x.eligible && x.truckType === s.truckType) || el.drivers.some((x: any) => !x.eligible)) && <span className="sub">{t('Expired registration, insurance, licence or operating card blocks only that truck or driver. Upload the renewal under Documents.')}</span>}
         {err && <span className="err">{t(err)}</span>}
-        <button className="btn amber" disabled={!d || !v} onClick={() => api(`/carrier/jobs/${s.id}/assign`, { method: 'POST', body: { driverId: d, vehicleId: v } }).then(onDone).catch((e) => setErr(e.message))}>{t('Assign driver')}</button>
+        <button className="btn amber" disabled={!d || !v || (el && !el.carrier.eligible)} onClick={() => api(`/carrier/jobs/${s.id}/assign`, { method: 'POST', body: { driverId: d, vehicleId: v } }).then(onDone).catch((e) => setErr(e.message))}>{t('Assign driver')}</button>
       </>)}
     </div>
   );

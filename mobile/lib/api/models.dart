@@ -8,13 +8,47 @@ const statusLabels = {
   'QUOTED': 'Quote ready',
   'BOOKED': 'Booked',
   'ASSIGNED': 'Truck confirmed',
+  'EN_ROUTE': 'On the way to pickup',
   'AT_PICKUP': 'At pickup',
   'LOADED': 'Loaded',
   'IN_TRANSIT': 'In transit',
   'AT_DROPOFF': 'At drop-off',
   'DELIVERED': 'Delivered',
   'CANCELLED': 'Cancelled',
+  'NO_CARRIER': 'No carrier found',
+  'EXPIRED': 'Expired',
+  'DISPUTED': 'Disputed',
 };
+
+/// Problem types a driver or shipper can report (matches the API's IncidentType).
+const incidentLabels = {
+  'BREAKDOWN': 'Breakdown',
+  'ACCIDENT': 'Accident',
+  'DELAY': 'Delay',
+  'DAMAGE': 'Damaged goods',
+  'SHORTAGE': 'Missing items',
+  'REFUSED': 'Refused at delivery',
+  'OTHER': 'Something else',
+};
+const incidentStatusLabels = {'OPEN': 'Open', 'IN_REVIEW': 'In review', 'RESOLVED': 'Resolved', 'REJECTED': 'Closed'};
+
+class Incident {
+  final String id, ref, type, status, description;
+  final bool dispute;
+  final String? resolution;
+  final DateTime? createdAt;
+  Incident(Map<String, dynamic> j)
+      : id = j['id'] ?? '',
+        ref = j['ref'] ?? '',
+        type = j['type'] ?? 'OTHER',
+        status = j['status'] ?? 'OPEN',
+        description = j['description'] ?? '',
+        dispute = j['dispute'] == true,
+        resolution = j['resolution'],
+        createdAt = _dt(j['createdAt']);
+  bool get isOpen => status == 'OPEN' || status == 'IN_REVIEW';
+  String get typeLabel => incidentLabels[type] ?? type;
+}
 
 const cargoLabels = {
   'STEEL': 'Steel',
@@ -103,7 +137,8 @@ class Shipment {
   String? get ratingComment => raw['ratingComment'];
   Map<String, dynamic>? get pod => raw['pod'];
   Map<String, dynamic>? get invoice => raw['invoice'];
-  bool get isActive => const ['ASSIGNED', 'AT_PICKUP', 'LOADED', 'IN_TRANSIT', 'AT_DROPOFF'].contains(status);
+  List<Incident> get incidents => ((raw['incidents'] ?? []) as List).map((j) => Incident(Map<String, dynamic>.from(j))).toList();
+  bool get isActive => const ['ASSIGNED', 'EN_ROUTE', 'AT_PICKUP', 'LOADED', 'IN_TRANSIT', 'AT_DROPOFF'].contains(status);
 }
 
 class Vehicle {

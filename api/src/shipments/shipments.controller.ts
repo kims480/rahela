@@ -2,13 +2,14 @@ import { Body, Controller, Get, Param, Post } from '@nestjs/common';
 import { Role } from '@prisma/client';
 import { AuthUser, CurrentUser, Roles } from '../common/auth';
 import { PrismaService } from '../common/prisma.service';
-import { CreateShipmentDto, RateDto, ReasonDto } from './dto';
+import { CreateShipmentDto, IncidentDto, RateDto, ReasonDto } from './dto';
+import { IncidentsService } from './incidents.service';
 import { ShipmentsService } from './shipments.service';
 
 /** Shipper-facing endpoints (mobile app, shipper role). */
 @Controller('shipments')
 export class ShipmentsController {
-  constructor(private svc: ShipmentsService, private prisma: PrismaService) {}
+  constructor(private svc: ShipmentsService, private prisma: PrismaService, private incidents: IncidentsService) {}
 
   @Roles(Role.SHIPPER)
   @Post()
@@ -29,7 +30,7 @@ export class ShipmentsController {
     const where = { shipperId: u.companyId!, createdAt: { gte: monthStart } };
     const [loads, delivered, spend] = await Promise.all([
       this.prisma.shipment.count({ where }),
-      this.prisma.shipment.count({ where: { ...where, status: 'DELIVERED' } }),
+      this.prisma.shipment.count({ where: { ...where, status: { in: ['DELIVERED', 'DISPUTED'] } } }),
       this.prisma.invoice.aggregate({ _sum: { total: true }, where: { shipment: where } }),
     ]);
     return { loadsThisMonth: loads, deliveredThisMonth: delivered, spendThisMonth: Number(spend._sum.total ?? 0) };
@@ -38,6 +39,12 @@ export class ShipmentsController {
   @Get(':id')
   get(@Param('id') id: string, @CurrentUser() u: AuthUser) {
     return this.svc.get(id, u);
+  }
+
+  /** Report a problem on a job: shipper, assigned driver, carrier admin or operations. */
+  @Post(':id/incidents')
+  incident(@Param('id') id: string, @CurrentUser() u: AuthUser, @Body() dto: IncidentDto) {
+    return this.incidents.raise(id, u, dto);
   }
 
   @Roles(Role.SHIPPER)

@@ -73,7 +73,7 @@ export class MessagingService {
       if (!provider.supports(ch, m)) { lastError = `${ch} is not set up in ${provider.name}`; continue; }
       const r = await provider.send(ch, m);
       await this.prisma.messageLog.create({ data: {
-        phone: m.phone, channel: ch, kind: m.kind, provider: provider.name,
+        phone: m.phone, channel: ch, kind: m.kind, ref: m.kind === 'update' ? m.vars?.['1'] ?? null : null, provider: provider.name,
         status: r.ok ? 'SENT' : 'FAILED', providerId: r.id, error: r.error?.slice(0, 300),
       } }).catch(() => undefined);
       if (r.ok) return { channel: ch as Channel | null, provider: provider.name, id: r.id, error: undefined as string | undefined };

@@ -45,9 +45,29 @@ export class NotificationsService {
     return u.map((x) => x.id);
   }
 
+  /** A driver handed back an assigned job: operations and the carrier must reassign it. */
+  async driverDeclined(shipmentId: string, reason: string) {
+    const s = await this.prisma.shipment.findUnique({ where: { id: shipmentId } });
+    if (!s) return;
+    const to = [...(await this.staff()), ...(await this.usersOf(s.carrierId, [Role.CARRIER_ADMIN]))];
+    await this.send(to, `Driver declined ${s.ref}`, `${s.pickupCity} → ${s.dropCity}: ${reason}. Assign another driver.`, `/ops/dispatch?select=${s.id}`);
+  }
+
+  /** A problem was reported on a job. High severity reaches every staff member at once. */
+  async incidentOpened(incidentId: string) {
+    const i = await this.prisma.incident.findUnique({ where: { id: incidentId }, include: { shipment: true } });
+    if (!i) return;
+    await this.cache.del('ops:attention');
+    const s = i.shipment;
+    const title = `${i.severity === 'HIGH' ? 'Urgent: ' : ''}${i.type.toLowerCase()} on ${s.ref}`;
+    await this.send(await this.staff(), title, `${i.ref}: ${i.description}`, `/ops/incidents?id=${i.id}`);
+    if (i.raisedByRole !== Role.SHIPPER) await this.send(await this.usersOf(s.shipperId), 'Problem reported on your shipment', `${s.ref}: our team is handling it (${i.ref}).`, `/shipments/${s.id}`);
+    if (i.raisedByRole !== Role.CARRIER_ADMIN) await this.send(await this.usersOf(s.carrierId, [Role.CARRIER_ADMIN]), `Problem on ${s.ref}`, `${i.ref}: ${i.description}`, `/carrier`);
+  }
+
   /** Called after every shipment status change. */
   async shipmentChanged(shipmentId: string, status: S) {
-    await this.cache.del('ops:reports', 'ops:dashboard', 'ops:kpis');
+    await this.cache.del('ops:reports', 'ops:dashboard', 'ops:kpis', 'ops:attention');
     const s = await this.prisma.shipment.findUnique({ where: { id: shipmentId }, include: { driver: true } });
     if (!s) return;
     const route = `${s.pickupCity} → ${s.dropCity}`;
@@ -77,6 +97,20 @@ export class NotificationsService {
         await this.send(d, `Job ${s.ref} assigned to you`, route, `/jobs/${s.id}`);
         return this.text(d, s.ref, `Job ${route} is assigned to you.`, `تم إسناد مهمة ${route} إليك.`);
       }
+      case S.EN_ROUTE: {
+        const to = await shipper();
+        await this.send(to, 'Driver on the way', `${s.ref}: ${s.driver?.name ?? 'the driver'} is heading to pickup`, link);
+        return this.text(to, s.ref, 'Your driver is on the way to pickup.', 'السائق في الطريق إلى موقع الاستلام.');
+      }
+      case S.NO_CARRIER: {
+        const to = await shipper();
+        await this.send(to, 'No truck available yet', `${s.ref} ${route}: we could not find a truck for this time. We will contact you.`, link);
+        return this.text(to, s.ref, `We could not find a truck for ${route} at this time. Our team will contact you.`, `لم نجد شاحنة لرحلة ${route} في هذا الموعد. سيتواصل معك فريقنا.`);
+      }
+      case S.EXPIRED:
+        return this.send(await shipper(), 'Request expired', `${s.ref} ${route} was not booked before the pickup time. Send a new request if you still need it.`, link);
+      case S.DISPUTED:
+        return this.send([...(await this.staff()), ...(await carrier([Role.CARRIER_ADMIN]))], `Dispute on ${s.ref}`, `${route}: payout on hold until the case is closed`, `/ops/incidents`);
       case S.AT_PICKUP: {
         const to = await shipper();
         await this.send(to, 'Truck at pickup', `${s.ref} driver has arrived`, link);

@@ -41,7 +41,7 @@ export class GovController {
   @Get('shipments')
   @ApiScope('shipments')
   @ApiOperation({ summary: 'All shipping requests', description: 'Every request in the platform with route, cargo, vehicle, carrier, status and invoice. Driver and contact details only for keys approved for personal data.' })
-  @ApiQuery({ name: 'status', required: false, description: 'REQUESTED, QUOTED, BOOKED, ASSIGNED, AT_PICKUP, LOADED, IN_TRANSIT, AT_DROPOFF, DELIVERED, CANCELLED' })
+  @ApiQuery({ name: 'status', required: false, description: 'REQUESTED, QUOTED, NO_CARRIER, BOOKED, ASSIGNED, EN_ROUTE, AT_PICKUP, LOADED, IN_TRANSIT, AT_DROPOFF, DELIVERED, DISPUTED, CANCELLED, EXPIRED' })
   @From @To @Page @Limit
   shipments(@Query() q: ListQuery, @Client() c: ApiClient) { return this.gov.shipments(q, c); }
 

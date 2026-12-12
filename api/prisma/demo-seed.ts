@@ -12,7 +12,7 @@ async function main() {
   await prisma.$transaction([
     prisma.shipmentCharge.deleteMany(), prisma.registrationDocument.deleteMany(), prisma.registration.deleteMany(), prisma.compliancePolicy.deleteMany(), prisma.locationPing.deleteMany(), prisma.apiCall.deleteMany(), prisma.apiClient.deleteMany(),
     prisma.auditLog.deleteMany(), prisma.notification.deleteMany(), prisma.device.deleteMany(), prisma.payment.deleteMany(), prisma.payout.deleteMany(), prisma.invoice.deleteMany(),
-    prisma.proofOfDelivery.deleteMany(), prisma.shipmentEvent.deleteMany(), prisma.quote.deleteMany(),
+    prisma.incidentUpdate.deleteMany(), prisma.incident.deleteMany(), prisma.proofOfDelivery.deleteMany(), prisma.shipmentEvent.deleteMany(), prisma.quote.deleteMany(),
     prisma.shipment.deleteMany(), prisma.document.deleteMany(), prisma.vehicle.deleteMany(),
     prisma.otpCode.deleteMany(), prisma.user.deleteMany(), prisma.company.deleteMany(),
   ]);
