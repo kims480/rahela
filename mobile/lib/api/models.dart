@@ -33,7 +33,8 @@ const truckMaxT = {'PICKUP': 1.5, 'CAR_CARRIER': 20.0, 'DYNA': 7.0};
 
 class Quote {
   final String id, status;
-  final double carrierCost, price, vat, total;
+  final double carrierCost, price, vat, total, discount;
+  final String? promoCode;
   final DateTime? arrivalFrom, arrivalTo, validUntil;
   final int freeLoadingH;
   final double waitingRate;
@@ -44,6 +45,8 @@ class Quote {
         price = _d(j['price']),
         vat = _d(j['vat']),
         total = _d(j['total']),
+        discount = _d(j['discount'] ?? 0),
+        promoCode = j['promoCode'],
         arrivalFrom = _dt(j['arrivalFrom']),
         arrivalTo = _dt(j['arrivalTo']),
         validUntil = _dt(j['validUntil']),

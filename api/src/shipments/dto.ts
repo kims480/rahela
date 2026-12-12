@@ -22,6 +22,7 @@ export class CreateShipmentDto {
   @IsOptional() @IsArray() @ArrayMaxSize(10) @IsString({ each: true }) photoUrls?: string[];
   @IsOptional() @IsString() contactName?: string;
   @IsOptional() @Matches(/^\+968\d{8}$/) contactPhone?: string;
+  @IsOptional() @IsString() @MaxLength(30) promoCode?: string;
   // Transport document (Article 20 bis) details; required before loading, optional at request time.
   @IsOptional() @IsString() @MaxLength(120) consigneeName?: string;
   @IsOptional() @Matches(/^\+\d{8,15}$/) consigneePhone?: string;

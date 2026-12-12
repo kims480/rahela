@@ -3,6 +3,7 @@ import { CargoType, Prisma, Role, ShipmentStatus as S, TruckType } from '@prisma
 import { AuditService } from '../common/audit.service';
 import { AuthUser } from '../common/auth';
 import { priceQuote } from '../common/pricing';
+import { PromotionsService } from '../marketing/promotions';
 import { PrismaService } from '../common/prisma.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { ComplianceService } from '../compliance/compliance.service';
@@ -29,7 +30,7 @@ export interface CreateShipmentInput {
   pickupAddress: string; pickupCity: string; pickupLat?: number; pickupLng?: number;
   dropAddress: string; dropCity: string; dropLat?: number; dropLng?: number;
   cargoType: CargoType; cargoNotes?: string; weightT: number; truckType: TruckType;
-  pickupAt: string; photoUrls?: string[]; contactName?: string; contactPhone?: string;
+  pickupAt: string; photoUrls?: string[]; contactName?: string; contactPhone?: string; promoCode?: string;
 }
 
 export const shipmentInclude = {
@@ -53,7 +54,7 @@ const addDays = (d: Date, n: number) => new Date(d.getTime() + n * 86_400_000);
 
 @Injectable()
 export class ShipmentsService {
-  constructor(private compliance: ComplianceService, private waybill: WaybillService, private prisma: PrismaService, private audit: AuditService, private notify: NotificationsService) {}
+  constructor(private promos: PromotionsService, private compliance: ComplianceService, private waybill: WaybillService, private prisma: PrismaService, private audit: AuditService, private notify: NotificationsService) {}
 
   async get(id: string, user: AuthUser) {
     const s = await this.prisma.shipment.findUnique({ where: { id }, include: shipmentInclude });
@@ -102,6 +103,11 @@ export class ShipmentsService {
     if (isNaN(pickupAt.getTime()) || pickupAt < new Date()) throw new BadRequestException('pickupAt must be in the future');
     const max = TRUCK_MAX_T[dto.truckType];
     if (max && dto.weightT > max) throw new BadRequestException(`${dto.weightT} t is over the ${max} t limit for this vehicle`);
+    if (dto.promoCode?.trim()) {
+      const r = await this.promos.evaluate(dto.promoCode, { companyId: shipperId, truckType: dto.truckType, from: dto.pickupCity, to: dto.dropCity });
+      if (!r.ok) throw new BadRequestException(r.reason);
+      dto = { ...dto, promoCode: r.promo.code };
+    } else dto = { ...dto, promoCode: undefined };
     for (let attempt = 0; attempt < 3; attempt++) {
       const count = await this.prisma.shipment.count();
       const ref = `RHL-${1001 + count + attempt}`;
@@ -136,6 +142,7 @@ export class ShipmentsService {
     }
     await this.prisma.$transaction(async (tx) => {
       await tx.quote.update({ where: { id: q.id }, data: { status: 'ACCEPTED' } });
+      await this.promos.redeem(tx, q, id, s.shipperId);
       await this.move(id, S.BOOKED, u.sub, {}, { carrierId: q.carrierId }, tx);
     });
     return this.get(id, u);
@@ -198,18 +205,20 @@ export class ShipmentsService {
       throw new BadRequestException('Carrier must be an approved carrier company');
     }
     await this.compliance.enforce({ carrierId: carrier.id });
-    const p = priceQuote(input.carrierCost, input.takeRate);
+    const ship = await this.prisma.shipment.findUniqueOrThrow({ where: { id } });
+    const promo = await this.promos.forQuote(ship, priceQuote(input.carrierCost, input.takeRate).listPrice);
+    const p = priceQuote(input.carrierCost, input.takeRate, promo.discount);
     await this.prisma.$transaction(async (tx) => {
       await tx.quote.updateMany({ where: { shipmentId: id, status: 'SENT' }, data: { status: 'EXPIRED' } });
       await tx.quote.create({ data: {
         shipmentId: id, carrierId: carrier.id, carrierCost: p.carrierCost, takeRate: p.takeRate,
-        price: p.price, vat: p.vat, total: p.total,
+        price: p.price, vat: p.vat, total: p.total, discount: p.discount, promoCode: promo.code,
         arrivalFrom: new Date(input.arrivalFrom), arrivalTo: new Date(input.arrivalTo),
         validUntil: new Date(Date.now() + (input.validHours ?? 8) * 3_600_000),
       } });
-      await this.move(id, S.QUOTED, u.sub, { note: `Quote OMR ${p.total.toFixed(3)} incl. VAT` }, { dispatcherId: u.sub }, tx);
+      await this.move(id, S.QUOTED, u.sub, { note: `Quote OMR ${p.total.toFixed(3)} incl. VAT${promo.code ? ` · ${promo.code} −${p.discount.toFixed(3)}` : ''}` }, { dispatcherId: u.sub }, tx);
     });
-    return { shipment: await this.get(id, u), breakdown: p };
+    return { shipment: await this.get(id, u), breakdown: p, promo: { code: promo.code, reason: promo.reason } };
   }
 
   async assign(id: string, u: AuthUser, driverId: string, vehicleId: string) {
@@ -261,7 +270,7 @@ export class ShipmentsService {
       const n = await tx.invoice.count();
       await tx.invoice.create({ data: {
         number: `INV-${now.getFullYear()}-${String(n + 1).padStart(5, '0')}`, shipmentId: id,
-        subtotal: q.price, vat: q.vat, total: q.total, dueDate: addDays(now, INVOICE_TERMS_DAYS),
+        subtotal: q.price, discount: q.discount, promoCode: q.promoCode, vat: q.vat, total: q.total, dueDate: addDays(now, INVOICE_TERMS_DAYS),
       } });
       await tx.payout.create({ data: { shipmentId: id, carrierId: q.carrierId, amount: q.carrierCost, scheduledOn: addDays(now, PAYOUT_DAYS) } });
     });

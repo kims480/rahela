@@ -70,10 +70,11 @@ export default function InvoicePrint() {
             <tr><td><b>Freight service · {s.ref}</b><br />{s.from} → {s.to}{s.distanceKm ? ` · ${s.distanceKm} km` : ''}<br />
               <span className="sub">{TRUCK[s.truckType] ?? s.truckType} · {CARGO[s.cargoType] ?? s.cargoType} · {s.weightT} t{s.plate ? ` · ${s.plate}` : ''}</span><br />
               <span className="sub">Pickup {d(s.pickupAt)}{s.deliveredAt ? ` · Delivered ${d(s.deliveredAt)}${s.receivedBy ? `, received by ${s.receivedBy}` : ''}` : ''}</span></td>
-              <td>1</td><td className="r">{n3(inv.subtotal)}</td></tr>
+              <td>1</td><td className="r">{n3(inv.subtotal + (inv.discount ?? 0))}</td></tr>
+            {inv.discount > 0 && <tr><td>Discount · {inv.promoCode} <i dir="rtl">خصم</i></td><td>1</td><td className="r">−{n3(inv.discount)}</td></tr>}
           </tbody>
           <tfoot>
-            <tr><td colSpan={2}>Subtotal <i dir="rtl">المجموع قبل الضريبة</i></td><td className="r">{n3(inv.subtotal)}</td></tr>
+            <tr><td colSpan={2}>{inv.discount > 0 ? 'Taxable amount' : 'Subtotal'} <i dir="rtl">المجموع قبل الضريبة</i></td><td className="r">{n3(inv.subtotal)}</td></tr>
             <tr><td colSpan={2}>VAT {Math.round(inv.vatRate * 100)}% <i dir="rtl">ضريبة القيمة المضافة</i></td><td className="r">{n3(inv.vat)}</td></tr>
             <tr className="inv-total"><td colSpan={2}>Total due <i dir="rtl">الإجمالي المستحق</i></td><td className="r">{n3(inv.total)} OMR</td></tr>
           </tfoot>

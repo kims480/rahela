@@ -134,6 +134,29 @@ export const GROUPS: Group[] = [
     ],
   },
   {
+    id: 'social', title: 'Social media', ready: true,
+    description: 'Accounts the Social media section posts to. Demo mode runs the whole flow without posting anything. Only our own posts go to these networks, never customer data.',
+    fields: [
+      { key: 'SOCIAL_MODE', label: 'Mode', type: 'select', options: [['demo', 'Demo (nothing is posted)'], ['live', 'Live (post to the connected accounts)']] },
+      { key: 'SITE_URL', label: 'Public site address', type: 'text', placeholder: 'https://rahela.dandywaves.com', help: 'Used for tracked links and for the picture and video addresses the networks download.' },
+      { section: 'Facebook and Instagram (one Meta app)', key: 'META_PAGE_ID', label: 'Facebook Page ID', type: 'text', placeholder: '1234567890', help: 'Meta Business Suite > Page settings. The Page must be linked to the Instagram professional account.' },
+      { key: 'META_PAGE_TOKEN', label: 'Page access token', type: 'secret', help: 'Long-lived Page token with pages_manage_posts, pages_read_engagement, instagram_content_publish, instagram_manage_insights.' },
+      { key: 'IG_USER_ID', label: 'Instagram account ID', type: 'text', placeholder: '1784…', help: 'The Instagram professional account ID linked to the Page.' },
+      { key: 'SOCIAL_GRAPH_VERSION', label: 'Graph API version', type: 'text', placeholder: 'v26.0' },
+      { section: 'TikTok (Content Posting API)', key: 'TIKTOK_CLIENT_KEY', label: 'Client key', type: 'text', help: 'From the TikTok developer app approved for Direct Post (video.publish). Verify the site address for PULL_FROM_URL.' },
+      { key: 'TIKTOK_CLIENT_SECRET', label: 'Client secret', type: 'secret' },
+      { key: 'TIKTOK_REFRESH_TOKEN', label: 'Refresh token', type: 'secret', help: 'From signing in the business account once. Kept up to date automatically.' },
+      { key: 'TIKTOK_PRIVACY', label: 'Who can see posts', type: 'select', options: [['PUBLIC_TO_EVERYONE', 'Everyone'], ['FOLLOWER_OF_CREATOR', 'Followers'], ['SELF_ONLY', 'Only the account (for testing)']] },
+      { section: 'Snapchat (Public Profile API)', key: 'SNAP_PROFILE_ID', label: 'Public profile ID', type: 'text' },
+      { key: 'SNAP_CLIENT_ID', label: 'Client ID', type: 'text' },
+      { key: 'SNAP_CLIENT_SECRET', label: 'Client secret', type: 'secret' },
+      { key: 'SNAP_REFRESH_TOKEN', label: 'Refresh token', type: 'secret', help: 'Kept up to date automatically.' },
+      { key: 'SNAP_POST_AS', label: 'Post as', type: 'select', options: [['story', 'Public story'], ['saved', 'Saved story'], ['spotlight', 'Spotlight (videos)']] },
+      { section: 'WhatsApp marketing', key: 'WA_MARKETING_TEMPLATE', label: 'Default marketing template', type: 'text', placeholder: 'rahelah_offer', help: 'Approved MARKETING template (Twilio: Content SID HX…). Sent with the WhatsApp provider above, only to opted-in shippers. Meta bills each message.' },
+      { key: 'WA_CHANNEL_URL', label: 'WhatsApp Channel link', type: 'text', placeholder: 'https://whatsapp.com/channel/…', help: 'Channels have no posting API: the composer copies the text for you to paste there.' },
+    ],
+  },
+  {
     id: 'push', title: 'Push notifications', ready: false,
     description: 'Firebase Cloud Messaging for app notifications. Saved now, used once push is switched on in the app.',
     fields: [
@@ -145,7 +168,7 @@ export const GROUPS: Group[] = [
 
 export const FIELDS = new Map(GROUPS.flatMap((g) => g.fields.map((f) => [f.key, f] as const)));
 const DEFAULTS: Record<string, string> = {
-  MESSAGING_CHANNELS: 'whatsapp,sms', SMSGW_METHOD: 'POST', SMTP_PORT: '587', COMPANY_LEGAL_NAME: 'Rahelah', COMPANY_ADDRESS: 'Muscat, Sultanate of Oman', GITHUB_ISSUES: 'off', NAQL_MODE: 'off', MTCIT_ENFORCEMENT: 'warn', MTCIT_DOC_FEE: '1.000', HOSTING_IN_OMAN: 'no', GITHUB_REPO: 'kims480/rahela', GITHUB_LABELS: 'bug,from-app', META_GRAPH_VERSION: 'v21.0', OTP_DEV_MODE: 'false', PAYMENT_PROVIDER: 'demo', THAWANI_ENV: 'uat',
+  MESSAGING_CHANNELS: 'whatsapp,sms', SMSGW_METHOD: 'POST', SMTP_PORT: '587', COMPANY_LEGAL_NAME: 'Rahelah', COMPANY_ADDRESS: 'Muscat, Sultanate of Oman', GITHUB_ISSUES: 'off', NAQL_MODE: 'off', MTCIT_ENFORCEMENT: 'warn', MTCIT_DOC_FEE: '1.000', HOSTING_IN_OMAN: 'no', GITHUB_REPO: 'kims480/rahela', GITHUB_LABELS: 'bug,from-app', META_GRAPH_VERSION: 'v21.0', OTP_DEV_MODE: 'false', PAYMENT_PROVIDER: 'demo', THAWANI_ENV: 'uat', SOCIAL_MODE: 'demo', SITE_URL: 'https://rahela.dandywaves.com', SOCIAL_GRAPH_VERSION: 'v26.0', TIKTOK_PRIVACY: 'PUBLIC_TO_EVERYONE', SNAP_POST_AS: 'story',
 };
 
 @Injectable()

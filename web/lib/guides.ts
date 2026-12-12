@@ -270,6 +270,42 @@ export const GUIDES: Guide[] = [
     ],
   },
   {
+    id: 'admin-social-post', role: 'admin', icon: 'campaign', open: '/ops/social/posts', paths: ['/ops/social/posts', '/ops/social'],
+    title: { en: 'Publish a social media post', ar: 'نشر منشور على منصات التواصل', ur: 'سوشل میڈیا پوسٹ شائع کریں' },
+    intro: { en: 'Write once in Arabic, English and Urdu and post to Facebook, Instagram, TikTok and Snapchat together.', ar: 'اكتب مرة واحدة بالعربية والإنجليزية والأردية وانشر على فيسبوك وإنستغرام وتيك توك وسناب شات معًا.', ur: 'ایک بار عربی، انگریزی اور اردو میں لکھیں اور فیس بک، انسٹاگرام، ٹک ٹاک اور اسنیپ چیٹ پر ایک ساتھ پوسٹ کریں۔' },
+    steps: [
+      { en: 'Open Posts and press New post.', ar: 'افتح المنشورات واضغط منشور جديد.', ur: 'پوسٹس کھولیں اور نئی پوسٹ دبائیں۔' },
+      { en: 'Name it and pick the campaign, so clicks and sign-ups are counted.', ar: 'سمِّه واختر الحملة لتُحسب النقرات والتسجيلات.', ur: 'نام دیں اور مہم منتخب کریں تاکہ کلکس اور سائن اپس گنے جائیں۔' },
+      { en: 'Write the text in each language you want to use.', ar: 'اكتب النص بكل لغة تريد استخدامها.', ur: 'ہر اس زبان میں متن لکھیں جو آپ استعمال کرنا چاہتے ہیں۔' },
+      { en: 'Add a JPEG picture or an upright video.', ar: 'أضف صورة JPEG أو فيديو عموديًا.', ur: 'JPEG تصویر یا عمودی ویڈیو شامل کریں۔' },
+      { en: 'Check the preview for each network; a yellow dot means something to fix.', ar: 'راجع المعاينة لكل منصة؛ النقطة الصفراء تعني شيئًا يحتاج إصلاحًا.', ur: 'ہر نیٹ ورک کا پیش منظر دیکھیں؛ پیلا نقطہ یعنی کچھ درست کرنا ہے۔' },
+      { en: 'Publish now, or pick a time and schedule it. Results appear here as the networks report them.', ar: 'انشر الآن أو اختر وقتًا وجدوله. تظهر النتائج هنا كما تعلنها المنصات.', ur: 'ابھی شائع کریں یا وقت منتخب کر کے شیڈول کریں۔ نتائج یہاں نظر آئیں گے جیسے نیٹ ورکس بتائیں۔' },
+    ],
+    tips: [{ en: 'In demo mode nothing reaches the networks. Switch to Live in Settings > Social media once the accounts are approved.', ar: 'في الوضع التجريبي لا يصل شيء إلى المنصات. انتقل إلى المباشر من الإعدادات > التواصل الاجتماعي بعد اعتماد الحسابات.', ur: 'ڈیمو موڈ میں نیٹ ورکس تک کچھ نہیں جاتا۔ اکاؤنٹس منظور ہونے پر سیٹنگز > سوشل میڈیا میں لائیو کریں۔' }],
+  },
+  {
+    id: 'admin-promotions', role: 'admin', icon: 'sell', open: '/ops/social/promotions', paths: ['/ops/social/promotions', '/ops/social/campaigns'],
+    title: { en: 'Create a promo code', ar: 'إنشاء رمز خصم', ur: 'پرومو کوڈ بنائیں' },
+    intro: { en: 'A discount off the freight price before VAT, shown on the quote and the invoice. The carrier is paid in full.', ar: 'خصم من سعر النقل قبل الضريبة يظهر في عرض السعر والفاتورة، ويُدفع للناقل كامل المبلغ.', ur: 'VAT سے پہلے کرایے پر رعایت، کوٹیشن اور انوائس پر دکھائی جاتی ہے۔ کیریئر کو پوری ادائیگی ہوتی ہے۔' },
+    steps: [
+      { en: 'Open Promotions and press New promo code.', ar: 'افتح العروض الترويجية واضغط رمز خصم جديد.', ur: 'پروموشنز کھولیں اور نیا پرومو کوڈ دبائیں۔' },
+      { en: 'Type the code, a name and the discount: a percentage or an amount in OMR.', ar: 'اكتب الرمز والاسم وقيمة الخصم: نسبة أو مبلغًا بالريال.', ur: 'کوڈ، نام اور رعایت لکھیں: فیصد یا OMR میں رقم۔' },
+      { en: 'Limit it to routes, vehicles, dates or new customers if you want.', ar: 'حدده بمسارات أو مركبات أو تواريخ أو للعملاء الجدد إن أردت.', ur: 'چاہیں تو اسے روٹس، گاڑیوں، تاریخوں یا نئے صارفین تک محدود کریں۔' },
+      { en: 'Save. Shippers enter the code when they request a truck, and the dispatcher sees the discount in the quote.', ar: 'احفظ. يدخل الشاحن الرمز عند طلب الشاحنة، ويرى المنسق الخصم في عرض السعر.', ur: 'محفوظ کریں۔ شپر ٹرک کی درخواست پر کوڈ لکھتا ہے، اور ڈسپیچر کوٹیشن میں رعایت دیکھتا ہے۔' },
+    ],
+  },
+  {
+    id: 'admin-whatsapp-offer', role: 'admin', icon: 'forum', open: '/ops/social/audiences', paths: ['/ops/social/audiences'],
+    title: { en: 'Send a WhatsApp offer', ar: 'إرسال عرض عبر واتساب', ur: 'واٹس ایپ آفر بھیجیں' },
+    intro: { en: 'Approved WhatsApp templates to shippers who opted in, with a one-tap opt-out.', ar: 'قوالب واتساب معتمدة للشاحنين المشتركين، مع إلغاء الاشتراك بضغطة واحدة.', ur: 'رضامند شپرز کو منظور شدہ واٹس ایپ ٹیمپلیٹس، ایک ٹیپ میں بند کرنے کی سہولت کے ساتھ۔' },
+    steps: [
+      { en: 'Open WhatsApp offers and press New offer.', ar: 'افتح عروض واتساب واضغط عرض جديد.', ur: 'واٹس ایپ آفرز کھولیں اور نئی آفر دبائیں۔' },
+      { en: 'Name it, pick the audience and type the approved template name.', ar: 'سمِّه واختر الجمهور واكتب اسم القالب المعتمد.', ur: 'نام دیں، سامعین منتخب کریں اور منظور شدہ ٹیمپلیٹ کا نام لکھیں۔' },
+      { en: 'Save it as a draft.', ar: 'احفظه كمسودة.', ur: 'اسے مسودے کے طور پر محفوظ کریں۔' },
+      { en: 'Send it now or schedule it. Only shippers who opted in receive it.', ar: 'أرسله الآن أو جدوله. يستلمه المشتركون فقط.', ur: 'ابھی بھیجیں یا شیڈول کریں۔ صرف رضامند شپرز کو ملے گی۔' },
+    ],
+  },
+  {
     id: 'admin-feedback', role: 'admin', icon: 'feedback', open: '/ops/feedback', paths: ['/ops/feedback'],
     title: { en: 'Triage feedback', ar: 'فرز الملاحظات', ur: 'فیڈبیک کی چھانٹی' },
     intro: { en: 'Reports from customers, carriers and drivers in one list.', ar: 'بلاغات العملاء والناقلين والسائقين في قائمة واحدة.', ur: 'صارفین، کیریئرز اور ڈرائیوروں کی رپورٹس ایک فہرست میں۔' },

@@ -97,6 +97,12 @@ export class MessagingService {
     return this.send({ phone, kind: 'otp', text, vars: { '1': code }, lang });
   }
 
+  /** Marketing broadcast: WhatsApp only, approved MARKETING template, opted-in users only (checked by the caller). */
+  async marketing(phone: string, template: string, vars: Record<string, string>, text: string, lang = 'en') {
+    const r = await this.attempt({ phone, kind: 'marketing', text, vars, lang, template }, 'whatsapp');
+    return { ok: !!r.channel, provider: r.provider, error: r.error };
+  }
+
   update(phone: string, ref: string, message: string, lang = 'en') {
     const text = lang === 'ar' ? `راحلة ${ref}: ${message}` : `Rahelah ${ref}: ${message}`;
     return this.send({ phone, kind: 'update', text, vars: { '1': ref, '2': message }, lang });

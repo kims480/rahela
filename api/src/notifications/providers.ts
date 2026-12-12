@@ -8,7 +8,7 @@
  * Templates: code = body {{1}} code (+ copy-code button); update = body {{1}} ref, {{2}} message.
  */
 export type Channel = 'whatsapp' | 'sms';
-export type Kind = 'otp' | 'update';
+export type Kind = 'otp' | 'update' | 'marketing';
 export type Cfg = Record<string, string | undefined>;
 
 export interface OutMessage {
@@ -17,6 +17,8 @@ export interface OutMessage {
   text: string; // full text, used for SMS and free-form WhatsApp
   vars: Record<string, string>; // template variables, '1', '2', ...
   lang?: string;
+  /** Marketing: approved template name (or Twilio Content SID) chosen for this broadcast. */
+  template?: string;
 }
 export interface SendResult { ok: boolean; id?: string; error?: string }
 export interface MessagingProvider {
@@ -33,6 +35,7 @@ const caught = (err: any): SendResult => ({ ok: false, error: String(err?.messag
 
 /** Meta template name for this message, Arabic when the user reads Arabic and one is set. */
 export function templateName(cfg: Cfg, m: OutMessage) {
+  if (m.template) return { name: m.template, lang: m.lang === 'ar' || m.lang === 'ur' ? m.lang : 'en' };
   const key = m.kind === 'otp' ? 'WA_TEMPLATE_OTP' : 'WA_TEMPLATE_UPDATE';
   if (m.lang === 'ar' && cfg[`${key}_AR`]) return { name: cfg[`${key}_AR`]!, lang: 'ar' };
   return cfg[key] ? { name: cfg[key]!, lang: 'en' } : null;
@@ -61,6 +64,7 @@ export class TwilioProvider implements MessagingProvider {
   constructor(private env: Cfg = process.env, private http: typeof fetch = fetch) {}
 
   private template(m: OutMessage) {
+    if (m.template) return m.template;
     const key = m.kind === 'otp' ? 'TWILIO_WA_OTP_SID' : 'TWILIO_WA_UPDATE_SID';
     return (m.lang === 'ar' && this.env[`${key}_AR`]) || this.env[key];
   }

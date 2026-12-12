@@ -48,7 +48,7 @@ export default function Shell({ area, title, sub, actions, children }: { area: A
   }, []);
 
   if (!me) return null;
-  const nav = [...NAV[area], ...(area === 'ops' && me.role === 'ADMIN' ? ([['/ops/data', 'Data manager', 'database'], ['/ops/integrations', 'Integrations & API', 'hub'], ['/ops/mtcit', 'Policies', 'gavel'], ['/ops/mtcit/registrations', 'Registrations', 'verified'], ['/ops/settings', 'Settings', 'settings']] as [string, string, string][]) : []), [`/${area}/guide`, 'Guide', 'menu_book'] as [string, string, string]];
+  const nav = [...NAV[area], ...(area === 'ops' && me.role === 'ADMIN' ? ([['/ops/data', 'Data manager', 'database'], ['/ops/integrations', 'Integrations & API', 'hub'], ['/ops/social', 'Social media', 'campaign'], ['/ops/social/posts', 'Posts', 'edit_note'], ['/ops/social/campaigns', 'Campaigns', 'ads_click'], ['/ops/social/promotions', 'Promotions', 'sell'], ['/ops/social/audiences', 'WhatsApp offers', 'forum'], ['/ops/mtcit', 'Policies', 'gavel'], ['/ops/mtcit/registrations', 'Registrations', 'verified'], ['/ops/settings', 'Settings', 'settings']] as [string, string, string][]) : []), [`/${area}/guide`, 'Guide', 'menu_book'] as [string, string, string]];
   const help = guideFor(path);
   // The longest matching entry wins, so /ops/mtcit/registrations does not also light up /ops/mtcit.
   const best = nav.map(([h]) => h).filter((h) => (h === `/${area}` ? path === h : path === h || path.startsWith(`${h}/`))).sort((a, b) => b.length - a.length)[0];
@@ -61,6 +61,7 @@ export default function Shell({ area, title, sub, actions, children }: { area: A
       <aside className="side" aria-label={t('Menu')}>
         <Link href="/" className="brand"><LogoMorph size={40} once /><span>{t('Rahelah')}<small>{t(SUFFIX[area])}</small></span></Link>
         {nav.map(([href, label, icon]) => (<Fragment key={href}>
+          {href === '/ops/social' && <div className="nav-group">{t('Marketing')}</div>}
           {href === '/ops/mtcit' && <div className="nav-group">{t('MTCIT')}</div>}
           <Link href={href} className={`nav ${active(href) ? 'on' : ''}`} aria-current={active(href) ? 'page' : undefined}>
             <Icon n={icon} /><span className="lbl-t">{t(label)}</span>

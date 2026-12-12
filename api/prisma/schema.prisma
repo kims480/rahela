@@ -76,13 +76,13 @@ enum PayoutStatus {
 }
 
 model Company {
-  id          String             @id @default(cuid())
-  type        CompanyType
-  name        String
-  crNumber    String?            @unique
-  city        String?
-  status      VerificationStatus @default(PENDING)
-  rating      Decimal?           @db.Decimal(2, 1)
+  id            String                @id @default(cuid())
+  type          CompanyType
+  name          String
+  crNumber      String?               @unique
+  city          String?
+  status        VerificationStatus    @default(PENDING)
+  rating        Decimal?              @db.Decimal(2, 1)
   /// Land transport licence (carriers), printed on consignment notes.
   licenseNo     String?
   licenseExpiry DateTime?
@@ -90,45 +90,54 @@ model Company {
   contractNo    String?
   contractStart DateTime?
   contractEnd   DateTime?
-  creditLimit Decimal            @default(0) @db.Decimal(12, 3)
-  createdAt   DateTime           @default(now())
-  users       User[]
-  vehicles    Vehicle[]
-  documents   Document[]
-  shipments   Shipment[]         @relation("ShipperShipments")
-  carrierJobs Shipment[]         @relation("CarrierShipments")
-  quotes      Quote[]
-  payouts     Payout[]
+  creditLimit   Decimal               @default(0) @db.Decimal(12, 3)
+  createdAt     DateTime              @default(now())
+  users         User[]
+  vehicles      Vehicle[]
+  documents     Document[]
+  shipments     Shipment[]            @relation("ShipperShipments")
+  carrierJobs   Shipment[]            @relation("CarrierShipments")
+  quotes        Quote[]
+  payouts       Payout[]
+  /// Marketing campaign that brought this company (from a tracked link at sign-up).
+  campaignId    String?
+  campaign      Campaign?             @relation(fields: [campaignId], references: [id])
+  redemptions   PromotionRedemption[]
 
   // Foreign keys and list filters used by the portals (review 11 Dec 2026).
   @@index([type, status])
+  @@index([campaignId])
 }
 
 model User {
-  id            String          @id @default(cuid())
-  phone         String          @unique
+  id                  String             @id @default(cuid())
+  phone               String             @unique
   /// Optional sign-in alternatives to phone + code (lower-case).
-  username      String?         @unique
-  email         String?         @unique
-  name          String
-  role          Role
-  language      String          @default("en")
+  username            String?            @unique
+  email               String?            @unique
+  name                String
+  role                Role
+  language            String             @default("en")
   /// Shipment updates by WhatsApp/SMS (codes are always sent). PDPL opt-out.
-  messaging     Boolean         @default(true)
-  companyId     String?
-  company       Company?        @relation(fields: [companyId], references: [id])
-  active        Boolean         @default(true)
+  messaging           Boolean            @default(true)
+  /// Offers and news by WhatsApp: only with explicit opt-in (PDPL); never sent to social networks.
+  marketingOptIn      Boolean            @default(false)
+  marketingOptInAt    DateTime?
+  companyId           String?
+  company             Company?           @relation(fields: [companyId], references: [id])
+  active              Boolean            @default(true)
   /// MD 114/2021 Art 14: drivers complete the application's training before service.
   trainingCompletedAt DateTime?
   trainingRef         String?
-  createdAt     DateTime        @default(now())
-  driverJobs    Shipment[]      @relation("DriverShipments")
-  dispatched    Shipment[]      @relation("DispatcherShipments")
-  events        ShipmentEvent[]
-  documents     Document[]
-  notifications Notification[]
-  devices       Device[]
-  credential    Credential?
+  createdAt           DateTime           @default(now())
+  driverJobs          Shipment[]         @relation("DriverShipments")
+  dispatched          Shipment[]         @relation("DispatcherShipments")
+  events              ShipmentEvent[]
+  documents           Document[]
+  notifications       Notification[]
+  devices             Device[]
+  credential          Credential?
+  broadcastMessages   BroadcastMessage[]
 
   // Foreign keys and list filters used by the portals (review 11 Dec 2026).
   @@index([companyId])
@@ -195,41 +204,41 @@ model Document {
 }
 
 model Shipment {
-  id             String           @id @default(cuid())
-  ref            String           @unique
-  status         ShipmentStatus   @default(REQUESTED)
-  shipperId      String
-  shipper        Company          @relation("ShipperShipments", fields: [shipperId], references: [id])
-  pickupAddress  String
-  pickupCity     String
-  pickupLat      Float?
-  pickupLng      Float?
-  dropAddress    String
-  dropCity       String
-  dropLat        Float?
-  dropLng        Float?
-  distanceKm     Int?
-  cargoType      CargoType
-  cargoNotes     String?
-  weightT        Decimal          @db.Decimal(5, 1)
-  truckType      TruckType
-  pickupAt       DateTime
-  photoUrls      String[]
-  contactName    String?
-  contactPhone   String?
-  carrierId      String?
-  carrier        Company?         @relation("CarrierShipments", fields: [carrierId], references: [id])
-  driverId       String?
-  driver         User?            @relation("DriverShipments", fields: [driverId], references: [id])
-  vehicleId      String?
-  vehicle        Vehicle?         @relation(fields: [vehicleId], references: [id])
-  dispatcherId   String?
-  dispatcher     User?            @relation("DispatcherShipments", fields: [dispatcherId], references: [id])
-  lastLat        Float?
-  lastLng        Float?
-  lastLocationAt DateTime?
-  rating         Int?
-  ratingComment  String?
+  id                  String               @id @default(cuid())
+  ref                 String               @unique
+  status              ShipmentStatus       @default(REQUESTED)
+  shipperId           String
+  shipper             Company              @relation("ShipperShipments", fields: [shipperId], references: [id])
+  pickupAddress       String
+  pickupCity          String
+  pickupLat           Float?
+  pickupLng           Float?
+  dropAddress         String
+  dropCity            String
+  dropLat             Float?
+  dropLng             Float?
+  distanceKm          Int?
+  cargoType           CargoType
+  cargoNotes          String?
+  weightT             Decimal              @db.Decimal(5, 1)
+  truckType           TruckType
+  pickupAt            DateTime
+  photoUrls           String[]
+  contactName         String?
+  contactPhone        String?
+  carrierId           String?
+  carrier             Company?             @relation("CarrierShipments", fields: [carrierId], references: [id])
+  driverId            String?
+  driver              User?                @relation("DriverShipments", fields: [driverId], references: [id])
+  vehicleId           String?
+  vehicle             Vehicle?             @relation(fields: [vehicleId], references: [id])
+  dispatcherId        String?
+  dispatcher          User?                @relation("DispatcherShipments", fields: [dispatcherId], references: [id])
+  lastLat             Float?
+  lastLng             Float?
+  lastLocationAt      DateTime?
+  rating              Int?
+  ratingComment       String?
   // ---- Consignment note (Ministry of Transport transport document) ----
   consigneeName       String?
   consigneePhone      String?
@@ -238,34 +247,37 @@ model Shipment {
   cargoMarks          String?
   packages            Int?
   packageType         String?
-  declaredValue       Decimal?  @db.Decimal(12, 3)
-  hazardous           Boolean   @default(false)
+  declaredValue       Decimal?             @db.Decimal(12, 3)
+  hazardous           Boolean              @default(false)
   unNumber            String?
   hazardClass         String?
   /// SENDER or RECIPIENT
-  payer               String    @default("SENDER")
+  payer               String               @default("SENDER")
   authorityNotes      String?
   /// Recorded by the driver at loading; the note is evidence of handover "subject to reservations".
   carrierReservations String?
   reservationPhotos   String[]
-  waybillNo           String?   @unique
+  waybillNo           String?              @unique
   waybillIssuedAt     DateTime?
   /// Place of issue (city) and number of original copies (Article 20 bis: at least three).
   waybillPlace        String?
-  waybillCopies       Int       @default(3)
+  waybillCopies       Int                  @default(3)
   /// Reference from the Ministry's Naql platform once registered there (Article 20 bis), and its state.
   naqlDocumentNo      String?
   naqlStatus          String?
   /// Frozen copy of the note as issued at loading (immutable).
   waybillSnapshot     Json?
   charges             ShipmentCharge[]
-  createdAt      DateTime         @default(now())
-  updatedAt      DateTime         @updatedAt
-  quotes         Quote[]
-  events         ShipmentEvent[]
-  pod            ProofOfDelivery?
-  invoice        Invoice?
-  payout         Payout?
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
+  quotes              Quote[]
+  /// Promo code the shipper entered with the request; applied when the quote is priced.
+  promoCode           String?
+  redemption          PromotionRedemption?
+  events              ShipmentEvent[]
+  pod                 ProofOfDelivery?
+  invoice             Invoice?
+  payout              Payout?
 
   @@index([status])
   @@index([shipperId])
@@ -290,6 +302,9 @@ model Quote {
   arrivalTo    DateTime
   freeLoadingH Int         @default(2)
   waitingRate  Decimal     @default(5) @db.Decimal(8, 3)
+  /// Promotion discount before VAT; price is already net of it.
+  discount     Decimal     @default(0) @db.Decimal(12, 3)
+  promoCode    String?
   validUntil   DateTime
   status       QuoteStatus @default(SENT)
   createdAt    DateTime    @default(now())
@@ -332,7 +347,10 @@ model Invoice {
   number     String        @unique
   shipmentId String        @unique
   shipment   Shipment      @relation(fields: [shipmentId], references: [id])
+  /// Taxable amount, after any promotion discount.
   subtotal   Decimal       @db.Decimal(12, 3)
+  discount   Decimal       @default(0) @db.Decimal(12, 3)
+  promoCode  String?
   vat        Decimal       @db.Decimal(12, 3)
   total      Decimal       @db.Decimal(12, 3)
   dueDate    DateTime
@@ -509,21 +527,21 @@ model ApiCall {
 
 /// Feedback and bug reports sent from the web portals and the mobile app.
 model Feedback {
-  id          String    @id @default(cuid())
-  kind        String    // BUG, IDEA, OTHER
+  id          String   @id @default(cuid())
+  kind        String // BUG, IDEA, OTHER
   message     String
   page        String?
   appVersion  String?
-  platform    String?   // web, android, ios
+  platform    String? // web, android, ios
   device      String?
-  screenshot  String?   // /uploads/… url
+  screenshot  String? // /uploads/… url
   userId      String?
   role        String?
-  status      String    @default("NEW") // NEW, TRIAGED, FIXED, CLOSED
+  status      String   @default("NEW") // NEW, TRIAGED, FIXED, CLOSED
   issueNumber Int?
   issueUrl    String?
   issueError  String?
-  createdAt   DateTime  @default(now())
+  createdAt   DateTime @default(now())
 
   @@index([status, createdAt])
 }
@@ -543,41 +561,41 @@ model ShipmentCharge {
 
 /// MTCIT regulation status as assessed by the admin (overrides the built-in assessment).
 model CompliancePolicy {
-  id          String    @id // REG-001 …
-  status      String // COMPLIANT, PARTIAL, NOT_YET, NOT_MET, EXTERNAL
-  owner       String?
-  nextAction  String?
-  note        String?
-  dueDate     DateTime?
-  reviewedAt  DateTime  @default(now())
+  id           String    @id // REG-001 …
+  status       String // COMPLIANT, PARTIAL, NOT_YET, NOT_MET, EXTERNAL
+  owner        String?
+  nextAction   String?
+  note         String?
+  dueDate      DateTime?
+  reviewedAt   DateTime  @default(now())
   reviewedById String?
 }
 
 /// Mandatory registrations and approvals for the platform (MTCIT licence, CR, trademark, Naql, …).
 model Registration {
-  id          String    @id @default(cuid())
-  key         String?   @unique
+  id          String                 @id @default(cuid())
+  key         String?                @unique
   title       String
   titleAr     String?
   authority   String
   article     String?
   requirement String?
   required    String[]
-  status      String    @default("NOT_STARTED") // NOT_STARTED, PREPARING, APPLIED, APPROVED, REJECTED, EXPIRED
+  status      String                 @default("NOT_STARTED") // NOT_STARTED, PREPARING, APPLIED, APPROVED, REJECTED, EXPIRED
   referenceNo String?
   appliedAt   DateTime?
   issuedAt    DateTime?
   expiresAt   DateTime?
-  fee         Decimal?  @db.Decimal(12, 3)
-  feePaid     Boolean   @default(false)
+  fee         Decimal?               @db.Decimal(12, 3)
+  feePaid     Boolean                @default(false)
   contact     String?
   owner       String?
   notes       String?
   /// Highest expiry reminder already sent (60, 30, 7), reset when the expiry date changes.
   remindedAt  Int?
-  sort        Int       @default(100)
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
+  sort        Int                    @default(100)
+  createdAt   DateTime               @default(now())
+  updatedAt   DateTime               @updatedAt
   documents   RegistrationDocument[]
 }
 
@@ -591,4 +609,222 @@ model RegistrationDocument {
   createdAt      DateTime     @default(now())
 
   @@index([registrationId])
+}
+
+// ---------- Social media and marketing (12 Dec 2026) ----------
+enum SocialNetwork {
+  FACEBOOK
+  INSTAGRAM
+  TIKTOK
+  SNAPCHAT
+  WHATSAPP
+}
+
+enum PostStatus {
+  DRAFT
+  SCHEDULED
+  PUBLISHING
+  PUBLISHED
+  PARTIAL
+  FAILED
+}
+
+enum DeliveryStatus {
+  PENDING
+  PROCESSING
+  PUBLISHED
+  FAILED
+}
+
+enum PromoKind {
+  PERCENT
+  FIXED
+}
+
+enum BroadcastStatus {
+  DRAFT
+  SCHEDULED
+  SENDING
+  SENT
+  FAILED
+}
+
+/// A marketing campaign: groups posts, promo codes and WhatsApp broadcasts, and owns the tracked links (utm_campaign = slug).
+model Campaign {
+  id         String          @id @default(cuid())
+  name       String
+  slug       String          @unique
+  objective  String          @default("SIGNUPS")
+  /// Landing path the tracked links open, e.g. / or /signup.
+  landing    String          @default("/")
+  startsAt   DateTime?
+  endsAt     DateTime?
+  budget     Decimal?        @db.Decimal(12, 3)
+  notes      String?
+  active     Boolean         @default(true)
+  createdAt  DateTime        @default(now())
+  posts      SocialPost[]
+  promotions Promotion[]
+  broadcasts Broadcast[]
+  clicks     CampaignClick[]
+  companies  Company[]
+}
+
+/// One post written once (EN/AR/UR) and published to several networks.
+model SocialPost {
+  id          String           @id @default(cuid())
+  campaignId  String?
+  campaign    Campaign?        @relation(fields: [campaignId], references: [id])
+  title       String
+  textEn      String           @default("")
+  textAr      String           @default("")
+  textUr      String           @default("")
+  /// Language used for networks that take one caption.
+  primaryLang String           @default("ar")
+  mediaUrls   String[]
+  /// NONE, IMAGE or VIDEO.
+  mediaType   String           @default("NONE")
+  /// Add the campaign's tracked link to the caption.
+  addLink     Boolean          @default(true)
+  networks    SocialNetwork[]
+  /// WhatsApp: audience and approved marketing template for the broadcast.
+  audienceId  String?
+  waTemplate  String?
+  status      PostStatus       @default(DRAFT)
+  scheduledAt DateTime?
+  publishedAt DateTime?
+  createdById String?
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  deliveries  SocialDelivery[]
+  broadcasts  Broadcast[]
+
+  @@index([status, scheduledAt])
+  @@index([campaignId])
+}
+
+/// The post on one network: id and link there, status, and results pulled back.
+model SocialDelivery {
+  id          String         @id @default(cuid())
+  postId      String
+  post        SocialPost     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  network     SocialNetwork
+  status      DeliveryStatus @default(PENDING)
+  externalId  String?
+  /// Network job id while it is still processing (Instagram container, TikTok publish id).
+  jobId       String?
+  url         String?
+  error       String?
+  /// reach, impressions, likes, comments, shares, views, clicks (whatever the network gives).
+  metrics     Json?
+  metricsAt   DateTime?
+  demo        Boolean        @default(false)
+  publishedAt DateTime?
+  updatedAt   DateTime       @updatedAt
+
+  @@unique([postId, network])
+}
+
+model Promotion {
+  id               String                @id @default(cuid())
+  code             String                @unique
+  name             String
+  description      String?
+  kind             PromoKind
+  /// Percent (e.g. 10 = 10%) or OMR amount, before VAT.
+  value            Decimal               @db.Decimal(12, 3)
+  maxDiscount      Decimal?              @db.Decimal(12, 3)
+  minSubtotal      Decimal?              @db.Decimal(12, 3)
+  startsAt         DateTime?
+  endsAt           DateTime?
+  maxUses          Int?
+  perCustomer      Int                   @default(1)
+  usedCount        Int                   @default(0)
+  truckTypes       TruckType[]
+  /// "Muscat>Sohar"; empty = every lane.
+  lanes            String[]
+  newCustomersOnly Boolean               @default(false)
+  active           Boolean               @default(true)
+  campaignId       String?
+  campaign         Campaign?             @relation(fields: [campaignId], references: [id])
+  createdAt        DateTime              @default(now())
+  redemptions      PromotionRedemption[]
+}
+
+model PromotionRedemption {
+  id          String    @id @default(cuid())
+  promotionId String
+  promotion   Promotion @relation(fields: [promotionId], references: [id])
+  companyId   String
+  company     Company   @relation(fields: [companyId], references: [id])
+  shipmentId  String    @unique
+  shipment    Shipment  @relation(fields: [shipmentId], references: [id])
+  discount    Decimal   @db.Decimal(12, 3)
+  createdAt   DateTime  @default(now())
+
+  @@index([promotionId])
+  @@index([companyId])
+}
+
+/// A saved group of shippers. Filters are evaluated in our database; only opted-in users are ever messaged.
+model Audience {
+  id          String      @id @default(cuid())
+  name        String
+  description String?
+  filters     Json
+  createdAt   DateTime    @default(now())
+  broadcasts  Broadcast[]
+}
+
+/// WhatsApp marketing broadcast with an approved MARKETING template.
+model Broadcast {
+  id          String             @id @default(cuid())
+  name        String
+  campaignId  String?
+  campaign    Campaign?          @relation(fields: [campaignId], references: [id])
+  postId      String?
+  post        SocialPost?        @relation(fields: [postId], references: [id])
+  audienceId  String
+  audience    Audience           @relation(fields: [audienceId], references: [id])
+  /// Template name (Meta/Infobip/Vonage) or Content SID (Twilio); Arabic and Urdu variants optional.
+  template    String
+  templateAr  String?
+  templateUr  String?
+  /// Body variables {{1}}, {{2}}... ; {name} = first name, {link} = tracked link, {code} = promo code.
+  params      String[]
+  status      BroadcastStatus    @default(DRAFT)
+  scheduledAt DateTime?
+  sentAt      DateTime?
+  total       Int                @default(0)
+  sent        Int                @default(0)
+  failed      Int                @default(0)
+  createdById String?
+  createdAt   DateTime           @default(now())
+  messages    BroadcastMessage[]
+
+  @@index([status, scheduledAt])
+}
+
+model BroadcastMessage {
+  id          String    @id @default(cuid())
+  broadcastId String
+  broadcast   Broadcast @relation(fields: [broadcastId], references: [id], onDelete: Cascade)
+  userId      String
+  user        User      @relation(fields: [userId], references: [id])
+  status      String
+  error       String?
+  at          DateTime  @default(now())
+
+  @@unique([broadcastId, userId])
+}
+
+/// A click on a tracked link. No IP or personal data is stored.
+model CampaignClick {
+  id         String   @id @default(cuid())
+  campaignId String
+  campaign   Campaign @relation(fields: [campaignId], references: [id])
+  source     String
+  at         DateTime @default(now())
+
+  @@index([campaignId, at])
 }

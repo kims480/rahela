@@ -14,6 +14,11 @@ export function AccountDialog({ me, onClose, onSaved }: { me: any; onClose: () =
   const [err, setErr] = useState<string | null>(null);
   const [ok, setOk] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [offers, setOffers] = useState<boolean>(!!me.marketingOptIn);
+  const toggleOffers = async (on: boolean) => {
+    setOffers(on);
+    try { await api('/auth/me/marketing', { method: 'POST', body: { enabled: on } }); } catch (e: any) { setOffers(!on); setErr(e.message); }
+  };
 
   useEffect(() => { ref.current?.showModal(); }, []);
 
@@ -56,6 +61,9 @@ export function AccountDialog({ me, onClose, onSaved }: { me: any; onClose: () =
             <input id="ac-new" type="password" value={next} onChange={(e) => setNext(e.target.value)} autoComplete="new-password" minLength={8} />
             <span className="sub">{t('At least 8 characters, with a letter and a number.')}</span></div>
         </div>
+        {me.role === 'SHIPPER' && <label style={{ display: 'flex', gap: 10, alignItems: 'flex-start', fontSize: 13 }}>
+          <input type="checkbox" checked={offers} onChange={(e) => toggleOffers(e.target.checked)} style={{ width: 18, height: 18, marginTop: 2 }} />
+          <span><b>{t('Offers and news on WhatsApp')}</b><br /><span className="sub">{t('Promo codes and new lanes, a few times a month. Your number is never shared with social networks.')}</span></span></label>}
         {err && <span className="err">{err}</span>}
         {ok && <span className="sub" style={{ color: 'var(--md-primary)', fontWeight: 600 }}>✓ {ok}</span>}
         <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>

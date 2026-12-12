@@ -33,13 +33,16 @@ import { SettingsService } from './settings/settings.service';
 import { PaymentProvider, PaymentsController, PaymentsService } from './payments/payments';
 import { ShipmentsController } from './shipments/shipments.controller';
 import { ShipmentsService } from './shipments/shipments.service';
+import { MarketingController, MarketingPublicController } from './marketing/marketing.controller';
+import { PromotionsService } from './marketing/promotions';
+import { SocialService } from './marketing/social.service';
 
 @Module({
   imports: [
     PrismaModule,
     JwtModule.register({ global: true, secret: process.env.JWT_SECRET ?? 'dev-secret', signOptions: { expiresIn: '30d' } }),
   ],
-  controllers: [AuthController, ShipmentsController, OpsController, InvoicesController, PaymentsController, DriverController, CarrierController, NotificationsController, PublicController, FilesController, SettingsController, AdminController, DataController, FeedbackController, ApiClientsController, GovController, McpController, WaybillController, ComplianceController],
-  providers: [CacheService, WaybillService, ComplianceService, FeedbackService, InvoiceDocService, ApiKeyService, ApiKeyGuard, ApiCallLogger, GovService, MessageQueue, MailService, ShipmentsService, AuditService, NotificationsService, MessagingService, SettingsService, PaymentProvider, PaymentsService, { provide: APP_GUARD, useClass: AuthGuard }],
+  controllers: [MarketingController, MarketingPublicController, AuthController, ShipmentsController, OpsController, InvoicesController, PaymentsController, DriverController, CarrierController, NotificationsController, PublicController, FilesController, SettingsController, AdminController, DataController, FeedbackController, ApiClientsController, GovController, McpController, WaybillController, ComplianceController],
+  providers: [PromotionsService, SocialService, CacheService, WaybillService, ComplianceService, FeedbackService, InvoiceDocService, ApiKeyService, ApiKeyGuard, ApiCallLogger, GovService, MessageQueue, MailService, ShipmentsService, AuditService, NotificationsService, MessagingService, SettingsService, PaymentProvider, PaymentsService, { provide: APP_GUARD, useClass: AuthGuard }],
 })
 export class AppModule {}

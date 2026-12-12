@@ -170,6 +170,27 @@ const G = [
     { go: '/ops/data', target: css('main [role=tab]', { hasText: 'Vehicles' }), click: true },
     { target: css(`main button[aria-label="${T('Edit')}"]`, { nth: 0 }), click: true },
   ] },
+  { id: 'admin-social-post', who: 'admin', steps: [
+    { go: '/ops/social/posts', target: btn('New post', { in: 'main' }), click: true },
+    { target: css('#pt'), fill: 'Barka to Sohar launch', also: async (p) => { await p.locator('#pc').selectOption({ index: 1 }).catch(() => undefined); } },
+    { target: css('.sm-comp textarea'), fill: 'شاحنات موثّقة بين بركاء وصحار. خصم 10% على أول رحلة بالرمز SOHAR10.',
+      also: async (p) => { await p.locator('.sm-langs button').nth(1).click(); await p.locator('.sm-comp textarea').fill('Verified trucks between Barka and Sohar. 10% off your first trip with SOHAR10.'); } },
+    { target: css('.sm-add'), also: async (p) => { await p.locator('.sm-media input[type=file]').setInputFiles(require('path').join(__dirname, '../public/og-en.jpg')); await p.waitForTimeout(1200); } },
+    { target: css('.sm-prev-tabs button', { nth: 1 }), click: true },
+    { target: btn('Publish now', { in: 'dialog' }), click: true, wait: 2500 },
+  ] },
+  { id: 'admin-promotions', who: 'admin', steps: [
+    { go: '/ops/social/promotions', target: btn('New promo code', { in: 'main' }), click: true },
+    { target: css('#pc'), fill: lang === 'en' ? 'MUSCAT15' : `MUSCAT15${lang.toUpperCase()}`, also: async (p) => { await p.locator('#pn').fill('15% off Muscat to Sohar'); await p.locator('[aria-label="' + T('Value') + '"]').fill('15'); } },
+    { target: btn('Add route', { in: 'dialog' }), click: true },
+    { target: btn('Save', { in: 'dialog', exact: true }), click: true, wait: 1500 },
+  ] },
+  { id: 'admin-whatsapp-offer', who: 'admin', steps: [
+    { go: '/ops/social/audiences', target: btn('New offer', { in: 'main' }), click: true },
+    { target: css('#bn'), fill: 'December lanes offer', also: async (p) => { await p.locator('#bt').fill('rahelah_offer'); } },
+    { target: btn('Save offer', { in: 'dialog' }), click: true, wait: 1500 },
+    { target: btn('Send', { in: 'main', exact: true, nth: 0 }), click: true },
+  ] },
   { id: 'admin-feedback', who: 'admin', steps: [
     { go: '/ops/feedback', target: css('main tr, main .card', { nth: 1 }) },
   ] },

@@ -105,7 +105,7 @@ function QuoteBuilder({ s, carriers, busy, run }: { s: any; carriers: any[]; bus
   useEffect(() => {
     const c = Number(cost);
     if (!(c > 0)) { setP(null); return; }
-    const t = setTimeout(() => api(`/ops/pricing?carrierCost=${c}&takeRate=${rate}`).then(setP).catch(() => setP(null)), 200);
+    const t = setTimeout(() => api(`/ops/pricing?carrierCost=${c}&takeRate=${rate}&shipmentId=${s.id}`).then(setP).catch(() => setP(null)), 200);
     return () => clearTimeout(t);
   }, [cost, rate]);
 
@@ -135,7 +135,10 @@ function QuoteBuilder({ s, carriers, busy, run }: { s: any; carriers: any[]; bus
     <span className="lbl">{t('Take rate')}</span>
     <div className="seg">{[0.08, 0.12, 0.15].map((r) => <button key={r} className={rate === r ? 'on' : ''} onClick={() => setRate(r)}>{Math.round(r * 100)}%</button>)}</div>
     <div className="calc">
-      <div><span>{t('Customer price = cost ÷ (1 − rate)')}</span><b>{omr(p?.price)}</b></div>
+      <div><span>{t('Customer price = cost ÷ (1 − rate)')}</span><b>{omr(p?.listPrice ?? p?.price)}</b></div>
+      {p?.promoCode && (p.promoApplied
+        ? <div><span>{t('Promo code {code}', { code: p.promoCode })}</span><b>−{omr(p.discount)}</b></div>
+        : <div className="warnline" style={{ fontSize: 12 }}>{t('Promo code {code} does not apply: {why}', { code: p.promoCode, why: t(p.promoReason ?? '') })}</div>)}
       <div><span>{t('VAT 5%')}</span><b>{omr(p?.vat)}</b></div>
       <div><span>{t('Shipper pays')}</span><b>{omr(p?.total)}</b></div>
       <hr />

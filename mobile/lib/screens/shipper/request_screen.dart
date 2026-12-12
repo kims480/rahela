@@ -35,6 +35,7 @@ class _RequestScreenState extends State<RequestScreen> {
   final _dropAddr = TextEditingController();
   final _weight = TextEditingController(text: '5');
   final _notes = TextEditingController();
+  final _promo = TextEditingController();
   late String _pickupCity = widget.pickupCity, _dropCity = widget.dropCity, _truck = widget.truck;
   String _cargo = 'STEEL';
   DateTime _pickupAt = DateTime.now().add(const Duration(days: 1)).copyWith(hour: 7, minute: 0);
@@ -130,6 +131,11 @@ class _RequestScreenState extends State<RequestScreen> {
           Padding(padding: const EdgeInsets.fromLTRB(4, 2, 4, 12),
               child: Text(t('Required by the Ministry of Transport (Article 20 bis)'), style: TextStyle(fontSize: 13, color: W.muted))),
           ConsignmentFields(_cg),
+          const SizedBox(height: 16),
+          Padding(padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: TextFormField(controller: _promo, textCapitalization: TextCapitalization.characters,
+                  decoration: InputDecoration(labelText: t('Promo code (optional)'), prefixIcon: const Icon(Icons.local_offer_outlined),
+                      helperText: t('Applied to your quote, before VAT.')))),
           const SizedBox(height: 12),
           Padding(padding: const EdgeInsets.symmetric(horizontal: 8),
               child: Text(t('Standard, non-hazardous loads. A dispatcher handles anything oversized.'),
@@ -235,6 +241,7 @@ class _RequestScreenState extends State<RequestScreen> {
         'truckType': _truck,
         'pickupAt': _pickupAt.toUtc().toIso8601String(),
         'photoUrls': _photos,
+        if (_promo.text.trim().isNotEmpty) 'promoCode': _promo.text.trim().toUpperCase(),
         ..._cg.body(),
       });
       if (mounted) Navigator.pop<Shipment>(context, s);

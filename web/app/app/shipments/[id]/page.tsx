@@ -32,7 +32,8 @@ export default function ShipmentDetail() {
             <div className="card panel" style={{ flex: 'unset' }}>
               <div className="quote"><span className="sub">{t('Fixed price · incl. 5% VAT')}</span><span className="big">{omr(open.total)}</span><span className="sub">{t('Valid until')} {when(open.validUntil)}</span></div>
               <div className="calc">
-                <div><span>{t('Freight')} · {t(TRUCK[s.truckType])}</span><b>{omr(open.price)}</b></div>
+                <div><span>{t('Freight')} · {t(TRUCK[s.truckType])}</span><b>{omr(Number(open.price) + Number(open.discount ?? 0))}</b></div>
+                {Number(open.discount) > 0 && <div><span>{t('Promo code {code}', { code: open.promoCode })}</span><b>−{omr(open.discount)}</b></div>}
                 <div><span>{t('VAT 5%')}</span><b>{omr(open.vat)}</b></div><hr />
                 <div><span>{t('Arrival window')}</span><b>{when(open.arrivalFrom)} – {clock(open.arrivalTo)}</b></div>
                 <div><span>{t('Free loading time')}</span><b>{t('{h} h, then {cur} {rate}/h', { h: open.freeLoadingH, cur: cur(), rate: Number(open.waitingRate) })}</b></div>

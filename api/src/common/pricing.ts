@@ -14,6 +14,11 @@ const toOmr = (baisa: number) => baisa / 1000;
 export interface QuoteBreakdown {
   carrierCost: number;
   takeRate: number;
+  /** Price before any promotion. */
+  listPrice: number;
+  /** Promotion discount, before VAT. */
+  discount: number;
+  /** Taxable price after the discount (what the invoice subtotal shows). */
   price: number;
   vat: number;
   total: number;
@@ -22,17 +27,26 @@ export interface QuoteBreakdown {
   belowFloor: boolean;
 }
 
-export function priceQuote(carrierCost: number, takeRate: number): QuoteBreakdown {
+/**
+ * A promotion discount comes off the price before VAT (VAT is charged on the discounted price)
+ * and is paid by the platform: the carrier cost never changes.
+ */
+export function priceQuote(carrierCost: number, takeRate: number, discount = 0): QuoteBreakdown {
   if (!(carrierCost > 0)) throw new Error('carrierCost must be positive');
   if (!(takeRate >= 0 && takeRate < 0.5)) throw new Error('takeRate must be between 0 and 0.5');
+  if (!(discount >= 0)) throw new Error('discount must not be negative');
   const costB = toBaisa(carrierCost);
-  const priceB = Math.round(costB / (1 - takeRate));
+  const listB = Math.round(costB / (1 - takeRate));
+  const discB = Math.min(toBaisa(discount), listB);
+  const priceB = listB - discB;
   const vatB = Math.round(priceB * VAT_RATE);
   const revB = priceB - costB;
   const contribB = revB - toBaisa(TRANSACTION_COST_OMR);
   return {
     carrierCost: toOmr(costB),
     takeRate,
+    listPrice: toOmr(listB),
+    discount: toOmr(discB),
     price: toOmr(priceB),
     vat: toOmr(vatB),
     total: toOmr(priceB + vatB),

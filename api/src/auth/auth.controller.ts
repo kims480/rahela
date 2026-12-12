@@ -28,6 +28,10 @@ class RegisterDto extends VerifyOtpDto {
   @IsString() @MinLength(2) @MaxLength(120) companyName: string;
   @IsOptional() @IsString() @MaxLength(30) crNumber?: string;
   @IsString() @MaxLength(60) city: string;
+  /** Tracked-link campaign (utm_campaign) the visitor arrived from. */
+  @IsOptional() @IsString() @MaxLength(40) campaign?: string;
+  /** Explicit opt-in to offers by WhatsApp. */
+  @IsOptional() @IsBoolean() marketing?: boolean;
 }
 
 const PW_MSG = 'Password needs at least 8 characters, with a letter and a number';
@@ -122,11 +126,12 @@ export class AuthController {
     }
     await this.checkOtp(dto);
     const isCarrier = dto.type === 'CARRIER';
+    const campaign = dto.campaign ? await this.prisma.campaign.findUnique({ where: { slug: dto.campaign }, select: { id: true } }) : null;
     const company = await this.prisma.company.create({
       data: {
-        type: dto.type, name: dto.companyName, crNumber: dto.crNumber || null, city: dto.city,
+        type: dto.type, name: dto.companyName, crNumber: dto.crNumber || null, city: dto.city, campaignId: campaign?.id ?? null,
         status: isCarrier ? 'PENDING' : 'APPROVED',
-        users: { create: { phone: dto.phone, name: dto.name, role: isCarrier ? Role.CARRIER_ADMIN : Role.SHIPPER } },
+        users: { create: { phone: dto.phone, name: dto.name, role: isCarrier ? Role.CARRIER_ADMIN : Role.SHIPPER, ...(dto.marketing ? { marketingOptIn: true, marketingOptInAt: new Date() } : {}) } },
         ...(isCarrier ? { documents: { create: [{ kind: 'CR', number: dto.crNumber }, { kind: 'NAQL_CARD' }, { kind: 'INSURANCE' }] } } : {}),
       },
       include: { users: true },
@@ -210,5 +215,11 @@ export class AuthController {
   @Post('me/messaging')
   setMessaging(@CurrentUser() u: AuthUser, @Body() dto: MessagingPrefDto) {
     return this.prisma.user.update({ where: { id: u.sub }, data: { messaging: dto.enabled }, select: { id: true, messaging: true } });
+  }
+
+  /** Opt in or out of offers and news by WhatsApp (marketing). Off unless the user turns it on. */
+  @Post('me/marketing')
+  setMarketing(@CurrentUser() u: AuthUser, @Body() dto: MessagingPrefDto) {
+    return this.prisma.user.update({ where: { id: u.sub }, data: { marketingOptIn: dto.enabled, marketingOptInAt: dto.enabled ? new Date() : null }, select: { id: true, marketingOptIn: true } });
   }
 }

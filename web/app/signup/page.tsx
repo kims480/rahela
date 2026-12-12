@@ -17,6 +17,7 @@ function SignupForm() {
   const [company, setCompany] = useState('');
   const [cr, setCr] = useState('');
   const [city, setCity] = useState('Muscat');
+  const [offers, setOffers] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const otp = useOtp('register');
@@ -27,7 +28,7 @@ function SignupForm() {
     try {
       if (!otp.sent) await otp.send();
       else {
-        const r = await api('/auth/register', { method: 'POST', body: { phone: otp.e164, code: otp.code, type, name, companyName: company, crNumber: cr || undefined, city } });
+        const r = await api('/auth/register', { method: 'POST', body: { phone: otp.e164, code: otp.code, type, name, companyName: company, crNumber: cr || undefined, city, marketing: offers, campaign: campaignSlug() } });
         setToken(r.token);
         router.replace(type === 'CARRIER' ? '/carrier/documents' : homeFor(r.user.role));
       }
@@ -50,6 +51,9 @@ function SignupForm() {
         <div className="grid2" style={{ gap: 10 }}>
           <div className="field"><label className="lbl" htmlFor="cr">{t(type === 'SHIPPER' ? 'CR number (optional)' : 'CR number')}</label><input id="cr" value={cr} onChange={(e) => setCr(e.target.value)} required={type === 'CARRIER'} disabled={otp.sent} /></div>
           <div className="field"><label className="lbl" htmlFor="city">{t('City')}</label><select id="city" value={city} onChange={(e) => setCity(e.target.value)} disabled={otp.sent}>{CITIES.map((c) => <option key={c} value={c}>{t(c)}</option>)}</select></div>
+          {type === 'SHIPPER' && <label className="check" style={{ display: 'flex', gap: 8, alignItems: 'flex-start', fontSize: 13 }}>
+            <input type="checkbox" checked={offers} onChange={(e) => setOffers(e.target.checked)} disabled={otp.sent} style={{ width: 18, height: 18, marginTop: 2 }} />
+            <span>{t('Send me offers and news on WhatsApp. You can stop them at any time.')}</span></label>}
         </div>
       </>)}
       {err && <span className="err">{t(err)}</span>}
@@ -57,6 +61,11 @@ function SignupForm() {
       <span className="sub">{t('Already have an account?')} <Link href="/login" style={{ fontWeight: 600 }}>{t('Sign in')}</Link></span>
     </form>
   );
+}
+
+/** Campaign from a tracked link in the last 30 days (set by the page script). */
+function campaignSlug() {
+  try { const v = JSON.parse(localStorage.getItem('rh_campaign') ?? 'null'); return v && Date.now() - v.at < 30 * 86_400_000 ? v.c : undefined; } catch { return undefined; }
 }
 
 export default function Signup() {

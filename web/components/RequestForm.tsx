@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import ConsignmentFields, { Consignment, consignmentBody, emptyConsignment } from './ConsignmentFields';
 import { CARGO, CITIES, SERVICE, TRUCK, TRUCK_MAX_T, api, upload } from '../lib/api';
-import { useLang } from '../lib/i18n';
+import { tr, useLang } from '../lib/i18n';
 
 const tomorrow7 = () => { const d = new Date(Date.now() + 86_400_000); d.setHours(7, 0, 0, 0); return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16); };
 
@@ -14,6 +14,13 @@ export default function RequestForm({ shippers, onCreated }: { shippers?: any[];
   const [photos, setPhotos] = useState<string[]>([]);
   const [cg, setCg] = useState<Consignment>(emptyConsignment());
   const [busy, setBusy] = useState(false);
+  const [promo, setPromo] = useState(() => (typeof window === 'undefined' ? '' : localStorage.getItem('rh_promo') ?? ''));
+  const [promoOk, setPromoOk] = useState<{ ok: boolean; reason?: string; name?: string; kind?: string; value?: number } | null>(null);
+  const checkPromo = async () => {
+    if (!promo.trim()) { setPromoOk(null); return; }
+    try { setPromoOk(await api('/promotions/check', { method: 'POST', body: { code: promo.trim(), truckType: f.truckType, from: f.pickupCity, to: f.dropCity } })); }
+    catch (e: any) { setPromoOk({ ok: false, reason: e.message }); }
+  };
   const [err, setErr] = useState<string | null>(null);
   const set = (k: keyof typeof f) => (e: any) => setF({ ...f, [k]: e.target.value });
 
@@ -34,8 +41,10 @@ export default function RequestForm({ shippers, onCreated }: { shippers?: any[];
         ...(f.cargoNotes ? { cargoNotes: f.cargoNotes } : {}), ...(f.contactName ? { contactName: f.contactName } : {}),
         ...(f.contactPhone ? { contactPhone: `+968${f.contactPhone.replace(/\D/g, '')}` } : {}),
         ...consignmentBody(cg),
+        ...(promo.trim() ? { promoCode: promo.trim() } : {}),
       };
       const s = shippers ? await api('/ops/shipments', { method: 'POST', body: { ...body, shipperId: f.shipperId } }) : await api('/shipments', { method: 'POST', body });
+      if (promo.trim()) localStorage.removeItem('rh_promo');
       onCreated(s);
     } catch (e: any) { setErr(e.message); } finally { setBusy(false); }
   };
@@ -61,6 +70,15 @@ export default function RequestForm({ shippers, onCreated }: { shippers?: any[];
         <div className="field"><label className="lbl" htmlFor="cph">{t('Contact mobile (+968, optional)')}</label><input id="cph" value={f.contactPhone} onChange={set('contactPhone')} inputMode="tel" /></div>
       </div>
       <ConsignmentFields c={cg} set={setCg} />
+      <div className="field"><label className="lbl" htmlFor="promo">{t('Promo code (optional)')}</label>
+        <div style={{ display: 'flex', gap: 8 }}>
+          <input id="promo" value={promo} onChange={(e) => { setPromo(e.target.value.toUpperCase()); setPromoOk(null); }} onBlur={checkPromo} autoCapitalize="characters" style={{ maxWidth: 220 }} dir="ltr" />
+          <button type="button" className="btn" onClick={checkPromo} disabled={!promo.trim()}>{t('Apply')}</button>
+        </div>
+        {promoOk && (promoOk.ok
+          ? <span className="sub ok-line">✓ {promoOk.name} · {promoOk.kind === 'PERCENT' ? t('{n}% off the freight price', { n: promoOk.value ?? 0 }) : t('{cur} {n} off the freight price', { cur: tr('OMR'), n: promoOk.value ?? 0 })}. {t('Applied to your quote, before VAT.')}</span>
+          : <span className="err">{t(promoOk.reason ?? '')}</span>)}
+      </div>
       <div className="field"><label className="lbl" htmlFor="nt">{t('Notes for the dispatcher')}</label><textarea id="nt" rows={2} value={f.cargoNotes} onChange={set('cargoNotes')} /></div>
       <div className="field"><label className="lbl" htmlFor="ph">{t('Cargo photos (optional)')}</label><input id="ph" type="file" accept="image/*" multiple onChange={(e) => addPhotos(e.target.files)} style={{ height: 'auto', padding: 8 }} />
         {photos.length > 0 && <span className="sub">{t('{n} photo(s) uploaded', { n: photos.length })}</span>}</div>

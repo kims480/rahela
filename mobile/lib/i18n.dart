@@ -2,6 +2,8 @@ import 'package:flutter/widgets.dart';
 
 /// Lightweight English/Arabic strings. Add keys here as screens grow.
 const _ar = <String, String>{
+  'Applied to your quote, before VAT.': 'يُطبق على عرض السعر قبل الضريبة.',
+  'Promo code (optional)': 'رمز الخصم (اختياري)',
   'Appearance': 'المظهر',
   'Light': 'فاتح',
   'Dark': 'داكن',
@@ -375,6 +377,8 @@ const _ar = <String, String>{
 };
 /// Urdu. Machine-drafted: have a native Urdu speaker review before launch.
 const _ur = <String, String>{
+  'Applied to your quote, before VAT.': 'آپ کے کوٹیشن پر VAT سے پہلے لاگو ہوگا۔',
+  'Promo code (optional)': 'پرومو کوڈ (اختیاری)',
   "Appearance": "ظاہری شکل",
   "Light": "ہلکا",
   "Dark": "گہرا",

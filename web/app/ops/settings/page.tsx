@@ -27,7 +27,7 @@ export default function Settings() {
   const { t } = useLang();
   const [groups, setGroups] = useState<Group[]>([]);
   const [status, setStatus] = useState<Record<string, string>>({});
-  const [open, setOpen] = useState('messaging');
+  const [open, setOpen] = useState(() => (typeof window !== 'undefined' && window.location.hash.slice(1)) || 'messaging');
   const [draft, setDraft] = useState<Record<string, string | boolean | null>>({});
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);

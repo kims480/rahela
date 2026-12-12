@@ -26,7 +26,7 @@ export class InvoiceDocService {
     const { users, ...shipper } = s.shipper;
     return {
       id: inv.id, number: inv.number, status: inv.status, issuedAt: inv.issuedAt, dueDate: inv.dueDate, paidAt: inv.paidAt,
-      subtotal: Number(inv.subtotal), vat: Number(inv.vat), total: Number(inv.total), vatRate: VAT_RATE, currency: 'OMR',
+      subtotal: Number(inv.subtotal), discount: Number(inv.discount ?? 0), promoCode: inv.promoCode ?? null, vat: Number(inv.vat), total: Number(inv.total), vatRate: VAT_RATE, currency: 'OMR',
       seller: { name: seller.COMPANY_LEGAL_NAME || 'Rahelah', vatNo: seller.COMPANY_VAT_NO, cr: seller.COMPANY_CR,
         address: seller.COMPANY_ADDRESS, phone: seller.COMPANY_PHONE, email: seller.MAIL_FROM },
       buyer: { name: shipper.name, cr: shipper.crNumber, city: shipper.city },
@@ -56,7 +56,7 @@ export class InvoiceDocService {
    <b>${esc(d.shipment.ref)}</b> · ${esc(d.shipment.from)} → ${esc(d.shipment.to)} · ${esc(d.shipment.truckType)} · ${d.shipment.weightT} t<br>
    <span style="color:#5b6b63">Issued ${day(d.issuedAt)} · Due ${day(d.dueDate)}${d.shipment.deliveredAt ? ` · Delivered ${day(d.shipment.deliveredAt)}` : ''}</span></div>
   <table style="width:100%;font-size:14px;border-collapse:collapse;border-top:1px solid #e3e9e5">
-   ${row('Freight service', 'خدمة النقل', omr(d.subtotal))}
+   ${d.discount > 0 ? `${row('Freight service', 'خدمة النقل', omr(d.subtotal + d.discount))}${row(`Discount (${esc(d.promoCode ?? 'promotion')})`, 'خصم', `−${omr(d.discount)}`)}${row('Taxable amount', 'المبلغ الخاضع للضريبة', omr(d.subtotal))}` : row('Freight service', 'خدمة النقل', omr(d.subtotal))}
    ${row(`VAT ${Math.round(d.vatRate * 100)}%`, 'ضريبة القيمة المضافة', omr(d.vat))}
    ${row('Total due', 'الإجمالي المستحق', omr(d.total), true)}
   </table>

@@ -7,6 +7,7 @@ import { Public } from '../common/auth';
 import { AuditService } from '../common/audit.service';
 import { AuthUser, CurrentUser, Roles } from '../common/auth';
 import { priceQuote } from '../common/pricing';
+import { PromotionsService } from '../marketing/promotions';
 import { InvoiceDocService } from '../admin/invoice-doc.service';
 import { CacheService } from '../common/cache.service';
 import { PrismaService } from '../common/prisma.service';
@@ -42,7 +43,7 @@ export const OPS_CACHE = ['ops:reports', 'ops:dashboard', 'ops:kpis'];
 @Roles(Role.DISPATCHER)
 @Controller('ops')
 export class OpsController {
-  constructor(private prisma: PrismaService, private svc: ShipmentsService, private audit: AuditService, private payments: PaymentsService, private cache: CacheService) {}
+  constructor(private prisma: PrismaService, private svc: ShipmentsService, private audit: AuditService, private payments: PaymentsService, private cache: CacheService, private promos: PromotionsService) {}
 
   @Get('shipments')
   shipments(@Query('status') status?: string, @Query('view') view?: 'queue' | 'live' | 'all') {
@@ -73,8 +74,12 @@ export class OpsController {
 
   /** Preview the quote maths without saving (used live by the quote builder). */
   @Get('pricing')
-  pricing(@Query('carrierCost') cost: string, @Query('takeRate') rate: string) {
-    return priceQuote(Number(cost), Number(rate));
+  async pricing(@Query('carrierCost') cost: string, @Query('takeRate') rate: string, @Query('shipmentId') shipmentId?: string) {
+    const base = priceQuote(Number(cost), Number(rate));
+    const ship = shipmentId ? await this.prisma.shipment.findUnique({ where: { id: shipmentId } }) : null;
+    if (!ship?.promoCode) return base;
+    const promo = await this.promos.forQuote(ship, base.listPrice);
+    return { ...priceQuote(Number(cost), Number(rate), promo.discount), promoCode: ship.promoCode, promoApplied: !!promo.code, promoReason: promo.reason };
   }
 
   @Post('shipments/:id/quote')
