@@ -24,6 +24,10 @@ on:
         type: choice
         options: [keep, check, remove]
         default: keep
+      admin_phone:
+        description: "Optional: make this Omani mobile number (8 digits) a platform admin"
+        type: string
+        default: ""
 
 concurrency:
   group: deploy-vps
@@ -98,8 +102,12 @@ jobs:
         if: steps.cfg.outputs.ready == 'true'
         env:
           DEMO_DATA: ${{ inputs.demo_data || 'keep' }}
+          ADMIN_PHONE: ${{ inputs.admin_phone || '' }}
         run: |
-          ssh -i ~/.ssh/id_deploy "$TARGET" "DOMAIN=$DOMAIN DEMO_DATA=$DEMO_DATA bash -s" <<'REMOTE'
+          ADMIN_PHONE=$(printf '%s' "$ADMIN_PHONE" | tr -d ' +-')
+          ADMIN_PHONE=${ADMIN_PHONE#968}
+          if [ -n "$ADMIN_PHONE" ] && ! printf '%s' "$ADMIN_PHONE" | grep -qE '^[0-9]{8}$'; then echo "::error::admin_phone must be 8 digits"; exit 1; fi
+          ssh -i ~/.ssh/id_deploy "$TARGET" "DOMAIN=$DOMAIN DEMO_DATA=$DEMO_DATA ADMIN_PHONE=$ADMIN_PHONE bash -s" <<'REMOTE'
           set -euo pipefail
           cd /opt/rahela/deploy
           # Docker (Hostinger's Ubuntu + Docker template already has it)
@@ -132,6 +140,7 @@ jobs:
           # database (BOOTSTRAP_ADMIN_* in deploy/.env) and never deletes anything.
           for i in $(seq 1 30); do $C exec -T api npx prisma migrate status </dev/null >/dev/null 2>&1 && break; sleep 4; done
           $C exec -T api npx prisma db seed </dev/null || echo "::warning::Bootstrap seed failed"
+          if [ -n "$ADMIN_PHONE" ]; then $C exec -T -e ENSURE_ADMIN_PHONE="+968$ADMIN_PHONE" api npx ts-node prisma/seed.ts </dev/null; fi
           # Removing the old demo rows is a one-off, run by hand from the Actions tab (check first, then remove).
           case "$DEMO_DATA" in
             check)  $C exec -T api npx ts-node prisma/purge-demo.ts </dev/null ;;
