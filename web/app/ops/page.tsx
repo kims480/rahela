@@ -1,23 +1,13 @@
 'use client';
 import Link from 'next/link';
-import { CSSProperties, useCallback, useEffect, useRef, useState } from 'react';
+import { CSSProperties, useCallback, useEffect, useState } from 'react';
 import Shell, { Badge, Icon, Kpi } from '../../components/Shell';
 import { BOARD_STATUS } from '../../components/ShipmentBoard';
 import { Donut, Hero, Panel, Ring } from '../../components/ui';
+import LaneMap from '../../components/LaneMap';
 import { EChart, Viz } from '../../components/EChart';
-import { CITY, TRUCK, api, cur, omr, route, money } from '../../lib/api';
-import GOVS from '../../components/landing/oman-map.json';
+import { TRUCK, api, omr, route, money } from '../../lib/api';
 import { locale, tr, useLang } from '../../lib/i18n';
-
-/** Governorate outlines (Natural Earth, public domain) back in lng/lat for the lane map. Bundled, no map server. */
-const K = Math.cos((21 * Math.PI) / 180);
-const OMAN_GEO = { type: 'FeatureCollection', features: (GOVS as any[]).map((g) => ({
-  type: 'Feature', properties: { name: g.id, en: g.en, ar: g.ar },
-  geometry: { type: 'MultiPolygon', coordinates: g.rings.map((r: number[][]) => [r.map(([x, y]) => [+(x / K + 56.6).toFixed(4), +(21 - y).toFixed(4)])]) },
-})) };
-/** Where each city's name sits so neighbours (Barka, Muscat) don't collide. */
-const LABEL_AT: Record<string, string> = { Muscat: 'right', Barka: 'top', Sohar: 'left', Nizwa: 'left', Ibri: 'left', Sur: 'right', Duqm: 'right', Salalah: 'left' };
-const ll = (c: string): [number, number] => { const p = CITY[c] ?? CITY.Other; return [p[1], p[0]]; };
 
 type Dash = {
   kpis: { completedJobsThisMonth: number; onTimeRate: number | null; contributionPerJob: number | null; quoteAcceptanceRate: number | null; openReceivables: number; activeShippers: number; queue: number; live: number };
@@ -43,7 +33,6 @@ export default function Overview() {
   const [d, setD] = useState<Dash | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [range, setRange] = useState<'7d' | '6m'>('7d');
-  const chart = useRef<any>(null);
   const { t, lang } = useLang();
   const [queue, setQueue] = useState<any[]>([]);
   useEffect(() => {
@@ -61,51 +50,6 @@ export default function Overview() {
   const fvDelta = fvPrev ? (fvNow - fvPrev) / fvPrev : null;
 
   // ---------- chart options (memoised so charts only re-init on data or theme change) ----------
-  /** Lanes on the Oman map: terrain-toned land, glowing lanes, city labels as pills. */
-  const laneMap = useCallback((v: Viz, dark: boolean) => {
-    const L = d?.lanes ?? [];
-    const max = Math.max(1, ...L.map((l) => l.jobs));
-    const cities = [...new Set(L.flatMap((l) => [l.from, l.to]))];
-    const through = (c: string) => L.reduce((n, l) => n + (l.from === c || l.to === c ? l.jobs : 0), 0);
-    const pts = cities.map(ll);
-    const lng = pts.map((p) => p[0]), lat = pts.map((p) => p[1]);
-    const pad = 0.6;
-    const ar = lang !== 'en';
-    const land = dark ? ['#6b5a3c', '#54462f', '#3f3524'] : ['#d9b979', '#c09a5c', '#9b7a45'];
-    return {
-      backgroundColor: 'transparent',
-      tooltip: { trigger: 'item' },
-      geo: {
-        map: 'oman', roam: true, scaleLimit: { min: 0.8, max: 8 },
-        boundingCoords: [[Math.min(...lng) - pad, Math.max(...lat) + pad], [Math.max(...lng) + pad, Math.min(...lat) - pad]],
-        itemStyle: { areaColor: { type: 'radial', x: 0.4, y: 0.3, r: 1, colorStops: [{ offset: 0, color: land[0] }, { offset: 0.6, color: land[1] }, { offset: 1, color: land[2] }] },
-          borderColor: 'rgba(255,255,255,.28)', borderWidth: 0.8, shadowColor: 'rgba(0,0,0,.35)', shadowBlur: 14 },
-        emphasis: { disabled: false, label: { show: false }, itemStyle: { areaColor: dark ? '#7a6744' : '#e2c48a' } },
-        label: { show: false },
-        tooltip: { show: true, formatter: (p: any) => { const g = (GOVS as any[]).find((x) => x.id === p.name); return g ? (ar && lang === 'ar' ? g.ar : g.en) : ''; } },
-        select: { disabled: true },
-      },
-      series: [
-        {
-          type: 'lines', coordinateSystem: 'geo', zlevel: 1,
-          data: L.map((l) => ({ coords: [ll(l.from), ll(l.to)], lane: l, lineStyle: { width: 2.5 + (l.jobs / max) * 5 } })),
-          lineStyle: { color: '#46e08a', opacity: 0.95, curveness: 0.22, cap: 'round', shadowColor: '#2fe07a', shadowBlur: 12 },
-          effect: { show: true, period: 3.5, trailLength: 0.25, symbol: 'circle', symbolSize: 6, color: '#eafff2' },
-          emphasis: { lineStyle: { color: '#f5d06b', opacity: 1 } },
-          tooltip: { formatter: (p: any) => { const l = p.data.lane; return `<b>${route(l.from, l.to)}</b><br/>${tr('{n} delivered jobs', { n: l.jobs })}<br/>${omr(l.gmv)} ${tr('GMV')}`; } },
-        },
-        {
-          type: 'effectScatter', coordinateSystem: 'geo', zlevel: 2, rippleEffect: { scale: 2.6, brushType: 'stroke', color: '#f5c56b' },
-          data: cities.map((c) => ({ name: tr(c), value: [...ll(c), through(c)], label: { position: LABEL_AT[c] ?? 'left' } })),
-          symbolSize: (val: number[]) => 9 + Math.sqrt(val[2] / max) * 7,
-          itemStyle: { color: '#f2b84b', borderColor: '#fff', borderWidth: 2.5, shadowColor: 'rgba(0,0,0,.4)', shadowBlur: 6 },
-          label: { show: true, formatter: '{b}', color: '#fff', fontWeight: 700, fontSize: 12, backgroundColor: 'rgba(17,26,21,.82)', borderRadius: 9, padding: [5, 9], distance: 8 },
-          tooltip: { formatter: (p: any) => `<b>${p.name}</b><br/>${tr('{n} jobs', { n: p.value[2] })}` },
-        },
-      ],
-    };
-  }, [d, lang]); // eslint-disable-line react-hooks/exhaustive-deps
-
   const freight = useCallback((v: Viz) => {
     const pts = range === '7d' ? val.slice(-7).map((x) => ({ k: new Date(x.date).toLocaleDateString(locale(), { weekday: 'short' }), y: x.gmv }))
       : m.map((x) => ({ k: monthShort(x.month), y: x.gmv }));
@@ -140,12 +84,6 @@ export default function Overview() {
     };
   }, [d, lang]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const zoom = (f: number) => {
-    const c = chart.current; if (!c) return;
-    const z = c.getOption()?.geo?.[0]?.zoom ?? 1;
-    c.setOption({ geo: { zoom: Math.max(0.8, Math.min(8, z * f)) } });
-  };
-
   if (err) return <Shell area="ops" title="Overview"><span className="err">{err}</span></Shell>;
 
   return (
@@ -173,16 +111,8 @@ export default function Overview() {
 
           <div className="ov-grid">
             <Panel className="ov-map" title="Lanes on the Oman map" tools={<span className="live-pill"><i />{t('Live shipments')}</span>}>
-              <div className="mapbox">
-                {d.lanes.length ? <EChart maps={{ oman: OMAN_GEO }} option={laneMap} height={470} onReady={(c) => { chart.current = c; }}
-                  label={`${t('Delivered jobs by lane')}: ${d.lanes.map((l) => `${route(l.from, l.to)} ${l.jobs}`).join(', ')}`} />
-                  : <div className="empty" style={{ color: '#fff' }}>{t('No delivered jobs yet.')}</div>}
-                <div className="map-zoom">
-                  <button type="button" onClick={() => zoom(1.4)} aria-label={t('Zoom in')}><Icon n="add" /></button>
-                  <button type="button" onClick={() => zoom(1 / 1.4)} aria-label={t('Zoom out')}><Icon n="remove" /></button>
-                  <Link href="/ops/live" aria-label={t('Live map')} className="map-zoom-a"><Icon n="open_in_full" /></Link>
-                </div>
-              </div>
+              {d.lanes.length ? <LaneMap lanes={d.lanes} height={typeof window !== 'undefined' && window.innerWidth < 700 ? 300 : 470} />
+                : <div className="empty">{t('No delivered jobs yet.')}</div>}
             </Panel>
 
             <Panel title="Shipment status">
