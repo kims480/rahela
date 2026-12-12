@@ -1541,4 +1541,5 @@ export const AR: Record<string, string> = {
   '{a} job offers are waiting and {b} trucks are on the road.': '{a} عروض عمل بانتظارك و{b} شاحنات على الطريق.',
   'past the due date': 'تجاوزت تاريخ الاستحقاق',
   'within 45 days': 'خلال 45 يومًا',
+  'Needs action': 'تحتاج إجراء',
 };

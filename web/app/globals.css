@@ -1205,3 +1205,56 @@ td.chk, th.chk { width: 44px; padding-inline-end: 0; }
 .tb-sep { width: 1px; height: 24px; background: var(--tile-line); margin: 0 4px; }
 .ptabs { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; }
 .ptabs button { padding: 0 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ---- Density pass (user feedback 12 Dec): smaller headings, less empty space, more information per screen ---- */
+.topbar { min-height: 60px; padding: 10px 20px 8px; }
+.topbar .title { font-size: 21px; }
+[dir="rtl"] .topbar .title { font-size: 20px; }
+.subtitle { font-size: 12.5px; }
+.main { padding: 2px 20px 24px; gap: 12px; }
+.side { width: 220px; padding: 12px 10px 10px; }
+.side .brand { padding: 4px 6px 12px; }
+.side a.nav { height: 36px; font-size: 13px; }
+.hero-banner { min-height: 0; padding: 16px 20px; border-radius: 16px; }
+.hb-copy h2 { font-size: clamp(19px, 1.7vw, 24px); }
+.hb-copy p { font-size: 13.5px; }
+.qa { width: 88px; min-height: 74px; padding: 8px 4px; gap: 5px; font-size: 11.5px; border-radius: 12px; }
+.qa .ms { font-size: 24px; }
+.kpis { gap: 10px; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
+.kpi, [data-theme="dark"] .kpi { padding: 10px 12px; display: grid; grid-template-columns: 26px minmax(0, 1fr); column-gap: 8px; align-items: center; border-radius: 14px; }
+.kpi .k-ic { width: 26px; height: 26px; margin: 0; grid-row: 1; }
+.kpi .k-ic .ms { font-size: 22px; }
+.kpi .l { grid-row: 1; grid-column: 2; }
+.kpi .k-row, .kpi .n { grid-column: 1 / -1; }
+.kpi .v { font-size: clamp(18px, 1.35vw, 22px); }
+.kpis.row-kpi .kpi { grid-template-columns: 38px minmax(0, 1fr); padding: 10px 12px; }
+.kpis.row-kpi .k-ic { width: 38px; height: 38px; grid-row: span 3; }
+.kpis.row-kpi .kpi .l { grid-row: auto; }
+.kpis.row-kpi .k-row, .kpis.row-kpi .kpi .n { grid-column: 2; }
+.pcard { padding: 12px 14px; gap: 10px; }
+.pcard.flush > .pcard-h { padding: 12px 14px 8px; }
+.pcard-h h3 { font-size: 15px; }
+.ov-grid, .board, .row { gap: 12px; }
+.fv-big { font-size: 22px; }
+th { padding: 9px 10px; font-size: 12px; }
+td { height: 46px; padding: 6px 10px; font-size: 12.5px; }
+.board td { padding: 6px 10px; }
+.fchip, .chip { height: 30px; padding: 0 12px; font-size: 12.5px; }
+.sfield, .tbtn { height: 36px; } .sfield input { height: 34px; } .tbtn.sq { width: 36px; }
+.search-pill { height: 36px; }
+.new-btn { height: 38px; padding: 0 14px; }
+.dpanel { top: 72px; padding: 14px; gap: 10px; max-height: calc(100vh - 86px); }
+.dp-head h3 { font-size: 17px; }
+.dp-ic { width: 38px; height: 38px; }
+.kv > div { padding: 7px 0; font-size: 12.5px; }
+.dp-actions .btn, .btn.dp-btn { height: 40px; }
+.ptabs button { height: 30px; font-size: 12.5px; }
+.badge { height: 24px; font-size: 11.5px; }
+.card.panel, .panel { padding: 14px; gap: 10px; }
+.sec-h { padding: 12px 14px 8px; font-size: 15px; }
+.empty { padding: 24px 16px; }
+@media (max-width: 1180px) and (min-width: 841px) { .side { width: 80px; } }
+.attn { display: flex; flex-direction: column; gap: 2px; border-top: 1px solid var(--tile-line); padding-top: 8px; }
+.attn-row { display: grid; grid-template-columns: 72px minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 5px 6px; border-radius: 8px; color: var(--md-on-surface); font-size: 12.5px; }
+.attn-row:hover { background: color-mix(in srgb, var(--md-primary) 6%, transparent); }
+.attn-row b { color: var(--md-primary); } .attn-row span:not(.badge) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

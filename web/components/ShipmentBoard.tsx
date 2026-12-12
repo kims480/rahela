@@ -44,7 +44,7 @@ export default function ShipmentBoard({ mode }: { mode: BoardMode }) {
     setRows(r); setCarriers(c);
     setSelId((cur) => {
       const want = cur ?? new URLSearchParams(location.search).get('id');
-      return want && r.some((x: any) => x.id === want) ? want : r[0]?.id ?? null;
+      return want && r.some((x: any) => x.id === want) ? want : (r.find((x: any) => ['REQUESTED', 'BOOKED', 'QUOTED'].includes(x.status)) ?? r[0])?.id ?? null;
     });
   }, [mode]);
   useEffect(() => { load(); const i = setInterval(load, 30_000); return () => clearInterval(i); }, [load]);

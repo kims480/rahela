@@ -1586,4 +1586,5 @@ export const UR: Record<string, string> = {
   '{a} job offers are waiting and {b} trucks are on the road.': '{a} کام کی پیشکشیں منتظر ہیں اور {b} ٹرک سڑک پر ہیں۔',
   'past the due date': 'مقررہ تاریخ گزر چکی',
   'within 45 days': '45 دنوں میں',
+  'Needs action': 'کارروائی درکار',
 };

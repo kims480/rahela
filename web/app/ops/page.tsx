@@ -1,7 +1,8 @@
 'use client';
 import Link from 'next/link';
 import { CSSProperties, useCallback, useEffect, useRef, useState } from 'react';
-import Shell, { Icon, Kpi } from '../../components/Shell';
+import Shell, { Badge, Icon, Kpi } from '../../components/Shell';
+import { BOARD_STATUS } from '../../components/ShipmentBoard';
 import { Donut, Hero, Panel, Ring } from '../../components/ui';
 import { EChart, Viz } from '../../components/EChart';
 import { CITY, TRUCK, api, cur, omr, route, money } from '../../lib/api';
@@ -44,7 +45,11 @@ export default function Overview() {
   const [range, setRange] = useState<'7d' | '6m'>('7d');
   const chart = useRef<any>(null);
   const { t, lang } = useLang();
-  useEffect(() => { api('/ops/dashboard').then(setD).catch((e) => setErr(e.message)); }, []);
+  const [queue, setQueue] = useState<any[]>([]);
+  useEffect(() => {
+    api('/ops/dashboard').then(setD).catch((e) => setErr(e.message));
+    api('/ops/shipments?view=queue').then(setQueue).catch(() => undefined);
+  }, []);
 
   const m = d?.months ?? [];
   const thisM = m[m.length - 1], prev = m[m.length - 2];
@@ -169,7 +174,7 @@ export default function Overview() {
           <div className="ov-grid">
             <Panel className="ov-map" title="Lanes on the Oman map" tools={<span className="live-pill"><i />{t('Live shipments')}</span>}>
               <div className="mapbox">
-                {d.lanes.length ? <EChart maps={{ oman: OMAN_GEO }} option={laneMap} height={420} onReady={(c) => { chart.current = c; }}
+                {d.lanes.length ? <EChart maps={{ oman: OMAN_GEO }} option={laneMap} height={470} onReady={(c) => { chart.current = c; }}
                   label={`${t('Delivered jobs by lane')}: ${d.lanes.map((l) => `${route(l.from, l.to)} ${l.jobs}`).join(', ')}`} />
                   : <div className="empty" style={{ color: '#fff' }}>{t('No delivered jobs yet.')}</div>}
                 <div className="map-zoom">
@@ -186,6 +191,17 @@ export default function Overview() {
                 { label: 'Waiting for quote', n: d.now.waitingQuote, color: '#e3a21a' },
                 { label: 'Waiting for shipper', n: d.now.awaitingShipper, color: '#2f7de1' },
               ]} />
+              {queue.length > 0 && (
+                <div className="attn">
+                  <span className="lbl">{t('Needs action')}</span>
+                  {queue.slice(0, 4).map((s) => (
+                    <Link key={s.id} href={`/ops/dispatch?id=${s.id}`} className="attn-row">
+                      <b>{s.ref}</b><span>{route(s.pickupCity, s.dropCity)}</span>
+                      <Badge status={s.status} map={BOARD_STATUS} />
+                    </Link>
+                  ))}
+                </div>
+              )}
             </Panel>
 
             <Panel title="Freight value" tools={
@@ -197,7 +213,7 @@ export default function Overview() {
                 {fvDelta != null && <span className={`delta ${fvDelta >= 0 ? 'up' : 'down'}`}><Icon n={fvDelta >= 0 ? 'arrow_upward' : 'arrow_downward'} />
                   {t(range === '7d' ? '{n}% vs last week' : '{n}% vs last month', { n: `${fvDelta >= 0 ? '+' : '−'}${Math.abs(fvDelta * 100).toFixed(1)}` })}</span>}
               </div>
-              <EChart option={freight} height={96} label={t('Freight value')} />
+              <EChart option={freight} height={170} label={t('Freight value')} />
             </Panel>
 
             <Panel title="Conversion funnel" note="Requests from the last 30 days">
