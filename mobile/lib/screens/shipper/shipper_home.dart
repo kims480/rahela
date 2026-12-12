@@ -125,6 +125,12 @@ class _TodayState extends State<_Today> {
             ],
           ),
           children: [
+            AttentionStrip([
+              Alert(Icons.task_alt_rounded, quoted.length, t('Quotes to review'), const Color(0xFFC08A2E), () => go(quoted.first)),
+              Alert(Icons.receipt_long_outlined, unpaid.length, t('Unpaid invoices'), const Color(0xFFD93B2B), () => goTo(2)),
+              Alert(Icons.local_shipping_outlined, moving.length, t('On the road'), const Color(0xFF2F6FB0), () => go(moving.first)),
+            ]),
+            const SizedBox(height: 10),
             QuickActions([
               QuickAction(Icons.add_road_rounded, t('Request a truck'), widget.onNew, primary: true),
               QuickAction(Icons.calculate_outlined, t('Get a quote'), widget.onNew),
@@ -133,11 +139,11 @@ class _TodayState extends State<_Today> {
             ]),
             for (final s in recentDone) ...[const SizedBox(height: 10),
               QuietLine(lx('${s.route} delivered ${whenInSentence(DateTime.tryParse('${s.pod?['createdAt'] ?? s.raw['updatedAt']}'))}', 'تم تسليم ${s.route} ${whenInSentence(DateTime.tryParse('${s.pod?['createdAt'] ?? s.raw['updatedAt']}'))}', '${s.route} ڈیلیور ہوا ${whenInSentence(DateTime.tryParse('${s.pod?['createdAt'] ?? s.raw['updatedAt']}'))}'))],
-            if (quoted.isNotEmpty) ...[const SizedBox(height: 16), _quoteFocus(quoted, api)],
-            const SizedBox(height: 16),
+            if (quoted.isNotEmpty) ...[const SizedBox(height: 10), _quoteFocus(quoted, api)],
+            const SizedBox(height: 10),
             LiveShipmentsCard(title: t('Your loads on the road'), live: moving, onOpen: go),
             if (unpaid.isNotEmpty) ...[
-              const SizedBox(height: 16),
+              const SizedBox(height: 10),
               Notice(
                 icon: Icons.receipt_long_outlined,
                 title: lx('Invoice due ${_due(unpaid.first)}', 'فاتورة مستحقة ${_due(unpaid.first)}', 'انوائس واجب الادا ${_due(unpaid.first)}'),

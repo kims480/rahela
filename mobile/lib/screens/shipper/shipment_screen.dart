@@ -104,7 +104,7 @@ class _ShipmentScreenState extends State<ShipmentScreen> {
         child: CustomScrollView(slivers: [
           SliverAppBar(
             pinned: true,
-            expandedHeight: 330,
+            expandedHeight: 250,
             title: Text(s.ref),
             actions: [
               IconButton(

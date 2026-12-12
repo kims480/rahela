@@ -2,6 +2,15 @@ import 'package:flutter/widgets.dart';
 
 /// Lightweight English/Arabic strings. Add keys here as screens grow.
 const _ar = <String, String>{
+  'Urgent quotes': 'تسعير عاجل',
+  'Late pickups': 'تحميل متأخر',
+  'Trucks to assign': 'شاحنات للتعيين',
+  'Awaiting shipper': 'بانتظار الشاحن',
+  'All clear, nothing needs you now': 'لا شيء يحتاجك الآن',
+  'Expiring docs': 'وثائق تنتهي',
+  'Idle trucks': 'شاحنات متوقفة',
+  'Unpaid invoices': 'فواتير غير مدفوعة',
+  'Quotes to review': 'عروض للمراجعة',
   'All': 'الكل',
   'In transit': 'في الطريق',
   'Quote ready': 'العرض جاهز',
@@ -483,6 +492,15 @@ const _ar = <String, String>{
 };
 /// Urdu. Machine-drafted: have a native Urdu speaker review before launch.
 const _ur = <String, String>{
+  'Urgent quotes': 'فوری قیمتیں',
+  'Late pickups': 'تاخیر سے پک اپ',
+  'Trucks to assign': 'تفویض کے لیے ٹرک',
+  'Awaiting shipper': 'شپر کا انتظار',
+  'All clear, nothing needs you now': 'ابھی کچھ زیر التوا نہیں',
+  'Expiring docs': 'ختم ہونے والی دستاویزات',
+  'Idle trucks': 'فارغ ٹرک',
+  'Unpaid invoices': 'غیر ادا شدہ انوائسز',
+  'Quotes to review': 'جائزے کے لیے قیمتیں',
   'All': 'سب',
   'In transit': 'راستے میں',
   'Quote ready': 'کوٹیشن تیار',

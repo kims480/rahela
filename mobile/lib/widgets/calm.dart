@@ -75,9 +75,9 @@ class CalmHeader extends StatelessWidget {
   CalmHeader({super.key, required this.overline, required this.title, this.actions = const [], Color? ink, Color? muted, this.inset = false});
   @override
   Widget build(BuildContext context) => Container(
-        margin: EdgeInsets.fromLTRB(inset ? 16 : 0, 8, inset ? 16 : 0, 14),
+        margin: EdgeInsets.fromLTRB(inset ? 12 : 0, 6, inset ? 12 : 0, 10),
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(24),
+          borderRadius: BorderRadius.circular(18),
           gradient: LinearGradient(begin: AlignmentDirectional.topStart, end: AlignmentDirectional.bottomEnd,
               colors: W.dark ? const [Color(0xFF0A2C1E), Color(0xFF11402C)] : const [Color(0xFF0B3A26), Color(0xFF176B43)]),
           boxShadow: W.dark ? null : [BoxShadow(color: const Color(0xFF0B3A26).withValues(alpha: .18), blurRadius: 16, offset: const Offset(0, 6))],
@@ -89,15 +89,15 @@ class CalmHeader extends StatelessWidget {
           PositionedDirectional(end: 40, bottom: -60, child: Container(width: 120, height: 120,
               decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white.withValues(alpha: .05)))),
           Padding(
-            padding: const EdgeInsetsDirectional.fromSTEB(20, 16, 8, 18),
+            padding: const EdgeInsetsDirectional.fromSTEB(16, 10, 6, 10),
             child: IconTheme(
               data: const IconThemeData(color: Colors.white),
               child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
                 Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   if (overline.isNotEmpty) Text(overline, maxLines: 2, overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 13, color: Colors.white.withValues(alpha: .78))),
-                  const SizedBox(height: 3),
-                  Text(title, style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w700, letterSpacing: -.5, color: Colors.white, height: 1.15)),
+                      style: TextStyle(fontSize: 11.5, color: Colors.white.withValues(alpha: .78))),
+                  const SizedBox(height: 1),
+                  Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700, letterSpacing: -.5, color: Colors.white, height: 1.15)),
                 ])),
                 ...actions,
               ]),
@@ -115,9 +115,9 @@ class SectionTitle extends StatelessWidget {
   SectionTitle(this.text, {super.key, this.trailing, Color? color}) : color = color ?? W.ink;
   @override
   Widget build(BuildContext context) => Padding(
-        padding: EdgeInsets.fromLTRB(4, 22, 4, 10),
+        padding: EdgeInsets.fromLTRB(4, 14, 4, 6),
         child: Row(children: [
-          Expanded(child: Text(text, style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700, color: color, letterSpacing: -.2))),
+          Expanded(child: Text(text, style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700, color: color, letterSpacing: -.2))),
           ?trailing,
         ]),
       );
@@ -136,7 +136,7 @@ class Group extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         child: Column(children: [
           for (var i = 0; i < children.length; i++) ...[
-            if (i > 0) Divider(height: 1, indent: 72, endIndent: 16, color: divider ?? W.line),
+            if (i > 0) Divider(height: 1, indent: 60, endIndent: 12, color: divider ?? W.line),
             children[i],
           ],
         ]),
@@ -159,20 +159,20 @@ class Row2 extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(20),
         child: Padding(
-          padding: EdgeInsets.fromLTRB(14, 12, 14, 12),
+          padding: EdgeInsets.fromLTRB(12, 9, 12, 9),
           child: Row(children: [
             Container(
-              width: 40, height: 40,
+              width: 36, height: 36,
               decoration: BoxDecoration(color: (iconColor == W.muted ? W.cardAlt : iconColor.withValues(alpha: W.dark ? .18 : .10)), borderRadius: BorderRadius.circular(12)),
-              child: Icon(icon, size: 21, color: iconColor == W.muted ? W.ink.withValues(alpha: .7) : iconColor),
+              child: Icon(icon, size: 19, color: iconColor == W.muted ? W.ink.withValues(alpha: .7) : iconColor),
             ),
-            SizedBox(width: 14),
+            SizedBox(width: 12),
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(title, style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700, color: ink)),
-              SizedBox(height: 2),
-              Text(sentence, style: TextStyle(fontSize: 13.5, color: muted, height: 1.3)),
+              Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: ink)),
+              SizedBox(height: 1),
+              Text(sentence, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: muted, height: 1.3)),
             ])),
-            if (trailing != null) ...[SizedBox(width: 12), Text(trailing!, style: TextStyle(fontSize: 14, color: ink))],
+            if (trailing != null) ...[SizedBox(width: 12), Text(trailing!, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: ink))],
             ?trailingWidget,
           ]),
         ),
@@ -210,18 +210,18 @@ class FocusBlock extends StatelessWidget {
       this.primaryFill, this.primaryInk});
   @override
   Widget build(BuildContext context) => Container(
-        padding: EdgeInsets.fromLTRB(0, 14, 0, 16),
-        decoration: color != null ? BoxDecoration(color: color, borderRadius: BorderRadius.circular(20)) : cardDecoration(radius: 20, accent: true),
+        padding: EdgeInsets.fromLTRB(0, 10, 0, 12),
+        decoration: color != null ? BoxDecoration(color: color, borderRadius: BorderRadius.circular(16)) : cardDecoration(radius: 16, accent: true),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Padding(
-            padding: EdgeInsets.symmetric(horizontal: 20),
+            padding: EdgeInsets.symmetric(horizontal: 14),
             child: Row(children: [
               Container(
                 padding: EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(color: (leadColor ?? W.navy).withValues(alpha: W.dark ? .22 : .12), borderRadius: BorderRadius.circular(99)),
-                child: Text(lead, style: TextStyle(color: leadColor ?? W.navy, fontWeight: FontWeight.w700, fontSize: 13)),
+                child: Text(lead, style: TextStyle(color: leadColor ?? W.navy, fontWeight: FontWeight.w700, fontSize: 11.5)),
               ),
-              if (leadTail != null) ...[SizedBox(width: 8), Expanded(child: Text(leadTail!, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: W.muted, fontSize: 13.5)))],
+              if (leadTail != null) ...[SizedBox(width: 8), Expanded(child: Text(leadTail!, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: W.muted, fontSize: 12)))],
             ]),
           ),
           SizedBox(height: 4),
@@ -231,16 +231,16 @@ class FocusBlock extends StatelessWidget {
           ],
           if (primary != null)
             Padding(
-              padding: EdgeInsets.fromLTRB(20, 10, 20, 0),
+              padding: EdgeInsets.fromLTRB(14, 8, 14, 0),
               child: Row(children: [
                 if (secondary != null) ...[
                   Expanded(flex: 2, child: FilledButton(
-                    style: FilledButton.styleFrom(backgroundColor: secondaryFill ?? W.cardAlt, foregroundColor: secondaryInk ?? W.ink, minimumSize: Size.fromHeight(50)),
+                    style: FilledButton.styleFrom(backgroundColor: secondaryFill ?? W.cardAlt, foregroundColor: secondaryInk ?? W.ink, minimumSize: Size.fromHeight(44)),
                     onPressed: onSecondary, child: Text(secondary!))),
                   SizedBox(width: 12),
                 ],
                 Expanded(flex: 3, child: FilledButton(
-                  style: FilledButton.styleFrom(minimumSize: Size.fromHeight(50), backgroundColor: primaryFill ?? W.navy, foregroundColor: primaryInk ?? W.onNavy),
+                  style: FilledButton.styleFrom(minimumSize: Size.fromHeight(44), backgroundColor: primaryFill ?? W.navy, foregroundColor: primaryInk ?? W.onNavy),
                   onPressed: onPrimary, child: Text(primary!))),
               ]),
             ),
@@ -256,17 +256,17 @@ class Notice extends StatelessWidget {
   Notice({super.key, required this.icon, required this.title, required this.sentence, required this.action, required this.onAction});
   @override
   Widget build(BuildContext context) => Container(
-        padding: EdgeInsets.fromLTRB(14, 12, 8, 12),
+        padding: EdgeInsets.fromLTRB(12, 8, 6, 8),
         decoration: cardDecoration(),
         child: Row(children: [
-          Container(width: 40, height: 40, decoration: BoxDecoration(color: W.warnSoft, borderRadius: BorderRadius.circular(12)),
-              child: Icon(icon, color: W.warn, size: 21)),
-          SizedBox(width: 14),
+          Container(width: 36, height: 36, decoration: BoxDecoration(color: W.warnSoft, borderRadius: BorderRadius.circular(12)),
+              child: Icon(icon, color: W.warn, size: 19)),
+          SizedBox(width: 12),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(title, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
-            Text(sentence, style: TextStyle(fontSize: 13.5, color: W.muted)),
+            Text(title, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
+            Text(sentence, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: W.muted)),
           ])),
-          TextButton(onPressed: onAction, child: Text(action, style: TextStyle(fontWeight: FontWeight.w700, color: W.navy, fontSize: 16))),
+          TextButton(onPressed: onAction, child: Text(action, style: TextStyle(fontWeight: FontWeight.w700, color: W.navy, fontSize: 14))),
         ]),
       );
 }

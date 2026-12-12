@@ -55,7 +55,7 @@ class _RequestScreenState extends State<RequestScreen> {
           ClipRRect(borderRadius: BorderRadius.circular(22), child: SizedBox(height: 170, child: SchematicMap.route(_pickupCity, _dropCity))),
           const SizedBox(height: 18),
           Padding(padding: const EdgeInsets.symmetric(horizontal: 4),
-              child: Text(t('Where is your next load going?'), style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700, letterSpacing: -.4))),
+              child: Text(t('Where is your next load going?'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, letterSpacing: -.3))),
           const SizedBox(height: 14),
           Group(children: [
             _place(Icons.radio_button_checked, W.navy, t('Pickup'), _pickupCity, _pickupAddr, (v) => setState(() => _pickupCity = v)),
