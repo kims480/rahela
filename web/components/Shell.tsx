@@ -23,7 +23,8 @@ export const NAV: Record<Area, Group[]> = {
   carrier: [{ id: 'main', items: [['/carrier', 'Overview', 'insights'], ['/carrier/jobs', 'Jobs', 'work', 'offers'], ['/carrier/fleet', 'Fleet', 'airport_shuttle'], ['/carrier/drivers', 'Drivers', 'badge'], ['/carrier/documents', 'Documents', 'description'], ['/carrier/payouts', 'Payouts', 'payments']] }],
   ops: [
     { id: 'main', items: [
-      ['/ops', 'Overview', 'insights'], ['/ops/dispatch', 'Dispatch', 'dashboard', 'toAssign'], ['/ops/requests', 'Requests', 'request_quote', 'needsQuote'],
+      ['/ops', 'Overview', 'insights'], ['/ops/attention', 'Needs action', 'notifications_active', 'attention'], ['/ops/dispatch', 'Dispatch', 'dashboard', 'toAssign'], ['/ops/requests', 'Requests', 'request_quote', 'needsQuote'],
+      ['/ops/incidents', 'Incidents', 'report', 'incidents'],
       ['/ops/orders', 'Orders', 'list_alt'], ['/ops/carriers', 'Carriers', 'local_shipping'], ['/ops/fleet', 'Fleet', 'airport_shuttle'],
       ['/ops/finance', 'Finance', 'account_balance_wallet'], ['/ops/files', 'Documents', 'folder_open'],
       ['/ops/mtcit/registrations', 'MTCIT', 'verified', undefined, true], ['/ops/mtcit', 'Compliance', 'gavel', undefined, true],
@@ -77,7 +78,11 @@ export default function Shell({ area, title, sub, actions, children }: { area: A
   useEffect(() => {
     if (!me) return;
     const load = () => {
-      if (area === 'ops') api('/ops/kpis').then((k) => setCounts({ needsQuote: k.needsQuote ?? 0, toAssign: k.toAssign ?? 0 })).catch(() => undefined);
+      if (area === 'ops') Promise.all([api('/ops/kpis'), api('/ops/attention').catch(() => null)]).then(([k, a]) => setCounts({
+        needsQuote: k.needsQuote ?? 0, toAssign: k.toAssign ?? 0,
+        attention: (a?.counts.high ?? 0) + (a?.counts.medium ?? 0),
+        incidents: (a?.items ?? []).filter((i: any) => i.kind === 'INCIDENT' || i.kind === 'DISPUTE').length,
+      })).catch(() => undefined);
       if (area === 'carrier') api('/carrier/overview').then((o) => setCounts({ offers: o.offers ?? 0 })).catch(() => undefined);
       if (area === 'app') api('/shipments').then((r: any[]) => setCounts({ waiting: r.filter((s) => s.status === 'QUOTED').length })).catch(() => undefined);
     };

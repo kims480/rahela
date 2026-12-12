@@ -4,8 +4,10 @@ import { useLang } from '../lib/i18n';
 
 const STEPS: [string, string][] = [
   ['REQUESTED', 'Request received'], ['QUOTED', 'Quote sent'], ['BOOKED', 'Booked'], ['ASSIGNED', 'Truck confirmed'],
-  ['AT_PICKUP', 'Arrived at pickup'], ['LOADED', 'Loaded'], ['IN_TRANSIT', 'In transit'], ['AT_DROPOFF', 'Arrived at drop-off'], ['DELIVERED', 'Delivered'],
+  ['EN_ROUTE', 'On the way to pickup'], ['AT_PICKUP', 'Arrived at pickup'], ['LOADED', 'Loaded'], ['IN_TRANSIT', 'In transit'], ['AT_DROPOFF', 'Arrived at drop-off'], ['DELIVERED', 'Delivered'],
 ];
+
+const END: Record<string, string> = { CANCELLED: 'Cancelled', EXPIRED: 'Expired', NO_CARRIER: 'No carrier found', DISPUTED: 'Disputed' };
 
 /** Vertical milestone list; done steps show their time and note. */
 export default function Timeline({ s }: { s: any }) {
@@ -17,7 +19,7 @@ export default function Timeline({ s }: { s: any }) {
     <ol className="timeline">
       {STEPS.map(([k, label], i) => {
         const e = last.get(k);
-        const state = s.status === 'DELIVERED' || i < cur ? 'done' : i === cur ? 'now' : 'todo';
+        const state = s.status === 'DELIVERED' || s.status === 'DISPUTED' || i < cur ? 'done' : i === cur ? 'now' : 'todo';
         return (
           <li key={k} className={state}>
             <i aria-hidden="true" />
@@ -25,7 +27,7 @@ export default function Timeline({ s }: { s: any }) {
           </li>
         );
       })}
-      {s.status === 'CANCELLED' && <li className="now"><i /><div><b>{t('Cancelled')}</b><span className="sub">{when(last.get('CANCELLED')?.at)}</span></div></li>}
+      {['CANCELLED', 'EXPIRED', 'NO_CARRIER', 'DISPUTED'].includes(s.status) && <li className="now"><i /><div><b>{t(END[s.status])}</b><span className="sub">{when(last.get(s.status)?.at)}{last.get(s.status)?.note ? ` · ${last.get(s.status).note}` : ''}</span></div></li>}
     </ol>
   );
 }

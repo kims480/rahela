@@ -49,7 +49,7 @@ export class InsightsService {
     const items: AttentionItem[] = [];
     const push = (i: Omit<AttentionItem, 'at'> & { at: Date }) => items.push({ ...i, at: i.at.toISOString() });
     const lane = (s: { pickupCity: string; dropCity: string }) => `${s.pickupCity} → ${s.dropCity}`;
-    const board = (id: string) => `/ops/dispatch?select=${id}`;
+    const board = (id: string) => `/ops/dispatch?id=${id}`;
 
     for (const s of requests) {
       const soon = s.pickupAt.getTime() - now.getTime() < DAY;
@@ -84,7 +84,7 @@ export class InsightsService {
     for (const i of incidents) {
       const sev: Severity = i.severity === 'HIGH' ? 'high' : i.severity === 'LOW' ? 'low' : 'medium';
       push({ kind: i.dispute ? 'DISPUTE' : 'INCIDENT', severity: sev, title: `${i.dispute ? 'Dispute' : i.type.charAt(0) + i.type.slice(1).toLowerCase()} on ${i.shipment.ref}`,
-        detail: `${i.ref} · ${i.description.slice(0, 120)} · ${i.owner ? `owner ${i.owner.name}` : 'no owner yet'}`, ref: i.shipment.ref, shipmentId: i.shipment.id, link: `/ops/incidents?select=${i.id}`, at: i.createdAt });
+        detail: `${i.ref} · ${i.description.slice(0, 120)} · ${i.owner ? `owner ${i.owner.name}` : 'no owner yet'}`, ref: i.shipment.ref, shipmentId: i.shipment.id, link: `/ops/incidents?id=${i.id}`, at: i.createdAt });
     }
     for (const d of docs) {
       const days = Math.ceil((d.expiresAt.getTime() - now.getTime()) / DAY);

@@ -60,7 +60,7 @@ export class NotificationsService {
     await this.cache.del('ops:attention');
     const s = i.shipment;
     const title = `${i.severity === 'HIGH' ? 'Urgent: ' : ''}${i.type.toLowerCase()} on ${s.ref}`;
-    await this.send(await this.staff(), title, `${i.ref}: ${i.description}`, `/ops/incidents?select=${i.id}`);
+    await this.send(await this.staff(), title, `${i.ref}: ${i.description}`, `/ops/incidents?id=${i.id}`);
     if (i.raisedByRole !== Role.SHIPPER) await this.send(await this.usersOf(s.shipperId), 'Problem reported on your shipment', `${s.ref}: our team is handling it (${i.ref}).`, `/shipments/${s.id}`);
     if (i.raisedByRole !== Role.CARRIER_ADMIN) await this.send(await this.usersOf(s.carrierId, [Role.CARRIER_ADMIN]), `Problem on ${s.ref}`, `${i.ref}: ${i.description}`, `/carrier`);
   }

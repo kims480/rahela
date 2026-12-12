@@ -200,6 +200,9 @@ export class OpsController {
 
   @Post('payouts/:id/mark-paid')
   async markPayoutPaid(@Param('id') id: string, @CurrentUser() u: AuthUser, @Body() dto: RefDto) {
+    const cur = await this.prisma.payout.findUnique({ where: { id } });
+    if (!cur) throw new NotFoundException();
+    if (cur.status === 'ON_HOLD') throw new BadRequestException('This payout is on hold for an open dispute. Close the dispute first.');
     const p = await this.prisma.payout.update({ where: { id }, data: { status: 'PAID', paidAt: new Date() } });
     await this.audit.log(u.sub, 'paid', 'Payout', id, { ref: dto.ref });
     return p;

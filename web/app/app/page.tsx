@@ -13,7 +13,7 @@ export default function ShipperDashboard() {
   const [list, setList] = useState<any[] | null>(null);
   const [sum, setSum] = useState<any>(null);
   useEffect(() => { api('/shipments').then(setList); api('/shipments/summary').then(setSum); }, []);
-  const open = (list ?? []).filter((s) => !['DELIVERED', 'CANCELLED'].includes(s.status));
+  const open = (list ?? []).filter((s) => !['DELIVERED', 'CANCELLED', 'EXPIRED'].includes(s.status));
   const needs = open.filter((s) => s.status === 'QUOTED');
   return (
     <Shell area="app" title="Overview">
