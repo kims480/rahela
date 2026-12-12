@@ -1,8 +1,9 @@
 'use client';
 import Link from 'next/link';
-import LogoMorph from '../../components/LogoMorph';
-import { CSSProperties, ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import Shell, { Icon } from '../../components/Shell';
+import { CSSProperties, useCallback, useEffect, useRef, useState } from 'react';
+import Shell, { Badge, Icon, Kpi } from '../../components/Shell';
+import { BOARD_STATUS } from '../../components/ShipmentBoard';
+import { Donut, Hero, Panel, Ring } from '../../components/ui';
 import { EChart, Viz } from '../../components/EChart';
 import { CITY, TRUCK, api, cur, omr, route, money } from '../../lib/api';
 import GOVS from '../../components/landing/oman-map.json';
@@ -26,83 +27,12 @@ type Dash = {
   truckMix: { type: string; jobs: number }[];
   daily: { date: string; requests: number; delivered: number }[];
   now: { moving: number; waitingQuote: number; awaitingShipper: number; carriers: number; shippers: number };
+  value?: { date: string; gmv: number }[];
+  pod?: { delivered: number; signed: number };
 };
 
 const monthShort = (k: string) => new Date(`${k}-01T00:00:00`).toLocaleDateString(locale(), { month: 'short' });
 const pct = (v: number | null) => (v == null ? '–' : `${Math.round(v * 100)}%`);
-
-/** Counts up from 0 once, eased; respects reduced motion. */
-function useCountUp(target: number, ms = 1200) {
-  const [v, setV] = useState(0);
-  useEffect(() => {
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { setV(target); return; }
-    let raf = 0; const t0 = performance.now();
-    const tick = (t: number) => {
-      const p = Math.min(1, (t - t0) / ms);
-      setV(target * (1 - Math.pow(1 - p, 3)));
-      if (p < 1) raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [target, ms]);
-  return v;
-}
-
-/** Card that tilts toward the pointer in 3D. */
-function Tilt({ children, className = '', style, max = 6 }: { children: ReactNode; className?: string; style?: CSSProperties; max?: number }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const move = (e: React.PointerEvent) => {
-    const el = ref.current; if (!el || e.pointerType !== 'mouse') return;
-    const r = el.getBoundingClientRect();
-    const x = (e.clientX - r.left) / r.width - 0.5, y = (e.clientY - r.top) / r.height - 0.5;
-    el.style.setProperty('--rx', `${(-y * max).toFixed(2)}deg`);
-    el.style.setProperty('--ry', `${(x * max).toFixed(2)}deg`);
-    el.style.setProperty('--gx', `${(x + 0.5) * 100}%`);
-    el.style.setProperty('--gy', `${(y + 0.5) * 100}%`);
-  };
-  const leave = () => { const el = ref.current; if (!el) return; el.style.setProperty('--rx', '0deg'); el.style.setProperty('--ry', '0deg'); };
-  return <div ref={ref} className={`tilt ${className}`} style={style} onPointerMove={move} onPointerLeave={leave}>{children}</div>;
-}
-
-function Ring({ value, label }: { value: number | null; label: string }) {
-  const v = useCountUp((value ?? 0) * 100);
-  const r = 30, c = 2 * Math.PI * r;
-  return (
-    <svg viewBox="0 0 76 76" width="76" height="76" role="img" aria-label={`${tr(label)}: ${pct(value)}`} className="ring">
-      <circle cx="38" cy="38" r={r} className="ring-track" />
-      <circle cx="38" cy="38" r={r} className="ring-val" strokeDasharray={`${(v / 100) * c} ${c}`} transform="rotate(-90 38 38)" />
-      <text x="38" y="43" textAnchor="middle" className="ring-txt">{value == null ? '–' : `${Math.round(v)}%`}</text>
-    </svg>
-  );
-}
-
-function Spark({ data }: { data: number[] }) {
-  const max = Math.max(1, ...data), w = 120, h = 36;
-  const pts = data.map((d, i) => `${(i / Math.max(1, data.length - 1)) * w},${h - 3 - (d / max) * (h - 8)}`).join(' ');
-  const last = pts.split(' ').pop()!.split(',');
-  return (
-    <svg viewBox={`0 0 ${w} ${h}`} width={w} height={h} className="spark" aria-hidden="true">
-      <polyline points={`0,${h} ${pts} ${w},${h}`} className="spark-fill" />
-      <polyline points={pts} className="spark-line" />
-      <circle cx={last[0]} cy={last[1]} r="3" className="spark-dot" />
-    </svg>
-  );
-}
-
-function Stat({ i, label, value, format, note, aside }: { i: number; label: string; value: number; format: (n: number) => string; note?: ReactNode; aside?: ReactNode }) {
-  const v = useCountUp(value);
-  const { t } = useLang();
-  return (
-    <Tilt className="card stat rise" style={{ '--i': i } as CSSProperties}>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>
-        <span className="stat-l">{t(label)}</span>
-        <span className="stat-v">{format(v)}</span>
-        {note && <span className="stat-n">{typeof note === 'string' ? t(note) : note}</span>}
-      </div>
-      {aside}
-    </Tilt>
-  );
-}
 
 function greeting() {
   const h = Number(new Date().toLocaleString('en-GB', { hour: 'numeric', hour12: false, timeZone: 'Asia/Muscat' }));
@@ -112,16 +42,26 @@ function greeting() {
 export default function Overview() {
   const [d, setD] = useState<Dash | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [range, setRange] = useState<'7d' | '6m'>('7d');
+  const chart = useRef<any>(null);
   const { t, lang } = useLang();
-  useEffect(() => { api('/ops/dashboard').then(setD).catch((e) => setErr(e.message)); }, []);
+  const [queue, setQueue] = useState<any[]>([]);
+  useEffect(() => {
+    api('/ops/dashboard').then(setD).catch((e) => setErr(e.message));
+    api('/ops/shipments?view=queue').then(setQueue).catch(() => undefined);
+  }, []);
 
   const m = d?.months ?? [];
   const thisM = m[m.length - 1], prev = m[m.length - 2];
-  const gmvDelta = thisM && prev && prev.gmv ? (thisM.gmv - prev.gmv) / prev.gmv : null;
-  const last30 = useMemo(() => (d ? d.daily.slice(-30).map((x) => x.delivered) : []), [d]);
+  const jobsDelta = thisM && prev && prev.jobs ? (thisM.jobs - prev.jobs) / prev.jobs : null;
+  const val = d?.value ?? [];
+  const wk = val.slice(-7).reduce((s, x) => s + x.gmv, 0), wkPrev = val.slice(0, 7).reduce((s, x) => s + x.gmv, 0);
+  const fvNow = range === '7d' ? wk : thisM?.gmv ?? 0;
+  const fvPrev = range === '7d' ? wkPrev : prev?.gmv ?? 0;
+  const fvDelta = fvPrev ? (fvNow - fvPrev) / fvPrev : null;
 
   // ---------- chart options (memoised so charts only re-init on data or theme change) ----------
-  /** Lanes on the Oman map: arc width = delivered jobs, moving arrow = direction, city dot = jobs through it. */
+  /** Lanes on the Oman map: terrain-toned land, glowing lanes, city labels as pills. */
   const laneMap = useCallback((v: Viz, dark: boolean) => {
     const L = d?.lanes ?? [];
     const max = Math.max(1, ...L.map((l) => l.jobs));
@@ -129,59 +69,60 @@ export default function Overview() {
     const through = (c: string) => L.reduce((n, l) => n + (l.from === c || l.to === c ? l.jobs : 0), 0);
     const pts = cities.map(ll);
     const lng = pts.map((p) => p[0]), lat = pts.map((p) => p[1]);
-    const pad = 0.55;
-    const ar = lang === 'ar';
+    const pad = 0.6;
+    const ar = lang !== 'en';
+    const land = dark ? ['#6b5a3c', '#54462f', '#3f3524'] : ['#d9b979', '#c09a5c', '#9b7a45'];
     return {
+      backgroundColor: 'transparent',
       tooltip: { trigger: 'item' },
       geo: {
-        map: 'oman', roam: true, scaleLimit: { min: 0.8, max: 6 },
+        map: 'oman', roam: true, scaleLimit: { min: 0.8, max: 8 },
         boundingCoords: [[Math.min(...lng) - pad, Math.max(...lat) + pad], [Math.max(...lng) + pad, Math.min(...lat) - pad]],
-        itemStyle: { areaColor: dark ? '#1C2620' : '#EEF4F0', borderColor: dark ? '#3A4A40' : '#C9D8CF', borderWidth: 1 },
-        emphasis: { disabled: false, label: { show: false }, itemStyle: { areaColor: dark ? '#24332A' : '#E1EDE5' } },
+        itemStyle: { areaColor: { type: 'radial', x: 0.4, y: 0.3, r: 1, colorStops: [{ offset: 0, color: land[0] }, { offset: 0.6, color: land[1] }, { offset: 1, color: land[2] }] },
+          borderColor: 'rgba(255,255,255,.28)', borderWidth: 0.8, shadowColor: 'rgba(0,0,0,.35)', shadowBlur: 14 },
+        emphasis: { disabled: false, label: { show: false }, itemStyle: { areaColor: dark ? '#7a6744' : '#e2c48a' } },
         label: { show: false },
-        tooltip: { show: true, formatter: (p: any) => { const g = (GOVS as any[]).find((x) => x.id === p.name); return g ? (ar ? g.ar : g.en) : ''; } },
+        tooltip: { show: true, formatter: (p: any) => { const g = (GOVS as any[]).find((x) => x.id === p.name); return g ? (ar && lang === 'ar' ? g.ar : g.en) : ''; } },
         select: { disabled: true },
       },
       series: [
         {
           type: 'lines', coordinateSystem: 'geo', zlevel: 1,
-          data: L.map((l) => ({ coords: [ll(l.from), ll(l.to)], lane: l,
-            lineStyle: { width: 2 + (l.jobs / max) * 7 } })),
-          lineStyle: { color: v.series[0], opacity: 0.85, curveness: 0.28, cap: 'round' },
-          effect: { show: true, period: 4, trailLength: 0, symbol: 'arrow', symbolSize: 9, color: v.series[1] },
-          emphasis: { lineStyle: { color: v.series[1], opacity: 1 } },
-          label: { show: true, position: 'middle', color: v.ink, fontWeight: 700, fontSize: 12,
-            backgroundColor: v.surface, borderColor: v.grid, borderWidth: 1, borderRadius: 8, padding: [3, 7],
-            formatter: (p: any) => String(p.data.lane.jobs) },
+          data: L.map((l) => ({ coords: [ll(l.from), ll(l.to)], lane: l, lineStyle: { width: 2.5 + (l.jobs / max) * 5 } })),
+          lineStyle: { color: '#46e08a', opacity: 0.95, curveness: 0.22, cap: 'round', shadowColor: '#2fe07a', shadowBlur: 12 },
+          effect: { show: true, period: 3.5, trailLength: 0.25, symbol: 'circle', symbolSize: 6, color: '#eafff2' },
+          emphasis: { lineStyle: { color: '#f5d06b', opacity: 1 } },
           tooltip: { formatter: (p: any) => { const l = p.data.lane; return `<b>${route(l.from, l.to)}</b><br/>${tr('{n} delivered jobs', { n: l.jobs })}<br/>${omr(l.gmv)} ${tr('GMV')}`; } },
         },
         {
-          type: 'effectScatter', coordinateSystem: 'geo', zlevel: 2, rippleEffect: { scale: 2.2, brushType: 'stroke' },
+          type: 'effectScatter', coordinateSystem: 'geo', zlevel: 2, rippleEffect: { scale: 2.6, brushType: 'stroke', color: '#f5c56b' },
           data: cities.map((c) => ({ name: tr(c), value: [...ll(c), through(c)], label: { position: LABEL_AT[c] ?? 'left' } })),
-          symbolSize: (val: number[]) => 8 + Math.sqrt(val[2] / max) * 8,
-          itemStyle: { color: v.series[0], borderColor: v.surface, borderWidth: 2 },
-          label: { show: true, position: 'right', formatter: '{b}', color: v.ink, fontWeight: 600, fontSize: 12,
-            textBorderColor: v.surface, textBorderWidth: 3 },
+          symbolSize: (val: number[]) => 9 + Math.sqrt(val[2] / max) * 7,
+          itemStyle: { color: '#f2b84b', borderColor: '#fff', borderWidth: 2.5, shadowColor: 'rgba(0,0,0,.4)', shadowBlur: 6 },
+          label: { show: true, formatter: '{b}', color: '#fff', fontWeight: 700, fontSize: 12, backgroundColor: 'rgba(17,26,21,.82)', borderRadius: 9, padding: [5, 9], distance: 8 },
           tooltip: { formatter: (p: any) => `<b>${p.name}</b><br/>${tr('{n} jobs', { n: p.value[2] })}` },
         },
       ],
     };
   }, [d, lang]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const growth = useCallback((v: Viz) => ({
-    grid: { left: 8, right: 92, top: 18, bottom: 4, containLabel: true },
-    tooltip: { trigger: 'axis', axisPointer: { type: 'line', lineStyle: { color: v.muted } },
-      formatter: (ps: any[]) => { const x = m[ps[0].dataIndex]; return `<b>${monthShort(x.month)} ${x.month.slice(0, 4)}</b><br/>${tr('GMV')} ${omr(x.gmv)}<br/>${tr('Revenue')} ${omr(x.revenue)}<br/>${tr('{n} jobs', { n: x.jobs })}`; } },
-    xAxis: { type: 'category', data: m.map((x) => monthShort(x.month)), boundaryGap: false, axisLine: { lineStyle: { color: v.grid } }, axisTick: { show: false }, axisLabel: { color: v.muted } },
-    yAxis: { type: 'value', splitLine: { lineStyle: { color: v.grid } }, axisLabel: { color: v.muted, formatter: (n: number) => (n >= 1000 ? `${n / 1000}k` : String(n)) } },
-    series: [{
-      type: 'line', smooth: 0.35, symbol: 'circle', symbolSize: 8, showSymbol: false, data: m.map((x) => Math.round(x.gmv)),
-      lineStyle: { width: 2.5, color: v.series[0] }, itemStyle: { color: v.series[0], borderColor: v.surface, borderWidth: 2 },
-      areaStyle: { color: { type: 'linear', x: 0, y: 0, x2: 0, y2: 1, colorStops: [{ offset: 0, color: `${v.series[0]}55` }, { offset: 1, color: `${v.series[0]}05` }] } },
-      endLabel: { show: true, color: v.ink, fontWeight: 700, formatter: (p: any) => money(Math.round(p.value).toLocaleString('en')) },
-      animationDuration: 1600,
-    }],
-  }), [m, lang]); // eslint-disable-line react-hooks/exhaustive-deps
+  const freight = useCallback((v: Viz) => {
+    const pts = range === '7d' ? val.slice(-7).map((x) => ({ k: new Date(x.date).toLocaleDateString(locale(), { weekday: 'short' }), y: x.gmv }))
+      : m.map((x) => ({ k: monthShort(x.month), y: x.gmv }));
+    return {
+      grid: { left: 2, right: 8, top: 8, bottom: 2, containLabel: false },
+      tooltip: { trigger: 'axis', formatter: (ps: any[]) => `<b>${pts[ps[0].dataIndex].k}</b><br/>${omr(ps[0].value)}` },
+      xAxis: { type: 'category', data: pts.map((p) => p.k), boundaryGap: false, show: false },
+      yAxis: { type: 'value', show: false, min: 0 },
+      series: [{
+        type: 'line', smooth: 0.45, symbol: 'circle', symbolSize: 8, showSymbol: false, data: pts.map((p) => Math.round(p.y)),
+        lineStyle: { width: 2.5, color: v.series[0] }, itemStyle: { color: v.series[0], borderColor: v.surface, borderWidth: 2 },
+        endLabel: { show: false },
+        markPoint: { symbol: 'circle', symbolSize: 9, itemStyle: { color: v.series[0], borderColor: v.surface, borderWidth: 2 }, label: { show: false }, data: [{ coord: [pts.length - 1, Math.round(pts[pts.length - 1]?.y ?? 0)] }] },
+        areaStyle: { color: { type: 'linear', x: 0, y: 0, x2: 0, y2: 1, colorStops: [{ offset: 0, color: `${v.series[0]}55` }, { offset: 1, color: `${v.series[0]}05` }] } },
+      }],
+    };
+  }, [range, d, lang]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const calendar = useCallback((v: Viz) => {
     const days = d?.daily ?? [];
@@ -199,82 +140,104 @@ export default function Overview() {
     };
   }, [d, lang]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (err) return <Shell area="ops" title={t('Overview')}><span className="err">{err}</span></Shell>;
+  const zoom = (f: number) => {
+    const c = chart.current; if (!c) return;
+    const z = c.getOption()?.geo?.[0]?.zoom ?? 1;
+    c.setOption({ geo: { zoom: Math.max(0.8, Math.min(8, z * f)) } });
+  };
+
+  if (err) return <Shell area="ops" title="Overview"><span className="err">{err}</span></Shell>;
 
   return (
-    <Shell area="ops" title={t('Overview')}>
+    <Shell area="ops" title="Overview">
       {(me) => !d ? <div className="dash-skel" aria-busy="true"><div className="card" /><div className="card" /><div className="card" /></div> : (
         <div className="dash">
-          {/* ---------- Persona hero ---------- */}
-          <Tilt className="ov-hero rise" max={3} style={{ '--i': 0 } as CSSProperties}>
-            <svg className="hero-route" viewBox="0 0 600 200" preserveAspectRatio="none" aria-hidden="true">
-              <path d="M-10 170 C 120 120, 180 190, 300 120 S 480 40, 610 70" />
-              <path d="M-10 190 C 140 160, 240 200, 360 150 S 520 110, 610 120" className="r2" />
-            </svg>
-            <div className="hero-logo"><LogoMorph size={88} /></div>
-            <div className="hero-text">
-              <span className="hero-date">{new Date().toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Asia/Muscat' })}</span>
-              <h1>{t(greeting())}, {String(me.name ?? '').split(' ')[0]}</h1>
-              <p>
-                {t(d.now.moving === 1 ? '{n} truck is on the road' : '{n} trucks are on the road', { n: d.now.moving })}{t(', {n} jobs delivered this month', { n: d.kpis.completedJobsThisMonth })}
-                {gmvDelta != null && t(gmvDelta >= 0 ? ' and freight value is up {n}% on last month' : ' and freight value is down {n}% on last month', { n: Math.abs(Math.round(gmvDelta * 100)) })}{t('.')}
-              </p>
-              <div className="hero-chips">
-                <Link href="/ops/dispatch" className="hchip"><Icon n="local_shipping" />{t('{n} moving', { n: d.now.moving })}</Link>
-                <Link href="/ops/dispatch" className={`hchip ${d.now.waitingQuote ? 'attn' : ''}`}><Icon n="request_quote" />{t('{n} need a quote', { n: d.now.waitingQuote })}</Link>
-                <Link href="/ops/dispatch" className="hchip"><Icon n="hourglass_top" />{t('{n} with shippers', { n: d.now.awaitingShipper })}</Link>
-                <span className="hchip quiet"><Icon n="verified" />{t('{a} carriers · {b} shippers', { a: d.now.carriers, b: d.now.shippers })}</span>
-              </div>
-            </div>
-            <Link href="/ops/dispatch" className="btn hero-cta">{t('Open dispatch board')}<Icon n="arrow_forward" className="flip" /></Link>
-          </Tilt>
+          <Hero
+            title={`${t(greeting())}, ${String(me.name ?? '').split(' ')[0]}`}
+            text={t('{a} loads are on the road, {b} waiting for a quote, {c} waiting for the shipper.', { a: d.now.moving, b: d.now.waitingQuote, c: d.now.awaitingShipper })}
+            actions={[
+              { icon: 'local_shipping', label: 'New Dispatch', href: '/ops/dispatch' },
+              { icon: 'request_quote', label: 'Create Quote', href: '/ops/requests' },
+              { icon: 'person_add', label: 'Add Carrier', href: '/ops/carriers' },
+              { icon: 'upload_file', label: 'Upload Document', href: '/ops/files' },
+            ]} />
 
-          {/* ---------- KPI tiles ---------- */}
-          <div className="stats">
-            <Stat i={1} label="Delivered this month" value={d.kpis.completedJobsThisMonth} format={(n) => String(Math.round(n))} note="daily, last 30 days" aside={<Spark data={last30} />} />
-            <Stat i={2} label="Freight value this month" value={thisM?.gmv ?? 0} format={(n) => money(Math.round(n).toLocaleString('en'))}
-              note={gmvDelta == null ? 'excl. VAT' : <span className={gmvDelta >= 0 ? 'up' : 'down'}><Icon n={gmvDelta >= 0 ? 'trending_up' : 'trending_down'} />{t('{n}% vs last month', { n: Math.abs(Math.round(gmvDelta * 100)) })}</span>} />
-            <Stat i={3} label="On-time pickups" value={(d.kpis.onTimeRate ?? 0) * 100} format={() => ''} note="Target 95%+" aside={<Ring value={d.kpis.onTimeRate} label={t('On-time pickups')} />} />
-            <Stat i={4} label="Quotes accepted" value={(d.kpis.quoteAcceptanceRate ?? 0) * 100} format={() => ''} note="Target 25%+" aside={<Ring value={d.kpis.quoteAcceptanceRate} label={t('Quotes accepted')} />} />
+          <div className="kpis">
+            <Kpi l="Delivered this month" v={d.kpis.completedJobsThisMonth} i="local_shipping" delta={jobsDelta} />
+            <Kpi l="On-time pickup" v={pct(d.kpis.onTimeRate)} i="schedule" />
+            <Kpi l="Quote acceptance" v={pct(d.kpis.quoteAcceptanceRate)} i="database" />
+            <Kpi l="Contribution per job" v={d.kpis.contributionPerJob == null ? '–' : money(d.kpis.contributionPerJob.toFixed(3))} i="bar_chart" />
+            <Kpi l="Open receivables" v={money(Math.round(d.kpis.openReceivables).toLocaleString('en'))} i="account_balance_wallet" />
+            <Kpi l="Active shippers" v={d.kpis.activeShippers} i="group" n={t('({n} approved carriers)', { n: d.now.carriers })} />
           </div>
 
-          {/* ---------- 3D lanes + funnel ---------- */}
-          <div className="dash-row">
-            <section className="card panel rise grow2" style={{ '--i': 5 } as CSSProperties}>
-              <div className="panel-h"><div><b>{t('Lane volume')}</b><span className="sub">{t('Delivered jobs on each route across Oman, last 6 months · thicker line, more jobs · pinch or scroll to zoom')}</span></div><span className="tag3d"><Icon n="map" /></span></div>
-              {d.lanes.length ? <EChart maps={{ oman: OMAN_GEO }} option={laneMap} height={360} label={`${t('Delivered jobs by lane')}: ${d.lanes.map((l) => `${route(l.from, l.to)} ${l.jobs}`).join(', ')}`} />
-                : <div className="empty">{t('No delivered jobs yet.')}</div>}
-              <div className="lane-list">{d.lanes.slice(0, 4).map((l, i) => (
-                <span key={i}><b>{route(l.from, l.to)}</b> {t('{n} jobs', { n: l.jobs })} · {omr(l.gmv)}</span>
-              ))}</div>
-            </section>
-            <section className="card panel rise" style={{ '--i': 6 } as CSSProperties}>
-              <div className="panel-h"><div><b>{t('Conversion')}</b><span className="sub">{t('Requests from the last 30 days')}</span></div></div>
+          <div className="ov-grid">
+            <Panel className="ov-map" title="Lanes on the Oman map" tools={<span className="live-pill"><i />{t('Live shipments')}</span>}>
+              <div className="mapbox">
+                {d.lanes.length ? <EChart maps={{ oman: OMAN_GEO }} option={laneMap} height={470} onReady={(c) => { chart.current = c; }}
+                  label={`${t('Delivered jobs by lane')}: ${d.lanes.map((l) => `${route(l.from, l.to)} ${l.jobs}`).join(', ')}`} />
+                  : <div className="empty" style={{ color: '#fff' }}>{t('No delivered jobs yet.')}</div>}
+                <div className="map-zoom">
+                  <button type="button" onClick={() => zoom(1.4)} aria-label={t('Zoom in')}><Icon n="add" /></button>
+                  <button type="button" onClick={() => zoom(1 / 1.4)} aria-label={t('Zoom out')}><Icon n="remove" /></button>
+                  <Link href="/ops/live" aria-label={t('Live map')} className="map-zoom-a"><Icon n="open_in_full" /></Link>
+                </div>
+              </div>
+            </Panel>
+
+            <Panel title="Shipment status">
+              <Donut label="Shipment status" parts={[
+                { label: 'On the road', n: d.now.moving, color: '#1f9d5a' },
+                { label: 'Waiting for quote', n: d.now.waitingQuote, color: '#e3a21a' },
+                { label: 'Waiting for shipper', n: d.now.awaitingShipper, color: '#2f7de1' },
+              ]} />
+              {queue.length > 0 && (
+                <div className="attn">
+                  <span className="lbl">{t('Needs action')}</span>
+                  {queue.slice(0, 4).map((s) => (
+                    <Link key={s.id} href={`/ops/dispatch?id=${s.id}`} className="attn-row">
+                      <b>{s.ref}</b><span>{route(s.pickupCity, s.dropCity)}</span>
+                      <Badge status={s.status} map={BOARD_STATUS} />
+                    </Link>
+                  ))}
+                </div>
+              )}
+            </Panel>
+
+            <Panel title="Freight value" tools={
+              <select className="sel-sm" value={range} onChange={(e) => setRange(e.target.value as any)} aria-label={t('Period')}>
+                <option value="7d">{t('Last 7 days')}</option><option value="6m">{t('Last 6 months')}</option>
+              </select>}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                <span className="fv-big">{omr(fvNow)}</span>
+                {fvDelta != null && <span className={`delta ${fvDelta >= 0 ? 'up' : 'down'}`}><Icon n={fvDelta >= 0 ? 'arrow_upward' : 'arrow_downward'} />
+                  {t(range === '7d' ? '{n}% vs last week' : '{n}% vs last month', { n: `${fvDelta >= 0 ? '+' : '−'}${Math.abs(fvDelta * 100).toFixed(1)}` })}</span>}
+              </div>
+              <EChart option={freight} height={170} label={t('Freight value')} />
+            </Panel>
+
+            <Panel title="Conversion funnel" note="Requests from the last 30 days">
               <Funnel f={d.funnel} />
-              <div className="mini-kpis">
-                <div><span>{t('Contribution per job')}</span><b>{d.kpis.contributionPerJob == null ? '–' : money(d.kpis.contributionPerJob.toFixed(1))}</b></div>
-                <div><span>{t('Owed by shippers')}</span><b>{omr(d.kpis.openReceivables)}</b></div>
+            </Panel>
+
+            <Panel title="Digital proof of delivery" note="Deliveries in the last 30 days with a signed POD">
+              <div className="pod">
+                <Ring value={d.pod && d.pod.delivered ? d.pod.signed / d.pod.delivered : null} label="Digital proof of delivery" />
+                <div className="pod-t">
+                  <Icon n={d.pod && d.pod.delivered && d.pod.signed / d.pod.delivered >= 0.95 ? 'check' : 'priority_high'} className={d.pod && d.pod.delivered && d.pod.signed / d.pod.delivered >= 0.95 ? '' : 'miss'} />
+                  <span>{t('Target ≥ 95%')}</span>
+                  <small>{t('{a} of {b} signed', { a: d.pod?.signed ?? 0, b: d.pod?.delivered ?? 0 })}</small>
+                </div>
               </div>
-            </section>
+            </Panel>
           </div>
 
-          {/* ---------- growth, fleet, activity ---------- */}
-          <div className="dash-row">
-            <section className="card panel rise grow2" style={{ '--i': 7 } as CSSProperties}>
-              <div className="panel-h"><div><b>{t('Freight value')}</b><span className="sub">{t('Monthly GMV, excl. VAT · {n} jobs in 6 months', { n: m.reduce((s, x) => s + x.jobs, 0) })}</span></div>
-                <Link href="/ops/reports" className="link">{t('Reports')}</Link></div>
-              <EChart option={growth} height={240} label={`${t('Monthly freight value')}: ${m.map((x) => `${monthShort(x.month)} ${money(Math.round(x.gmv))}`).join(', ')}`} />
-            </section>
-            <section className="card panel rise" style={{ '--i': 8 } as CSSProperties}>
-              <div className="panel-h"><div><b>{t('Fleet mix')}</b><span className="sub">{t('Jobs by truck type, last 6 months')}</span></div></div>
-              <FleetMix mix={d.truckMix} />
-            </section>
+          <div className="ov-grid two">
+            <Panel title="Fleet mix" note="Jobs by truck type, last 6 months"><FleetMix mix={d.truckMix} /></Panel>
+            <Panel title="Activity" note="New requests per day, last 12 weeks · darker is busier" tools={<Link href="/ops/reports" className="link">{t('Reports')}</Link>}>
+              <EChart option={calendar} height={150} label={t('Daily requests over the last 12 weeks')} />
+            </Panel>
           </div>
-
-          <section className="card panel rise" style={{ '--i': 9 } as CSSProperties}>
-            <div className="panel-h"><div><b>{t('Activity')}</b><span className="sub">{t('New requests per day, last 12 weeks · darker is busier')}</span></div></div>
-            <EChart option={calendar} height={150} label={t('Daily requests over the last 12 weeks')} />
-          </section>
         </div>
       )}
     </Shell>
@@ -283,15 +246,15 @@ export default function Overview() {
 
 function Funnel({ f }: { f: Dash['funnel'] }) {
   const { t } = useLang();
-  const steps: [string, number][] = [['Requested', f.requested], ['Quoted', f.quoted], ['Booked', f.booked], ['Delivered', f.delivered]];
+  const steps: [string, number][] = [['Requests', f.requested], ['Quoted', f.quoted], ['Booked', f.booked], ['Delivered', f.delivered]];
   const top = Math.max(1, f.requested);
   return (
-    <ol className="funnel">
+    <ol className="hfunnel">
       {steps.map(([l, n], i) => (
         <li key={l} title={`${t(l)}: ${n}${i ? ` (${t('{n}% of requests', { n: Math.round((n / top) * 100) })})` : ''}`}>
-          <span className="f-l">{t(l)}</span>
-          <span className="f-bar"><span className={`f-fill s${i}`} style={{ '--w': `${(n / top) * 100}%`, '--i': i } as CSSProperties} /></span>
-          <span className="f-n"><b>{n}</b>{i > 0 && <small>{Math.round((n / top) * 100)}%</small>}</span>
+          <span>{t(l)}</span>
+          <span className="hf-bar"><i style={{ '--w': `${(n / top) * 100}%` } as CSSProperties} /></span>
+          <span><b>{n}</b>{i > 0 && <small>({Math.round((n / top) * 100)}%)</small>}</span>
         </li>
       ))}
     </ol>

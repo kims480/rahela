@@ -1,8 +1,9 @@
 'use client';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import Shell, { Badge, Icon } from '../../../components/Shell';
-import { api, omr, when } from '../../../lib/api';
+import Shell, { Badge, Icon, Kpi } from '../../../components/Shell';
+import { FilterChips, SearchField, Toolbar } from '../../../components/ui';
+import { api, day, omr, when } from '../../../lib/api';
 import { useLang } from '../../../lib/i18n';
 
 const INV: Record<string, [string, string]> = { ISSUED: ['Issued', 'info'], PAID: ['Paid', 'ok'], OVERDUE: ['Overdue', 'warn'], VOID: ['Void', 'muted'] };
@@ -12,6 +13,9 @@ export default function Finance() {
   const { t } = useLang();
   const [inv, setInv] = useState<any[]>([]);
   const [pay, setPay] = useState<any[]>([]);
+  const [tab, setTab] = useState<'inv' | 'pay'>('inv');
+  const [f, setF] = useState('all');
+  const [q, setQ] = useState('');
   const load = () => { api('/ops/invoices').then(setInv); api('/ops/payouts').then(setPay); };
   useEffect(() => { load(); }, []);
   const mark = (kind: 'invoices' | 'payouts', id: string, label: string) => {
@@ -23,28 +27,38 @@ export default function Finance() {
   const receivable = sum(inv, (i) => i.status !== 'PAID' && i.status !== 'VOID', 'total');
   const payable = sum(pay, (p) => p.status === 'SCHEDULED', 'amount');
   return (
-    <Shell area="ops" title="Invoices & payouts" sub="Working capital: customer receivables against carrier payables.">
-      <div className="kpis">
-        <div className="card kpi"><span className="l">{t('Customer receivables')}</span><span className="v">{omr(receivable)}</span><span className="n">{t('{n} open invoices', { n: inv.filter((i) => i.status !== 'PAID').length })}</span></div>
-        <div className="card kpi"><span className="l">{t('Carrier payables')}</span><span className="v">{omr(payable)}</span><span className="n">{t('paid within 7 days of POD')}</span></div>
-        <div className="card kpi"><span className="l">{t('Net cash position')}</span><span className={`v ${receivable - payable < 0 ? 'warnline' : ''}`}>{omr(receivable - payable)}</span><span className="n">{t('receivables less payables')}</span></div>
+    <Shell area="ops" title="Finance" sub="Working capital: customer receivables against carrier payables.">
+      <div className="kpis row-kpi">
+        <Kpi l="Customer receivables" v={omr(receivable)} i="account_balance_wallet" n={t('{n} open invoices', { n: inv.filter((i) => i.status !== 'PAID' && i.status !== 'VOID').length })} />
+        <Kpi l="Overdue" v={omr(sum(inv, (i) => i.status === 'OVERDUE' || (i.status === 'ISSUED' && new Date(i.dueDate) < new Date()), 'total'))} i="warning" tone="warn" n="past the due date" />
+        <Kpi l="Carrier payables" v={omr(payable)} i="payments" n="paid within 7 days of POD" />
+        <Kpi l="Net cash position" v={<span className={receivable - payable < 0 ? 'warnline' : ''}>{omr(receivable - payable)}</span>} i="savings" tone="info" n="receivables less payables" />
       </div>
-      <div className="row">
-        <section className="card grow">
-          <div className="sec-h">{t('Invoices')}</div>
+      <Toolbar end={<SearchField value={q} onChange={setQ} placeholder="Search by number, shipment or company…" />}>
+        <FilterChips items={[{ k: 'inv', label: 'Invoices', n: inv.length }, { k: 'pay', label: 'Carrier payouts', n: pay.length }]} value={tab} onChange={(k) => { setTab(k); setF('all'); }} />
+        <span className="tb-sep" />
+        <FilterChips items={[{ k: 'all', label: 'All' }, { k: 'open', label: 'Open' }, { k: 'PAID', label: 'Paid' }]} value={f} onChange={setF} />
+      </Toolbar>
+      {tab === 'inv' ? (
+        <section className="card flush">
           <div className="scroll"><table>
-            <thead><tr><th>{t('Number')}</th><th>{t('Shipment')}</th><th>{t('Shipper')}</th><th>{t('Total')}</th><th>{t('Due')}</th><th>{t('Status')}</th><th /></tr></thead>
-            <tbody>{inv.map((i) => <tr key={i.id}><td style={{ fontWeight: 700 }}>{i.number}</td><td>{i.shipment.ref}</td><td>{i.shipment.shipper.name}</td><td>{omr(i.total)}</td><td>{when(i.dueDate)}</td><td><Badge status={i.status} map={INV} />{i.payments?.some((p: any) => p.status === 'PENDING') && i.status !== 'PAID' && <span className="badge b-info" style={{ marginInlineStart: 6 }}>{t('Transfer pending')}</span>}</td><td style={{ whiteSpace: 'nowrap' }}><Link className="btn icon" href={`/invoice/${i.id}`} target="_blank" title={t('Print or email')} aria-label={t('Print or email')}><Icon n="print" /></Link>{' '}{i.status !== 'PAID' && i.status !== 'VOID' && <button className="btn" onClick={() => mark('invoices', i.id, i.number)}>{t('Mark paid')}</button>}</td></tr>)}</tbody>
+            <thead><tr><th>{t('Number')}</th><th>{t('Shipment')}</th><th>{t('Shipper')}</th><th>{t('Total')}</th><th>{t('Due')}</th><th>{t('Status')}</th><th style={{ textAlign: 'end' }}>{t('Actions')}</th></tr></thead>
+            <tbody>{inv.filter((i) => (f === 'all' || (f === 'open' ? i.status !== 'PAID' && i.status !== 'VOID' : i.status === f)) && (!q || `${i.number} ${i.shipment.ref} ${i.shipment.shipper.name}`.toLowerCase().includes(q.toLowerCase()))).map((i) => (
+              <tr key={i.id}><td><span className="idlink">{i.number}</span></td><td><Link className="link" href={`/ops/dispatch?id=${i.shipment.id ?? i.shipmentId}`}>{i.shipment.ref}</Link></td><td>{i.shipment.shipper.name}</td><td style={{ fontWeight: 600 }}>{omr(i.total)}</td><td>{day(i.dueDate)}</td>
+                <td><Badge status={i.status} map={INV} />{i.payments?.some((p: any) => p.status === 'PENDING') && i.status !== 'PAID' && <span className="badge b-info" style={{ marginInlineStart: 6 }}>{t('Transfer pending')}</span>}</td>
+                <td style={{ whiteSpace: 'nowrap', textAlign: 'end' }}><Link className="btn icon" href={`/invoice/${i.id}`} target="_blank" title={t('Print or email')} aria-label={t('Print or email')}><Icon n="print" /></Link>{' '}{i.status !== 'PAID' && i.status !== 'VOID' && <button className="btn" onClick={() => mark('invoices', i.id, i.number)}>{t('Mark paid')}</button>}</td></tr>))}</tbody>
           </table></div>
         </section>
-        <section className="card grow">
-          <div className="sec-h">{t('Carrier payouts')}</div>
+      ) : (
+        <section className="card flush">
           <div className="scroll"><table>
-            <thead><tr><th>{t('Shipment')}</th><th>{t('Carrier')}</th><th>{t('Amount')}</th><th>{t('Scheduled')}</th><th>{t('Status')}</th><th /></tr></thead>
-            <tbody>{pay.map((p) => <tr key={p.id}><td style={{ fontWeight: 700 }}>{p.shipment.ref}</td><td>{p.carrier.name}</td><td>{omr(p.amount)}</td><td>{when(p.scheduledOn)}</td><td><Badge status={p.status} map={PAY} /></td><td>{p.status !== 'PAID' && <button className="btn" onClick={() => mark('payouts', p.id, p.shipment.ref)}>{t('Mark paid')}</button>}</td></tr>)}</tbody>
+            <thead><tr><th>{t('Shipment')}</th><th>{t('Carrier')}</th><th>{t('Amount')}</th><th>{t('Scheduled')}</th><th>{t('Status')}</th><th style={{ textAlign: 'end' }}>{t('Actions')}</th></tr></thead>
+            <tbody>{pay.filter((p) => (f === 'all' || (f === 'open' ? p.status !== 'PAID' : p.status === f)) && (!q || `${p.shipment.ref} ${p.carrier.name}`.toLowerCase().includes(q.toLowerCase()))).map((p) => (
+              <tr key={p.id}><td><span className="idlink">{p.shipment.ref}</span></td><td>{p.carrier.name}</td><td style={{ fontWeight: 600 }}>{omr(p.amount)}</td><td>{when(p.scheduledOn)}</td><td><Badge status={p.status} map={PAY} /></td>
+                <td style={{ textAlign: 'end' }}>{p.status !== 'PAID' && <button className="btn" onClick={() => mark('payouts', p.id, p.shipment.ref)}>{t('Mark paid')}</button>}</td></tr>))}</tbody>
           </table></div>
         </section>
-      </div>
+      )}
     </Shell>
   );
 }

@@ -20,7 +20,7 @@ export default function Shipments() {
   useEffect(() => { api('/shipments').then(setList); }, []);
   const rows = list.filter(FILTERS[f][1]).filter((s) => !q || `${s.ref} ${s.pickupCity} ${s.dropCity} ${t(s.pickupCity)} ${t(s.dropCity)}`.toLowerCase().includes(q.toLowerCase()));
   return (
-    <Shell area="app" title="Shipments" actions={<Link href="/app/new" className="btn amber" style={{ height: 40 }}>{t('Request a truck')}</Link>}>
+    <Shell area="app" title="Shipments">
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
         <div className="chips">{FILTERS.map(([l], i) => <button key={l} className={`chip ${f === i ? 'on' : ''}`} onClick={() => setF(i)}>{t(l)}</button>)}</div>
         <input aria-label={t('Search shipments')} placeholder={t('Search ref or city')} value={q} onChange={(e) => setQ(e.target.value)} style={{ maxWidth: 260 }} />
