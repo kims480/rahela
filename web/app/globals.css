@@ -998,7 +998,7 @@ kbd { font-family: inherit; font-size: 11px; font-weight: 600; padding: 2px 7px;
   .subtitle { font-size: 12px; }
   .search-pill, .hide-m, .hide-s { display: none; }
   .search-mini { display: inline-flex; }
-  .new-btn { padding: 0 12px; height: 40px; } .new-btn span { display: none; }
+  .new-btn { padding: 0 10px; height: 40px; } .new-btn > span:not(.ms) { display: none; }
   .main { padding: 4px 12px 24px; }
 }
 @media (max-width: 1360px) and (min-width: 841px) { .hide-m { display: none; } .search-pill kbd { display: none; } }
@@ -1258,3 +1258,21 @@ td { height: 46px; padding: 6px 10px; font-size: 12.5px; }
 .attn-row { display: grid; grid-template-columns: 72px minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 5px 6px; border-radius: 8px; color: var(--md-on-surface); font-size: 12.5px; }
 .attn-row:hover { background: color-mix(in srgb, var(--md-primary) 6%, transparent); }
 .attn-row b { color: var(--md-primary); } .attn-row span:not(.badge) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* ---- Phone fixes (12 Dec) ---- */
+@media (max-width: 640px) {
+  .topbar { gap: 2px; padding: 8px 8px 6px; }
+  .topbar .title { font-size: 18px; white-space: nowrap; }
+  .title-wrap { min-width: 96px; }
+  .topbar .iconbtn { width: 36px; height: 36px; }
+  .hero-banner { padding: 14px; background: linear-gradient(135deg, #11593a, #0b3d26); }
+  .hb-scene { opacity: .28; }
+  .hb-actions { width: 100%; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 0; }
+  .qa { width: auto; min-height: 64px; font-size: 10.5px; padding: 6px 2px; }
+  .qa .ms { font-size: 20px; }
+  .toolbar .fchips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -12px; padding: 0 12px; }
+  .toolbar .fchips::-webkit-scrollbar { display: none; }
+  .fchip { flex-shrink: 0; }
+  .tb-start { width: 100%; } .tb-end { width: 100%; } .tb-end .sfield { flex: 1; min-width: 0; }
+  .board .dpanel { position: static; max-height: none; }
+}
+@media (max-width: 1100px) { .board .dpanel { position: static; max-height: none; } }

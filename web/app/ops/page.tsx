@@ -174,7 +174,7 @@ export default function Overview() {
           <div className="ov-grid">
             <Panel className="ov-map" title="Lanes on the Oman map" tools={<span className="live-pill"><i />{t('Live shipments')}</span>}>
               <div className="mapbox">
-                {d.lanes.length ? <EChart maps={{ oman: OMAN_GEO }} option={laneMap} height={470} onReady={(c) => { chart.current = c; }}
+                {d.lanes.length ? <EChart maps={{ oman: OMAN_GEO }} option={laneMap} height={typeof window !== 'undefined' && window.innerWidth < 700 ? 300 : 470} onReady={(c) => { chart.current = c; }}
                   label={`${t('Delivered jobs by lane')}: ${d.lanes.map((l) => `${route(l.from, l.to)} ${l.jobs}`).join(', ')}`} />
                   : <div className="empty" style={{ color: '#fff' }}>{t('No delivered jobs yet.')}</div>}
                 <div className="map-zoom">

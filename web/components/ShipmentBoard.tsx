@@ -84,6 +84,11 @@ export default function ShipmentBoard({ mode }: { mode: BoardMode }) {
     { l: 'Freight value', v: money(Math.round(all.filter((r) => r.status !== 'CANCELLED').reduce((s, r) => s + Number(quoteOf(r)?.price ?? 0), 0)).toLocaleString('en')), i: 'paid' },
   ];
 
+  /** Select a row; on narrow screens the panel sits under the table, so bring it into view. */
+  const pick = (id: string) => {
+    setSelId(id);
+    if (window.innerWidth <= 1100) setTimeout(() => document.querySelector('.dpanel')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
+  };
   const toggle = (id: string) => { const n = new Set(checked); if (n.has(id)) n.delete(id); else n.add(id); setChecked(n); };
   const exportCsv = () => {
     const pick = all.filter((r) => checked.has(r.id));
@@ -132,7 +137,7 @@ export default function ShipmentBoard({ mode }: { mode: BoardMode }) {
                 </tr></thead>
                 <tbody>
                   {list.map((r) => (
-                    <tr key={r.id} className={`click ${r.id === selId ? 'sel' : ''}`} onClick={() => setSelId(r.id)}>
+                    <tr key={r.id} className={`click ${r.id === selId ? 'sel' : ''}`} onClick={() => pick(r.id)}>
                       <td className="chk" onClick={(e) => e.stopPropagation()}><input type="checkbox" aria-label={r.ref} checked={checked.has(r.id)} onChange={() => toggle(r.id)} /></td>
                       <td><button className="idlink" onClick={() => setSelId(r.id)}>{r.ref}</button></td>
                       <td>{r.shipper.name}</td>
