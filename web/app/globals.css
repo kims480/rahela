@@ -1292,3 +1292,19 @@ td { height: 46px; padding: 6px 10px; font-size: 12.5px; }
   .side a.nav.on .lbl-t { color: #fff; }
 }
 @media (max-width: 1180px) and (min-width: 841px) { .side .brand > span { display: none; } }
+/* ---- Satellite lane map ---- */
+.lanemap { position: relative; border-radius: 14px; overflow: hidden; background: #1d4f6a; }
+.lanemap-canvas { position: absolute; inset: 0; z-index: 0; background: #1d4f6a; }
+.lanemap .leaflet-container { font-family: inherit; }
+.lanemap .leaflet-control-attribution { font-size: 9.5px; background: rgba(255,255,255,.7); }
+.lane-flow { animation: laneflow 1.4s linear infinite; }
+@keyframes laneflow { to { stroke-dashoffset: -32; } }
+.lm-icon { background: none; border: 0; }
+.lm-pin { position: relative; display: block; width: 18px; height: 18px; }
+.lm-pin i { position: absolute; inset: 0; border-radius: 50%; background: #f2b84b; border: 3px solid #fff; box-shadow: 0 0 0 6px rgba(242,184,75,.3), 0 2px 6px rgba(0,0,0,.45); }
+.lm-pill { position: absolute; top: 50%; transform: translateY(-50%); white-space: nowrap; padding: 4px 9px; border-radius: 9px; background: rgba(17,26,21,.85); color: #fff; font-size: 12px; font-weight: 700; box-shadow: 0 2px 8px rgba(0,0,0,.35); }
+.lm-pin.e .lm-pill { left: 26px; } .lm-pin.w .lm-pill { right: 26px; }
+.lanemap .map-zoom { z-index: 500; }
+@media (prefers-reduced-motion: reduce) { .lane-flow { animation: none; } }
+.lm-pin.n .lm-pill { left: 50%; top: -8px; transform: translate(-50%, -100%); }
+.lanemap .leaflet-container { background: #1d4f6a; }
