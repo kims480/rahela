@@ -1,5 +1,6 @@
 'use client';
 import Link from 'next/link';
+import LogoMorph from '../../components/LogoMorph';
 import { CSSProperties, ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Shell, { Icon } from '../../components/Shell';
 import { EChart, Viz } from '../../components/EChart';
@@ -210,7 +211,7 @@ export default function Overview() {
               <path d="M-10 170 C 120 120, 180 190, 300 120 S 480 40, 610 70" />
               <path d="M-10 190 C 140 160, 240 200, 360 150 S 520 110, 610 120" className="r2" />
             </svg>
-            <div className="hero-logo"><img src="/logo.png" alt="" width={88} height={88} /></div>
+            <div className="hero-logo"><LogoMorph size={88} /></div>
             <div className="hero-text">
               <span className="hero-date">{new Date().toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Asia/Muscat' })}</span>
               <h1>{t(greeting())}, {String(me.name ?? '').split(' ')[0]}</h1>

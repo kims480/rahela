@@ -102,22 +102,18 @@ class _ShipmentScreenState extends State<ShipmentScreen> {
   List<Widget> _quote(Shipment s, Quote q, dynamic api) => [
         FocusBlock(
           lead: t('Needs you now'),
-          leadTail: q.validUntil == null ? null : (L.isAr ? 'السعر ثابت حتى ${hm(q.validUntil!.toLocal())}' : 'price held until ${hm(q.validUntil!.toLocal())}'),
+          leadTail: q.validUntil == null ? null : (lx('price held until ${hm(q.validUntil!.toLocal())}', 'السعر ثابت حتى ${hm(q.validUntil!.toLocal())}', 'قیمت ${hm(q.validUntil!.toLocal())} تک برقرار')),
           rows: [
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 8, 20, 6),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(omr(q.total), style: const TextStyle(fontSize: 34, fontWeight: FontWeight.w700, letterSpacing: -.6)),
-                Text(L.isAr ? 'سعر ثابت شامل ضريبة ٥٪. بدون رسوم مفاجئة.' : 'Fixed price including 5% VAT. No surprise charges.',
+                Text(lx('Fixed price including 5% VAT. No surprise charges.', 'سعر ثابت شامل ضريبة ٥٪. بدون رسوم مفاجئة.', '5% VAT سمیت طے شدہ قیمت۔ کوئی اچانک چارجز نہیں۔'),
                     style: TextStyle(fontSize: 13.5, color: W.muted)),
                 const SizedBox(height: 14),
-                _sentence(Icons.schedule_rounded, L.isAr
-                    ? 'تصل الشاحنة بين ${hm(q.arrivalFrom)} و${hm(q.arrivalTo)}، ${dayTime(q.arrivalFrom).split(' · ').first}.'
-                    : 'Truck arrives between ${hm(q.arrivalFrom)} and ${hm(q.arrivalTo)}, ${dayTime(q.arrivalFrom).split(' · ').first}.'),
-                _sentence(Icons.hourglass_empty_rounded, L.isAr
-                    ? '${q.freeLoadingH} ساعة تحميل مجانية، ثم ${q.waitingRate.toStringAsFixed(0)} ر.ع للساعة.'
-                    : '${q.freeLoadingH} h free loading, then OMR ${q.waitingRate.toStringAsFixed(0)} per hour.'),
-                _sentence(Icons.verified_outlined, L.isAr ? 'ناقل موثّق يختاره ${s.dispatcherName ?? 'المنسق'}.' : 'Verified carrier, chosen by ${s.dispatcherName ?? 'your dispatcher'}.'),
+                _sentence(Icons.schedule_rounded, lx('Truck arrives between ${hm(q.arrivalFrom)} and ${hm(q.arrivalTo)}, ${dayTime(q.arrivalFrom).split(' · ').first}.', 'تصل الشاحنة بين ${hm(q.arrivalFrom)} و${hm(q.arrivalTo)}، ${dayTime(q.arrivalFrom).split(' · ').first}.', 'ٹرک ${hm(q.arrivalFrom)} اور ${hm(q.arrivalTo)} کے درمیان پہنچے گا، ${dayTime(q.arrivalFrom).split(' · ').first}۔')),
+                _sentence(Icons.hourglass_empty_rounded, lx('${q.freeLoadingH} h free loading, then OMR ${q.waitingRate.toStringAsFixed(0)} per hour.', '${q.freeLoadingH} ساعة تحميل مجانية، ثم ${q.waitingRate.toStringAsFixed(0)} ر.ع للساعة.', '${q.freeLoadingH} گھنٹے مفت لوڈنگ، پھر ${q.waitingRate.toStringAsFixed(0)} ر.ع فی گھنٹہ۔')),
+                _sentence(Icons.verified_outlined, lx('Verified carrier, chosen by ${s.dispatcherName ?? 'your dispatcher'}.', 'ناقل موثّق يختاره ${s.dispatcherName ?? 'المنسق'}.', 'تصدیق شدہ کیریئر، ${s.dispatcherName ?? 'آپ کے ڈسپیچر'} کا منتخب کردہ۔')),
               ]),
             ),
           ],

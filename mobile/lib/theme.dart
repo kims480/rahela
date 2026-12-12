@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'i18n.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Rahelah | راحلة brand, per PRD v0.1 section 9: primary green #176B43,
@@ -58,7 +59,8 @@ ThemeData buildTheme([bool isDark = false]) {
     splashFactory: InkSparkle.splashFactory,
     scaffoldBackgroundColor: W.bg,
     fontFamily: 'Inter',
-    fontFamilyFallback: const ['PlexArabic'],
+    // Urdu reads in Nastaliq; Arabic in IBM Plex Sans Arabic.
+    fontFamilyFallback: L.isUr ? const ['NastaliqUrdu', 'PlexArabic'] : const ['PlexArabic'],
   );
   final theme = base.copyWith(
     appBarTheme: AppBarTheme(backgroundColor: W.card, foregroundColor: W.ink, elevation: 0, centerTitle: false,

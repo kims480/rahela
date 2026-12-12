@@ -52,7 +52,7 @@ class _Today extends StatelessWidget {
             if (offers > 0)
               FocusBlock(
                 lead: t('Needs you now'),
-                rows: [Row2(icon: Icons.assignment_ind_outlined, iconColor: W.navy, title: L.isAr ? '$offers مهام بانتظار سائق' : '$offers job${offers == 1 ? '' : 's'} waiting for a driver',
+                rows: [Row2(icon: Icons.assignment_ind_outlined, iconColor: W.navy, title: lx('$offers job${offers == 1 ? '' : 's'} waiting for a driver', '$offers مهام بانتظار سائق', '$offers جابز ڈرائیور کی منتظر'),
                     sentence: t('Assign a driver and a matching truck, or let your drivers accept in the app.'))],
               )
             else
@@ -62,18 +62,18 @@ class _Today extends StatelessWidget {
               Stat(t('On the road'), '${o['active'] ?? 0}'),
               Stat(t('Delivered jobs'), '${o['delivered'] ?? 0}'),
               Stat(t('Pending payout'), omr(num0(o['pendingPayout'])), note: t('within 7 days of POD')),
-              Stat(t('Documents'), '${o['documentsMissing'] ?? 0}', note: (o['documentsExpiring'] ?? 0) > 0 ? (L.isAr ? '${o['documentsExpiring']} تنتهي قريباً' : '${o['documentsExpiring']} expiring soon') : t('to review')),
+              Stat(t('Documents'), '${o['documentsMissing'] ?? 0}', note: (o['documentsExpiring'] ?? 0) > 0 ? (lx('${o['documentsExpiring']} expiring soon', '${o['documentsExpiring']} تنتهي قريباً', '${o['documentsExpiring']} جلد ختم ہو رہی ہیں')) : t('to review')),
             ]),
             SectionTitle(t('Licence')),
             Group(children: [
               Row2(icon: Icons.verified_outlined, iconColor: licDays != null && licDays < 0 ? const Color(0xFFB3261E) : W.navy,
                   title: co['licenseNo'] ?? t('Licence number missing'),
                   sentence: lic == null ? t('Ask Rahelah operations to record your licence expiry.') : (licDays! < 0
-                      ? (L.isAr ? 'انتهى الترخيص في ${DateFormat('d MMM y').format(lic)}' : 'Expired on ${DateFormat('d MMM y').format(lic)}')
-                      : (L.isAr ? 'ساري حتى ${DateFormat('d MMM y').format(lic)}' : 'Valid until ${DateFormat('d MMM y').format(lic)}'))),
+                      ? (lx('Expired on ${DateFormat('d MMM y').format(lic)}', 'انتهى الترخيص في ${DateFormat('d MMM y').format(lic)}', 'لائسنس ${DateFormat('d MMM y').format(lic)} کو ختم ہو گیا'))
+                      : (lx('Valid until ${DateFormat('d MMM y').format(lic)}', 'ساري حتى ${DateFormat('d MMM y').format(lic)}', '${DateFormat('d MMM y').format(lic)} تک کارآمد')))),
               if (co['contractEnd'] != null)
                 Row2(icon: Icons.handshake_outlined, title: co['contractNo'] ?? t('Contract'),
-                    sentence: L.isAr ? 'العقد مع راحلة حتى ${DateFormat('d MMM y').format(parseDate(co['contractEnd'])!)}' : 'Contract with Rahelah until ${DateFormat('d MMM y').format(parseDate(co['contractEnd'])!)}'),
+                    sentence: lx('Contract with Rahelah until ${DateFormat('d MMM y').format(parseDate(co['contractEnd'])!)}', 'العقد مع راحلة حتى ${DateFormat('d MMM y').format(parseDate(co['contractEnd'])!)}', 'راحلہ کے ساتھ معاہدہ ${DateFormat('d MMM y').format(parseDate(co['contractEnd'])!)} تک')),
             ]),
             if (payouts.isNotEmpty) ...[
               SectionTitle(t('Payouts')),
@@ -162,7 +162,7 @@ class _JobsState extends State<_Jobs> {
           Text('${s.ref} · ${s.route}', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
           Text('${s.truckLabel} · ${dayTime(s.pickupAt)}', style: TextStyle(color: W.muted)),
           const SizedBox(height: 14),
-          if (vehicles.isEmpty) Text(L.isAr ? 'لا توجد ${s.truckLabel} نشطة في أسطولك.' : 'No active ${s.truckLabel} in your fleet.', style: TextStyle(color: W.muted)),
+          if (vehicles.isEmpty) Text(lx('No active ${s.truckLabel} in your fleet.', 'لا توجد ${s.truckLabel} نشطة في أسطولك.', 'آپ کے فلیٹ میں کوئی فعال ${s.truckLabel} نہیں۔'), style: TextStyle(color: W.muted)),
           DropdownButtonFormField<String>(
             initialValue: driverId, decoration: InputDecoration(labelText: t('Driver')),
             items: [for (final d in drivers) DropdownMenuItem(value: d['id'] as String, child: Text('${d['name']}'))],
@@ -210,7 +210,7 @@ class _FleetState extends State<_Fleet> {
         return RefreshIndicator(
           onRefresh: reload,
           child: ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 28), children: [
-            CalmHeader(overline: L.isAr ? '${vehicles.length} شاحنة · ${drivers.length} سائق' : '${vehicles.length} trucks · ${drivers.length} drivers', title: t('Fleet')),
+            CalmHeader(overline: lx('${vehicles.length} trucks · ${drivers.length} drivers', '${vehicles.length} شاحنة · ${drivers.length} سائق', '${vehicles.length} ٹرک · ${drivers.length} ڈرائیور'), title: t('Fleet')),
             SectionTitle(t('Trucks'), trailing: TextButton.icon(onPressed: _addTruck, icon: const Icon(Icons.add), label: Text(t('Add')))),
             Group(children: [
               for (final v in vehicles)
@@ -228,7 +228,7 @@ class _FleetState extends State<_Fleet> {
                 Row2(
                   icon: Icons.badge_outlined, iconColor: dr['active'] == true ? W.navy : W.muted,
                   title: '${dr['name']}',
-                  sentence: '${dr['phone']} · ${L.isAr ? '${dr['_count']?['driverJobs'] ?? 0} مهمة' : '${dr['_count']?['driverJobs'] ?? 0} jobs'}',
+                  sentence: '${dr['phone']} · ${lx('${dr['_count']?['driverJobs'] ?? 0} jobs', '${dr['_count']?['driverJobs'] ?? 0} مهمة', '${dr['_count']?['driverJobs'] ?? 0} جابز')}',
                   trailingWidget: Switch(value: dr['active'] == true, onChanged: (on) => _toggle('/carrier/drivers/${dr['id']}/active', on)),
                 ),
               if (drivers.isEmpty) Row2(icon: Icons.info_outline, title: t('No drivers yet'), sentence: t('Drivers sign in to the Rahelah app with their own number.')),
@@ -243,7 +243,7 @@ class _FleetState extends State<_Fleet> {
     final list = (docs as List?) ?? [];
     if (list.isEmpty) return t('No documents');
     final pending = list.where((d) => d['status'] != 'APPROVED').length;
-    return pending == 0 ? t('Documents approved') : (L.isAr ? '$pending مستند قيد المراجعة' : '$pending document${pending == 1 ? '' : 's'} to review');
+    return pending == 0 ? t('Documents approved') : (lx('$pending document${pending == 1 ? '' : 's'} to review', '$pending مستند قيد المراجعة', '$pending دستاویزات جائزے کے لیے'));
   }
 
   Future<void> _toggle(String path, bool on, {bool patch = false}) async {

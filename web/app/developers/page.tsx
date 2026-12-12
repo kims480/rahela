@@ -1,5 +1,6 @@
 'use client';
 import Link from 'next/link';
+import LangSwitch from '../../components/LangSwitch';
 import { useEffect, useState } from 'react';
 import { Icon } from '../../components/Shell';
 import { useLang } from '../../lib/i18n';
@@ -33,7 +34,7 @@ export default function Developers() {
       <header className="dev-head">
         <Link href="/" className="dev-brand"><img src="/logo.png" alt="" width={36} height={36} /><b>{t('Rahelah')}</b><span>{t('Developers')}</span></Link>
         <nav><a href="#gov">{t('Government API')}</a><a href="#mcp">MCP</a><a href={`${api}/docs`} target="_blank" rel="noreferrer">OpenAPI</a>
-          <button className="iconbtn" onClick={toggle} aria-label={lang === 'ar' ? 'English' : 'العربية'}><Icon n="translate" /></button></nav>
+          <LangSwitch /></nav>
       </header>
       <main className="dev-main">
         <section className="dev-hero">

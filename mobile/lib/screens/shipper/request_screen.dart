@@ -110,12 +110,12 @@ class _RequestScreenState extends State<RequestScreen> {
                     final w = double.tryParse(v ?? '');
                     if (w == null || w <= 0) return '> 0 t';
                     final max = truckMaxT[_truck] ?? 40;
-                    return w > max ? (L.isAr ? 'الحد $max طن' : 'Max $max t') : null;
+                    return w > max ? (lx('Max $max t', 'الحد $max طن', 'زیادہ سے زیادہ $max ٹن')) : null;
                   })),
               ]),
             ),
             Row2(icon: Icons.photo_camera_outlined, iconColor: W.navy, title: t('Cargo photos'),
-                sentence: _photos.isEmpty ? t('Optional. Helps us pick the right truck') : (L.isAr ? '${_photos.length} صور مضافة' : '${_photos.length} added'),
+                sentence: _photos.isEmpty ? t('Optional. Helps us pick the right truck') : (lx('${_photos.length} added', '${_photos.length} صور مضافة', '${_photos.length} شامل')),
                 onTap: _busy ? null : () => _addPhoto(api), trailingWidget: Icon(Icons.add, color: W.navy)),
             Padding(
               padding: const EdgeInsets.fromLTRB(58, 0, 16, 4),

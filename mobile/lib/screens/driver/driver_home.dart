@@ -94,10 +94,12 @@ class _DriverHomeState extends State<DriverHome> {
                       onSelected: (v) => v == 'out' ? session.signOut() : v == 'sec'
                           ? Navigator.push(context, MaterialPageRoute(builder: (_) => const SecurityScreen()))
                           : v == 'fb' ? Navigator.push(context, MaterialPageRoute(builder: (_) => const FeedbackScreen()))
+                          : v == 'guide' ? openGuide('DRIVER')
                           : setState(L.toggle),
                       itemBuilder: (_) => [
-                        PopupMenuItem(value: 'lang', child: Text(L.isAr ? 'English' : 'العربية')),
+                        PopupMenuItem(value: 'lang', child: Text(L.nextName)),
                         PopupMenuItem(value: 'sec', child: Text(t('Sign-in and security'))),
+                        PopupMenuItem(value: 'guide', child: Text(t('Guide'))),
                         PopupMenuItem(value: 'fb', child: Text(t('Feedback and problems'))),
                         PopupMenuItem(value: 'out', child: Text(t('Sign out'))),
                       ],
@@ -105,9 +107,7 @@ class _DriverHomeState extends State<DriverHome> {
                   ],
                 ),
                 if (pending > 0)
-                  QuietLine(L.isAr
-                      ? '${omr(pending)} مجدولة للدفع${next == null ? '' : ' ${dayTime(next).split(' · ').first}'}'
-                      : '${omr(pending)} payout scheduled${next == null ? '' : ' for ${dayTime(next).split(' · ').first}'}', color: _soft),
+                  QuietLine(lx('${omr(pending)} payout scheduled${next == null ? '' : ' for ${dayTime(next).split(' · ').first}'}', '${omr(pending)} مجدولة للدفع${next == null ? '' : ' ${dayTime(next).split(' · ').first}'}', '${omr(pending)} کی ادائیگی شیڈول${next == null ? '' : ' ${dayTime(next).split(' · ').first}'}'), color: _soft),
                 if (pending > 0) const SizedBox(height: 10),
 
                 // Focus: the job in hand, with its next step as the button.

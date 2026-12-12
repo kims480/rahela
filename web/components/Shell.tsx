@@ -1,11 +1,14 @@
 'use client';
 import FeedbackDialog from './FeedbackDialog';
+import LogoMorph from './LogoMorph';
+import LangSwitch from './LangSwitch';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { Fragment, ReactNode, useEffect, useRef, useState } from 'react';
 import { api, getToken, homeFor, setToken, when } from '../lib/api';
 import { useLang } from '../lib/i18n';
 import { noteText } from '../lib/notes';
+import { guideFor } from '../lib/guides';
 import { AccountDialog } from './AccountDialog';
 
 export type Area = 'ops' | 'app' | 'carrier';
@@ -45,7 +48,8 @@ export default function Shell({ area, title, sub, actions, children }: { area: A
   }, []);
 
   if (!me) return null;
-  const nav = [...NAV[area], ...(area === 'ops' && me.role === 'ADMIN' ? ([['/ops/data', 'Data manager', 'database'], ['/ops/integrations', 'Integrations & API', 'hub'], ['/ops/mtcit', 'Policies', 'gavel'], ['/ops/mtcit/registrations', 'Registrations', 'verified'], ['/ops/settings', 'Settings', 'settings']] as [string, string, string][]) : [])];
+  const nav = [...NAV[area], ...(area === 'ops' && me.role === 'ADMIN' ? ([['/ops/data', 'Data manager', 'database'], ['/ops/integrations', 'Integrations & API', 'hub'], ['/ops/mtcit', 'Policies', 'gavel'], ['/ops/mtcit/registrations', 'Registrations', 'verified'], ['/ops/settings', 'Settings', 'settings']] as [string, string, string][]) : []), [`/${area}/guide`, 'Guide', 'menu_book'] as [string, string, string]];
+  const help = guideFor(path);
   // The longest matching entry wins, so /ops/mtcit/registrations does not also light up /ops/mtcit.
   const best = nav.map(([h]) => h).filter((h) => (h === `/${area}` ? path === h : path === h || path.startsWith(`${h}/`))).sort((a, b) => b.length - a.length)[0];
   const active = (href: string) => href === best;
@@ -55,7 +59,7 @@ export default function Shell({ area, title, sub, actions, children }: { area: A
       <FeedbackDialog open={feedback} onClose={() => setFeedback(false)} />
       {drawer && <div className="scrim" onClick={() => setDrawer(false)} />}
       <aside className="side" aria-label={t('Menu')}>
-        <Link href="/" className="brand"><img src="/logo.png" alt="" /><span>{t('Rahelah')}<small>{t(SUFFIX[area])}</small></span></Link>
+        <Link href="/" className="brand"><LogoMorph size={40} once /><span>{t('Rahelah')}<small>{t(SUFFIX[area])}</small></span></Link>
         {nav.map(([href, label, icon]) => (<Fragment key={href}>
           {href === '/ops/mtcit' && <div className="nav-group">{t('MTCIT')}</div>}
           <Link href={href} className={`nav ${active(href) ? 'on' : ''}`} aria-current={active(href) ? 'page' : undefined}>
@@ -73,7 +77,8 @@ export default function Shell({ area, title, sub, actions, children }: { area: A
         <header className={`topbar ${scrolled ? 'scrolled' : ''}`}>
           <button className="iconbtn menu" aria-label={t('Menu')} onClick={() => setDrawer(true)}><Icon n="menu" /></button>
           <div className="title">{t(title)}</div>
-          <button className="iconbtn" onClick={toggle} aria-label={lang === 'ar' ? 'English' : 'العربية'} title={lang === 'ar' ? 'English' : 'العربية'}><Icon n="translate" /></button>
+          {help && !path.endsWith('/guide') && <Link className="iconbtn" href={`/${area}/guide?g=${help.id}`} aria-label={t('How to use this screen')} title={t('How to use this screen')}><Icon n="help" /></Link>}
+          <LangSwitch />
           <button className="iconbtn" onClick={() => setTheme(dark ? 'light' : 'dark')} aria-label={t(dark ? 'Light theme' : 'Dark theme')} title={t(dark ? 'Light theme' : 'Dark theme')}><Icon n={dark ? 'light_mode' : 'dark_mode'} /></button>
           <button className="iconbtn" onClick={() => setFeedback(true)} aria-label={t('Feedback and problems')} title={t('Feedback and problems')}><Icon n="feedback" /></button>
           <Bell />

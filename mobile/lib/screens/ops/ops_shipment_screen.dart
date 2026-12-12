@@ -73,7 +73,7 @@ class _OpsShipmentScreenState extends State<OpsShipmentScreen> {
                   Row2(icon: Icons.local_shipping_outlined, title: s.carrierName!, sentence: [s.driverName, s.plate, if (s.driverPhone != null) s.driverPhone].whereType<String>().join(' · ')),
                 if (q != null)
                   Row2(icon: Icons.payments_outlined, title: omr(q.total),
-                      sentence: L.isAr ? 'تكلفة الناقل ${omr(q.carrierCost)} · الهامش ${omr(q.price - q.carrierCost)}' : 'Carrier ${omr(q.carrierCost)} · margin ${omr(q.price - q.carrierCost)}'),
+                      sentence: lx('Carrier ${omr(q.carrierCost)} · margin ${omr(q.price - q.carrierCost)}', 'تكلفة الناقل ${omr(q.carrierCost)} · الهامش ${omr(q.price - q.carrierCost)}', 'کیریئر ${omr(q.carrierCost)} · مارجن ${omr(q.price - q.carrierCost)}')),
               ]),
               SectionTitle(t('Transport document')),
               TransportDocSection(key: ValueKey('doc$_v'), shipmentId: s.id, canEdit: true),
@@ -91,7 +91,7 @@ class _OpsShipmentScreenState extends State<OpsShipmentScreen> {
                   style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFFB3261E), minimumSize: const Size.fromHeight(48)),
                   icon: const Icon(Icons.cancel_outlined), label: Text(t('Cancel shipment')),
                   onPressed: _busy ? null : () async {
-                    if (!await confirm(context, t('Cancel this shipment?'), L.isAr ? 'سيتم إبلاغ الشاحن والناقل.' : 'The shipper and carrier are told.', t('Cancel shipment'))) return;
+                    if (!await confirm(context, t('Cancel this shipment?'), lx('The shipper and carrier are told.', 'سيتم إبلاغ الشاحن والناقل.', 'شپر اور کیریئر کو اطلاع دی جاتی ہے۔'), t('Cancel shipment'))) return;
                     _run(() => api.post('/ops/shipments/${s.id}/cancel', {'ref': 'Cancelled by dispatcher'}), t('Cancelled'));
                   }),
               ],
@@ -126,7 +126,7 @@ class _OpsShipmentScreenState extends State<OpsShipmentScreen> {
             Text(t('Build quote'), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
             Text('${s.ref} · ${s.route} · ${s.truckLabel}', style: TextStyle(color: W.muted)),
             const SizedBox(height: 12),
-            if (carriers.isEmpty) Text(L.isAr ? 'لا يوجد ناقل معتمد لديه ${s.truckLabel} نشطة.' : 'No approved carrier has an active ${s.truckLabel}.', style: TextStyle(color: W.muted)),
+            if (carriers.isEmpty) Text(lx('No approved carrier has an active ${s.truckLabel}.', 'لا يوجد ناقل معتمد لديه ${s.truckLabel} نشطة.', 'کسی منظور شدہ کیریئر کے پاس فعال ${s.truckLabel} نہیں۔'), style: TextStyle(color: W.muted)),
             DropdownButtonFormField<String>(initialValue: carrierId, decoration: InputDecoration(labelText: t('Carrier')),
                 items: [for (final x in carriers) DropdownMenuItem(value: x['id'] as String, child: Text('${x['name']}${x['rating'] != null ? ' · ★ ${x['rating']}' : ''}'))],
                 onChanged: (v) => set(() => carrierId = v)),
@@ -139,7 +139,7 @@ class _OpsShipmentScreenState extends State<OpsShipmentScreen> {
                   decoration: InputDecoration(labelText: t('Take rate %')), onChanged: (_) => price())),
             ]),
             const SizedBox(height: 10),
-            SegmentedButton<int>(segments: [for (final h in [1, 2, 4]) ButtonSegment(value: h, label: Text(L.isAr ? 'نافذة $h س' : '$h h window'))],
+            SegmentedButton<int>(segments: [for (final h in [1, 2, 4]) ButtonSegment(value: h, label: Text(lx('$h h window', 'نافذة $h س', '$h گھنٹے کا وقت')))],
                 selected: {window}, onSelectionChanged: (v) => set(() => window = v.first)),
             const SizedBox(height: 12),
             if (preview != null) Container(
@@ -205,7 +205,7 @@ class _OpsShipmentScreenState extends State<OpsShipmentScreen> {
   }
 
   Future<void> _charge(Shipment s) async {
-    final label = TextEditingController(text: L.isAr ? 'وقت انتظار' : 'Waiting time'), amount = TextEditingController();
+    final label = TextEditingController(text: lx('Waiting time', 'وقت انتظار', 'انتظار کا وقت')), amount = TextEditingController();
     final ok = await showModalBottomSheet<bool>(
       context: context, isScrollControlled: true, showDragHandle: true, backgroundColor: W.bg,
       builder: (c) => Padding(

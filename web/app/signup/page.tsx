@@ -1,5 +1,7 @@
 'use client';
+import LogoMorph from '../../components/LogoMorph';
 import Link from 'next/link';
+import LangSwitch from '../../components/LangSwitch';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useState } from 'react';
 import { useOtp } from '../../components/OtpForm';
@@ -34,8 +36,8 @@ function SignupForm() {
 
   return (
     <form className="box" onSubmit={submit} style={{ width: 'min(460px, 92vw)' }}>
-      <Link href="/" className="display" style={{ fontSize: 22, color: 'var(--md-on-surface)', display: 'flex', alignItems: 'center', gap: 10 }}><img src="/logo.png" alt="" width={40} height={40} style={{ borderRadius: 12 }} />{t('Rahelah')}</Link>
-      <button type="button" className="link" style={{ position: 'absolute', insetInlineEnd: 20, top: 22 }} onClick={toggle}>{lang === 'ar' ? 'English' : 'العربية'}</button>
+      <Link href="/" className="display" style={{ fontSize: 22, color: 'var(--md-on-surface)', display: 'flex', alignItems: 'center', gap: 10 }}><LogoMorph size={44} />{t('Rahelah')}</Link>
+      <div style={{ position: 'absolute', insetInlineEnd: 20, top: 16 }}><LangSwitch variant="link" /></div>
       <h2 style={{ fontSize: 22 }}>{t('Create a business account')}</h2>
       <div className="seg" style={{ gridTemplateColumns: '1fr 1fr' }} role="radiogroup" aria-label={t('Account type')}>
         <button type="button" role="radio" aria-checked={type === 'SHIPPER'} className={type === 'SHIPPER' ? 'on' : ''} onClick={() => setType('SHIPPER')} disabled={otp.sent}>{t('I ship goods')}</button>

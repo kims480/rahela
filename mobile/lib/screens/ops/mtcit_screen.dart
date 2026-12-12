@@ -78,11 +78,11 @@ class _MtcitScreenState extends State<MtcitScreen> {
                     ]),
                 ]),
                 const SizedBox(height: 10),
-                Text(L.isAr ? 'رسوم الوثائق هذا الشهر ${omr(num0(fees['owedMonth']))}' : 'Document fees this month ${omr(num0(fees['owedMonth']))}', style: TextStyle(color: W.muted, fontSize: 13)),
+                Text(lx('Document fees this month ${omr(num0(fees['owedMonth']))}', 'رسوم الوثائق هذا الشهر ${omr(num0(fees['owedMonth']))}', 'اس ماہ کی دستاویز فیس ${omr(num0(fees['owedMonth']))}'), style: TextStyle(color: W.muted, fontSize: 13)),
               ]),
             ),
             for (final sec in sections) ...[
-              SectionTitle(L.isAr ? '${sec['titleAr']}' : '${sec['title']}'),
+              SectionTitle(lx('${sec['title']}', '${sec['titleAr']}', '${sec['title']}')),
               Group(children: [
                 for (final i in items.where((i) => i['section'] == sec['id']))
                   Row2(
@@ -90,7 +90,7 @@ class _MtcitScreenState extends State<MtcitScreen> {
                     title: '${i['id']} · ${L.isAr ? i['titleAr'] : i['title']}',
                     sentence: [
                       t((policyStatus[i['status']] ?? ('${i['status']}', W.muted)).$1),
-                      if (i['live'] != null) L.isAr ? '${i['live']['textAr'] ?? i['live']['text']}' : '${i['live']['text']}',
+                      if (i['live'] != null) lx('${i['live']['text']}', '${i['live']['textAr'] ?? i['live']['text']}', '${i['live']['text']}'),
                     ].join(' · '),
                     onTap: () => _editPolicy(Map<String, dynamic>.from(i)),
                   ),
@@ -161,8 +161,8 @@ class _MtcitScreenState extends State<MtcitScreen> {
                   t(regStatus[r['state']] ?? '${r['state']}'),
                   if (r['referenceNo'] != null) '${r['referenceNo']}',
                   if (r['expiresAt'] != null) (r['daysLeft'] ?? 0) < 0 ? '${t('expired')} ${DateFormat('d MMM y').format(parseDate(r['expiresAt'])!)}'
-                      : L.isAr ? 'ينتهي خلال ${r['daysLeft']} يوماً' : 'expires in ${r['daysLeft']} days',
-                  L.isAr ? '${(r['documents'] as List).length} مستند' : '${(r['documents'] as List).length} docs',
+                      : lx('expires in ${r['daysLeft']} days', 'ينتهي خلال ${r['daysLeft']} يوماً', '${r['daysLeft']} دن میں میعاد ختم'),
+                  lx('${(r['documents'] as List).length} docs', '${(r['documents'] as List).length} مستند', '${(r['documents'] as List).length} دستاویزات'),
                 ].join(' · '),
                 onTap: () => _editReg(Map<String, dynamic>.from(r)),
               ),

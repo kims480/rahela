@@ -727,3 +727,104 @@ button.mt-tile:hover { background: var(--state-hover); } .mt-tile.on { border-co
 .rg-hist { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:6px; font-size:13px; } .rg-hist li { display:flex; gap:10px; } .rg-hist .sub { white-space:nowrap; }
 .issue-list { display:flex; flex-direction:column; gap:2px; } .issue-list span { color: var(--md-error); font-size:12.5px; } .ok-line { color:#176B43; font-size:12.5px; font-weight:600; }
 [data-theme="dark"] .ok-line { color:#35A86B; }
+
+/* ───────── Guide: hub + animated walkthrough player */
+.dev-main:has(.gh) { max-width: 1320px; }
+.gh { display:grid; grid-template-columns: 300px minmax(0,1fr); gap: 20px; align-items:start; }
+.gh-side { padding: 12px; position: sticky; top: 76px; max-height: calc(100vh - 96px); overflow:auto; }
+.gh-find { display:flex; align-items:center; gap:8px; padding: 0 12px; height: 40px; border-radius: 999px; background: var(--md-surface-container-high); margin-bottom: 8px; color: var(--muted); }
+.gh-find input { border:0; background:transparent; outline:none; flex:1; min-width:0; height:38px; padding:0; color: var(--ink); }
+.gh-group { padding: 6px 0; }
+.gh-role { display:flex; align-items:center; gap:8px; font-size:12px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; color: var(--muted); padding: 8px 10px 4px; }
+.gh-role .ms { font-size: 18px; }
+.gh-item { display:flex; align-items:center; gap:10px; width:100%; text-align:start; padding: 9px 10px; border:0; background:transparent; border-radius: 12px; color: var(--ink); font: inherit; font-size: 14px; cursor:pointer; }
+.gh-item:hover { background: var(--md-surface-container-high); }
+.gh-item.on { background: var(--md-secondary-container); color: var(--md-on-secondary-container); font-weight: 600; }
+.gh-item .ms { font-size: 20px; color: var(--md-primary); }
+.gh-item > span:not(.ms) { flex:1; }
+.gh-item small { font-size: 11px; color: var(--muted); min-width: 18px; text-align:center; }
+.gh-main { min-width:0; }
+.gh-head { display:flex; justify-content:space-between; align-items:flex-end; gap:16px; flex-wrap:wrap; margin-bottom: 14px; }
+.gh-head h2 { margin: 4px 0 4px; font-size: clamp(22px,2.6vw,28px); }
+.gh-head .sub { margin:0; max-width: 680px; }
+.gh-kicker { display:inline-flex; align-items:center; gap:6px; font-size:12.5px; font-weight:600; color: var(--md-primary); }
+.gh-kicker .ms { font-size: 17px; }
+.gh-tip { display:flex; gap:10px; align-items:flex-start; margin-top: 14px; padding: 12px 14px; border-radius: 14px; background: var(--md-tertiary-container, #fff3d6); color: var(--md-on-tertiary-container, #4a3300); font-size: 14px; }
+
+.gp { display:grid; grid-template-columns: minmax(0,1fr) 300px; gap: 18px; align-items:start; }
+.gp-phone { grid-template-columns: minmax(0,360px) minmax(0,1fr); justify-content:start; }
+.gp-stage { min-width:0; }
+.gp-browser { border-radius: 16px; overflow:hidden; box-shadow: 0 18px 44px rgba(16,75,53,.18), 0 2px 6px rgba(0,0,0,.08); background: var(--card); border: 1px solid var(--line); }
+.gp-bar { display:flex; align-items:center; gap:6px; height: 32px; padding: 0 12px; background: var(--md-surface-container-high); }
+.gp-bar i { width:10px; height:10px; border-radius:50%; background: var(--md-outline-variant); }
+.gp-bar span { margin-inline-start: 10px; font-size: 11.5px; color: var(--muted); background: var(--card); padding: 3px 12px; border-radius: 999px; }
+.gp-device { width: 100%; max-width: 360px; border-radius: 38px; padding: 10px; background: #0d1512; box-shadow: 0 22px 50px rgba(0,0,0,.28); }
+.gp-device .gp-view { border-radius: 30px; aspect-ratio: 390/844; }
+.gp-view { position:relative; overflow:hidden; aspect-ratio: 1280/800; background: var(--md-surface-container); }
+.gp-zoom { position:absolute; inset:0; transition: transform 1.1s cubic-bezier(.3,.7,.2,1); }
+.gp-img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; user-select:none; }
+.gp-after { opacity:0; transition: opacity .55s ease; }
+.gp-after.on { opacity:1; }
+.gp-after.wipe { opacity:1; clip-path: inset(0 calc(100% - var(--wx)) 0 var(--wx)); transition: clip-path .9s steps(14, end); }
+.gp-after.wipe.on { clip-path: inset(0 0 0 0); transition: clip-path .9s steps(14, end), opacity .4s; }
+[dir="rtl"] .gp-after.wipe { clip-path: inset(0 var(--wx) 0 calc(100% - var(--wx))); }
+.gp-ring { position:absolute; border-radius: 10px; box-shadow: 0 0 0 3px #F2A541, 0 0 0 9999px rgba(10,30,20,.22); transition: all .5s ease; pointer-events:none; animation: gpPulse 1.6s ease-in-out infinite; }
+.gp-ring.hit { box-shadow: 0 0 0 3px #F2A541, 0 0 0 9999px rgba(10,30,20,.12); }
+@keyframes gpPulse { 50% { outline: 6px solid rgba(242,165,65,.25); outline-offset: 3px; } }
+.gp-cursor { position:absolute; width: 26px; height: 26px; margin: -2px 0 0 -4px; transition: left .85s cubic-bezier(.45,.05,.2,1), top .85s cubic-bezier(.45,.05,.2,1), transform .15s; pointer-events:none; z-index: 3; filter: drop-shadow(0 3px 4px rgba(0,0,0,.3)); }
+.gp-cursor.press { transform: scale(.82); }
+.gp-cursor.touch { margin: -18px 0 0 -18px; width: 36px; height: 36px; }
+.gp-touch { display:block; width: 36px; height: 36px; border-radius:50%; background: rgba(255,255,255,.55); border: 2px solid rgba(255,255,255,.9); box-shadow: 0 2px 10px rgba(0,0,0,.35); }
+.gp-ripple { position:absolute; left: 4px; top: 2px; width: 10px; height: 10px; border-radius:50%; border: 3px solid #F2A541; opacity:0; transform: translate(-50%,-50%); }
+.gp-cursor.touch .gp-ripple { left: 18px; top: 18px; }
+.gp-cursor.press .gp-ripple { animation: gpRipple .6s ease-out; }
+@keyframes gpRipple { 0% { opacity:1; width:8px; height:8px; } 100% { opacity:0; width:64px; height:64px; } }
+.gp-loading { position:absolute; inset:0; display:grid; place-items:center; color: var(--muted); }
+.gp-ctrl { display:flex; align-items:center; gap: 4px; margin-top: 10px; flex-wrap: wrap; }
+.gp-ctrl .sub { margin-inline-start: auto; font-size: 13px; }
+.gp-dots { display:flex; gap:6px; margin: 0 8px; }
+.gp-dots button { width: 9px; height: 9px; border-radius: 50%; border: 0; padding: 0; background: var(--md-outline-variant); cursor:pointer; }
+.gp-dots button.on { background: var(--md-primary); width: 22px; border-radius: 6px; }
+.gp-steps { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap: 8px; counter-reset: s; }
+.gp-steps li { position:relative; overflow:hidden; border-radius: 14px; background: var(--card); border: 1px solid var(--line); }
+.gp-steps li.on { border-color: var(--md-primary); box-shadow: 0 6px 18px rgba(23,107,67,.14); }
+.gp-steps button { display:flex; gap:12px; align-items:flex-start; width:100%; padding: 12px 14px; border:0; background: transparent; text-align:start; font: inherit; font-size: 14px; line-height: 1.45; color: var(--ink); cursor: pointer; }
+.gp-steps b { flex: 0 0 26px; height: 26px; border-radius: 50%; display:grid; place-items:center; font-size: 13px; background: var(--md-surface-container-high); color: var(--muted); }
+.gp-steps li.on b { background: var(--md-primary); color: var(--md-on-primary); }
+.gp-steps li.done b { background: var(--md-secondary-container); color: var(--md-on-secondary-container); }
+.gp-steps li:not(.on) span { color: var(--muted); }
+.gp-prog { position:absolute; inset-inline-start:0; bottom:0; height: 3px; width: 0; background: var(--md-primary); animation: gpProg linear forwards; }
+@keyframes gpProg { to { width: 100%; } }
+@media (max-width: 1180px) { .gp { grid-template-columns: 1fr; } .gp-phone { grid-template-columns: 1fr; justify-items: center; } .gp-phone .gp-stage { width: 100%; max-width: 360px; } .gp-phone .gp-steps { width: 100%; } }
+@media (max-width: 900px) { .gh { grid-template-columns: 1fr; } .gh-side { position: static; max-height: none; } }
+@media (prefers-reduced-motion: reduce) { .gp-zoom, .gp-after, .gp-ring { transition: none; animation: none; } }
+
+/* ───────── Urdu: Noto Nastaliq Urdu (self-hosted), with the taller line height Nastaliq needs.
+   Latin, digits and icons keep their own fonts; Readex Pro is the fallback for any missing glyph. */
+html[lang="ur"] body { font-family: 'Noto Nastaliq Urdu', 'Readex Pro Variable', Inter, system-ui, sans-serif; line-height: 2.05; font-size: 13.5px; }
+html[lang="ur"] h1, html[lang="ur"] h2, html[lang="ur"] h3, html[lang="ur"] .display, html[lang="ur"] .stat-v, html[lang="ur"] .hero3d-copy h1 { font-family: 'Noto Nastaliq Urdu', 'Alexandria Variable', 'Readex Pro Variable', sans-serif; line-height: 1.9; letter-spacing: 0; }
+html[lang="ur"] input, html[lang="ur"] select, html[lang="ur"] textarea, html[lang="ur"] button { font-family: inherit; }
+html[lang="ur"] .btn, html[lang="ur"] .chip, html[lang="ur"] .badge, html[lang="ur"] .nav { line-height: 1.7; }
+html[lang="ur"] .kpi .v, html[lang="ur"] td.num, html[lang="ur"] .mono { font-family: 'Inter Variable', Inter, sans-serif; }
+/* Language menu */
+.lsw { position: relative; display: inline-flex; }
+.lsw-pop { position: absolute; top: calc(100% + 6px); inset-inline-end: 0; z-index: 60; min-width: 150px; padding: 6px; display: flex; flex-direction: column; box-shadow: var(--elev-3, 0 8px 24px rgba(0,0,0,.18)); }
+.lsw-pop button { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 9px 12px; border: 0; border-radius: 10px; background: transparent; color: var(--ink); font-size: 15px; cursor: pointer; text-align: start; }
+.lsw-pop button[lang="ar"] { font-family: 'Readex Pro Variable', sans-serif; }
+.lsw-pop button[lang="ur"] { font-family: 'Noto Nastaliq Urdu', sans-serif; line-height: 1.9; }
+.lsw-pop button[lang="en"] { font-family: 'Inter Variable', sans-serif; }
+.lsw-pop button:hover { background: var(--md-surface-container-high); }
+.lsw-pop button.on { color: var(--md-primary); font-weight: 600; }
+.lsw-pop .ms { font-size: 18px; }
+.link.light { color: inherit; }
+
+/* ───────── Animated logo (camel ⇄ truck) */
+.logo-morph { position: relative; display: inline-block; flex: 0 0 auto; border-radius: 22%; overflow: hidden; vertical-align: middle; }
+.logo-morph img, .logo-morph svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.logo-morph .lm-still { visibility: hidden; }
+@media (prefers-reduced-motion: reduce) { .logo-morph .lm-anim { display: none; } .logo-morph .lm-still { visibility: visible; } }
+.side .brand .logo-morph img, .hero-logo .logo-morph img { width: 100%; height: 100%; border-radius: 0; box-shadow: none; }
+.hero-logo .logo-morph { border-radius: 24px; box-shadow: 0 16px 30px rgba(0,0,0,.35), 0 0 0 3px rgba(255,255,255,.18); }
+
+html[lang="ur"] .side .nav { white-space: nowrap; font-size: 13px; line-height: 1.6; padding-block: 6px; }
+html[lang="ur"] .gh-item, html[lang="ur"] .gp-steps button { line-height: 1.85; }

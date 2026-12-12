@@ -1,6 +1,8 @@
 import '@fontsource-variable/inter';
 import '@fontsource-variable/readex-pro';
 import '@fontsource-variable/alexandria';
+import '@fontsource/noto-nastaliq-urdu/arabic-400.css';
+import '@fontsource/noto-nastaliq-urdu/arabic-700.css';
 import 'material-symbols/rounded.css';
 import './globals.css';
 import 'leaflet/dist/leaflet.css';
@@ -17,15 +19,16 @@ export const metadata: Metadata = {
   description: DESCRIPTION,
   applicationName: 'Rahelah',
   keywords: ['truck booking Oman', 'freight Oman', 'Dyna truck Muscat', 'car carrier Oman', 'pickup truck hire Oman', 'B2B logistics Oman', 'Muscat Sohar trucking', 'نقل بضائع عمان', 'حجز شاحنة', 'شحن مسقط صحار', 'راحلة'],
-  alternates: { canonical: '/', languages: { en: '/', ar: '/?lang=ar' } },
+  alternates: { canonical: '/', languages: { en: '/', ar: '/ar', ur: '/ur', 'x-default': '/' } },
   icons: { icon: '/favicon.png', apple: '/logo.png' },
   manifest: '/manifest.webmanifest',
   openGraph: {
-    type: 'website', siteName: 'Rahelah | راحلة', url: '/', locale: 'en_OM', alternateLocale: ['ar_OM'],
+    type: 'website', siteName: 'Rahelah | راحلة', url: '/', locale: 'en_OM', alternateLocale: ['ar_OM', 'ur_PK'],
     title: 'Rahelah · Verified trucks across Oman', description: DESCRIPTION,
-    images: [{ url: '/og.png', width: 1200, height: 630, alt: 'Rahelah: verified trucks across Oman' }],
+    images: [{ url: '/og-en.jpg', width: 1200, height: 630, alt: 'Rahelah: verified trucks across Oman' }],
+    videos: [{ url: 'https://rahela.dandywaves.com/og/og-en.mp4', width: 1200, height: 630, type: 'video/mp4' }],
   },
-  twitter: { card: 'summary_large_image', title: 'Rahelah · Verified trucks across Oman', description: DESCRIPTION, images: ['/og.png'] },
+  twitter: { card: 'summary_large_image', title: 'Rahelah · Verified trucks across Oman', description: DESCRIPTION, images: ['/og-en.jpg'] },
   robots: { index: true, follow: true, googleBot: { index: true, follow: true, 'max-image-preview': 'large', 'max-snippet': -1 } },
   category: 'logistics',
 };
@@ -37,7 +40,7 @@ const JSON_LD = {
   '@graph': [
     { '@type': 'Organization', '@id': `${SITE}/#org`, name: 'Rahelah', alternateName: 'راحلة', url: SITE, logo: `${SITE}/logo.png`,
       areaServed: { '@type': 'Country', name: 'Oman' }, description: DESCRIPTION },
-    { '@type': 'WebSite', '@id': `${SITE}/#site`, url: SITE, name: 'Rahelah', inLanguage: ['en', 'ar'], publisher: { '@id': `${SITE}/#org` } },
+    { '@type': 'WebSite', '@id': `${SITE}/#site`, url: SITE, name: 'Rahelah', inLanguage: ['en', 'ar', 'ur'], publisher: { '@id': `${SITE}/#org` } },
     { '@type': 'Service', name: 'Managed B2B truck booking in Oman', serviceType: 'Freight transport', provider: { '@id': `${SITE}/#org` },
       areaServed: ['Muscat', 'Barka', 'Sohar', 'Nizwa', 'Oman'],
       hasOfferCatalog: { '@type': 'OfferCatalog', name: 'Vehicle categories', itemListElement: [

@@ -27,3 +27,7 @@ Website: https://rahela.dandywaves.com
 - OpenAPI reference: https://rahela.dandywaves.com/api/v1/docs (JSON: /api/v1/docs-json)
 - Government data API (read-only, API key): /api/v1/gov/trucks, /gov/tracking, /gov/shipments, /gov/invoices
 - MCP server (Streamable HTTP, API key in X-API-Key): https://rahela.dandywaves.com/api/v1/mcp — tools: track_shipment, estimate_price, list_vehicle_types, service_coverage, and scoped government tools.
+
+## Guide (animated, step by step)
+- https://rahela.dandywaves.com/guide — shipper, carrier and driver workflows in English, Arabic and Urdu: sign in, request a truck, approve a quote, track a shipment and its transport document, pay an invoice, report a problem, register a carrier, upload documents, add trucks and drivers, assign a driver, payouts, accept a job in the app, load, drive and deliver.
+- Languages: English (/), Arabic (/ar), Urdu (/ur).

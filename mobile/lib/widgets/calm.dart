@@ -13,7 +13,6 @@ const calmGreen = Color(0xFF2FA36B);
 Color get calmCamelInk => W.navy;
 Color get calmFill => W.cardAlt; // neutral secondary button
 
-bool get _ar => L.isAr;
 
 String whenLabel(DateTime? d) {
   if (d == null) return '';
@@ -31,28 +30,28 @@ String whenLabel(DateTime? d) {
 String whenInSentence(DateTime? d) {
   final w = whenLabel(d);
   if (w.isEmpty) return '';
-  if (!w.contains(' ')) return L.isAr ? 'الساعة $w' : 'at $w';
+  if (!w.contains(' ')) return lx('at $w', 'الساعة $w', '$w بجے');
   final first = w.split(' ').first;
   return (first == t('Yesterday') || first == t('Tomorrow')) ? w.replaceFirst(first, first.toLowerCase()) : w;
 }
 
-String dateTitle() => DateFormat('EEEE, d MMMM', _ar ? 'ar' : 'en').format(DateTime.now());
+String dateTitle() => DateFormat('EEEE, d MMMM', lx('en', 'ar', 'ur')).format(DateTime.now());
 
 /// What is happening with a shipment, in one plain sentence.
 String shipmentSentence(Shipment s) {
   final drv = s.driverName?.split(' ').first;
-  final seen = s.lastLocationAt == null ? '' : (_ar ? ' · آخر موقع ${DateFormat('HH:mm').format(s.lastLocationAt!.toLocal())}' : ' · seen ${DateFormat('HH:mm').format(s.lastLocationAt!.toLocal())}');
+  final seen = s.lastLocationAt == null ? '' : (lx(' · seen ${DateFormat('HH:mm').format(s.lastLocationAt!.toLocal())}', ' · آخر موقع ${DateFormat('HH:mm').format(s.lastLocationAt!.toLocal())}', ' · آخری بار ${DateFormat('HH:mm').format(s.lastLocationAt!.toLocal())}'));
   return switch (s.status) {
-    'REQUESTED' => _ar ? 'نسعّر طلبك الآن. العرض خلال ٣٠ دقيقة' : 'Being priced now. Quote within 30 min',
-    'QUOTED' => _ar ? 'العرض جاهز بانتظار موافقتك' : 'Quote ready for your approval',
-    'BOOKED' => _ar ? 'تم الحجز. نعيّن شاحنة موثقة' : 'Booked. Assigning a verified truck',
-    'ASSIGNED' => _ar ? '${drv ?? 'السائق'} يستلم ${whenInSentence(s.pickupAt)}' : '${drv ?? 'Driver'} collects ${whenInSentence(s.pickupAt)}',
-    'AT_PICKUP' => _ar ? 'الشاحنة في موقع الاستلام' : 'Truck is at pickup in ${s.pickupCity}',
-    'LOADED' => _ar ? 'تم التحميل وتغادر قريباً' : 'Loaded. Leaving ${s.pickupCity} soon',
-    'IN_TRANSIT' => _ar ? 'في الطريق إلى ${s.dropCity}$seen' : 'On the way to ${s.dropCity}$seen',
-    'AT_DROPOFF' => _ar ? 'وصلت ${s.dropCity}. جارٍ التفريغ' : 'Arrived in ${s.dropCity}. Unloading',
-    'DELIVERED' => _ar ? 'تم التسليم' : 'Delivered',
-    'CANCELLED' => _ar ? 'ملغاة' : 'Cancelled',
+    'REQUESTED' => lx('Being priced now. Quote within 30 min', 'نسعّر طلبك الآن. العرض خلال ٣٠ دقيقة', 'ابھی قیمت لگائی جا رہی ہے۔ 30 منٹ میں کوٹیشن'),
+    'QUOTED' => lx('Quote ready for your approval', 'العرض جاهز بانتظار موافقتك', 'کوٹیشن تیار، آپ کی منظوری کی منتظر'),
+    'BOOKED' => lx('Booked. Assigning a verified truck', 'تم الحجز. نعيّن شاحنة موثقة', 'بک ہو گیا۔ تصدیق شدہ ٹرک مقرر ہو رہا ہے'),
+    'ASSIGNED' => lx('${drv ?? 'Driver'} collects ${whenInSentence(s.pickupAt)}', '${drv ?? 'السائق'} يستلم ${whenInSentence(s.pickupAt)}', '${drv ?? 'ڈرائیور'} ${whenInSentence(s.pickupAt)} لے گا'),
+    'AT_PICKUP' => lx('Truck is at pickup in ${s.pickupCity}', 'الشاحنة في موقع الاستلام', 'ٹرک ${s.pickupCity} میں پک اپ پر ہے'),
+    'LOADED' => lx('Loaded. Leaving ${s.pickupCity} soon', 'تم التحميل وتغادر قريباً', 'لوڈ ہو گیا۔ جلد ${s.pickupCity} سے روانہ'),
+    'IN_TRANSIT' => lx('On the way to ${s.dropCity}$seen', 'في الطريق إلى ${s.dropCity}$seen', '${s.dropCity} کی طرف رواں$seen'),
+    'AT_DROPOFF' => lx('Arrived in ${s.dropCity}. Unloading', 'وصلت ${s.dropCity}. جارٍ التفريغ', '${s.dropCity} پہنچ گیا۔ سامان اتارا جا رہا ہے'),
+    'DELIVERED' => lx('Delivered', 'تم التسليم', 'ڈیلیور ہو گیا'),
+    'CANCELLED' => lx('Cancelled', 'ملغاة', 'منسوخ'),
     _ => s.statusLabel,
   };
 }

@@ -129,9 +129,7 @@ class _TodayState extends State<_Today> {
               NotificationBell(color: W.navy),
             ]),
             for (final s in recentDone)
-              QuietLine(L.isAr
-                  ? 'تم تسليم ${s.route} ${whenInSentence(DateTime.tryParse('${s.pod?['createdAt'] ?? s.raw['updatedAt']}'))}'
-                  : '${s.route} delivered ${whenInSentence(DateTime.tryParse('${s.pod?['createdAt'] ?? s.raw['updatedAt']}'))}'),
+              QuietLine(lx('${s.route} delivered ${whenInSentence(DateTime.tryParse('${s.pod?['createdAt'] ?? s.raw['updatedAt']}'))}', 'تم تسليم ${s.route} ${whenInSentence(DateTime.tryParse('${s.pod?['createdAt'] ?? s.raw['updatedAt']}'))}', '${s.route} ڈیلیور ہوا ${whenInSentence(DateTime.tryParse('${s.pod?['createdAt'] ?? s.raw['updatedAt']}'))}')),
             if (recentDone.isNotEmpty) const SizedBox(height: 10),
 
             // The one focal block.
@@ -155,8 +153,8 @@ class _TodayState extends State<_Today> {
               const SizedBox(height: 12),
               Notice(
                 icon: Icons.receipt_long_outlined,
-                title: L.isAr ? 'فاتورة مستحقة ${_due(unpaid.first)}' : 'Invoice due ${_due(unpaid.first)}',
-                sentence: '${omr(double.parse('${unpaid.first['total']}'))}${unpaid.length > 1 ? (L.isAr ? ' · و${unpaid.length - 1} أخرى' : ' · ${unpaid.length - 1} more open') : ''}',
+                title: lx('Invoice due ${_due(unpaid.first)}', 'فاتورة مستحقة ${_due(unpaid.first)}', 'انوائس واجب الادا ${_due(unpaid.first)}'),
+                sentence: '${omr(double.parse('${unpaid.first['total']}'))}${unpaid.length > 1 ? (lx(' · ${unpaid.length - 1} more open', ' · و${unpaid.length - 1} أخرى', ' · ${unpaid.length - 1} مزید کھلی')) : ''}',
                 action: t('Pay'),
                 onAction: widget.onInvoices,
               ),
@@ -182,15 +180,15 @@ class _TodayState extends State<_Today> {
     final s = quoted.first, q = s.openQuote!;
     return FocusBlock(
       lead: t('Needs you now'),
-      leadTail: q.validUntil == null ? null : (L.isAr ? 'العرض صالح حتى ${DateFormat('HH:mm').format(q.validUntil!.toLocal())}' : 'price held until ${DateFormat('HH:mm').format(q.validUntil!.toLocal())}'),
+      leadTail: q.validUntil == null ? null : (lx('price held until ${DateFormat('HH:mm').format(q.validUntil!.toLocal())}', 'العرض صالح حتى ${DateFormat('HH:mm').format(q.validUntil!.toLocal())}', 'قیمت ${DateFormat('HH:mm').format(q.validUntil!.toLocal())} تک برقرار')),
       rows: [
         Row2(icon: Icons.local_shipping_outlined, iconColor: W.navy, title: s.route,
-            sentence: '${s.truckLabel} · ${s.weightT.toStringAsFixed(0)} t\n${L.isAr ? 'الاستلام' : 'Pickup'} ${whenInSentence(s.pickupAt)}',
+            sentence: '${s.truckLabel} · ${s.weightT.toStringAsFixed(0)} t\n${lx('Pickup', 'الاستلام', 'پک اپ')} ${whenInSentence(s.pickupAt)}',
             trailingWidget: Text(omr(q.total), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
             onTap: () => openShipment(context, s, () => setState(() => _v++))),
         if (quoted.length > 1)
           Padding(padding: const EdgeInsets.fromLTRB(58, 0, 20, 4),
-              child: Text(L.isAr ? 'و${quoted.length - 1} عروض أخرى في الشحنات' : '${quoted.length - 1} more quotes in Shipments',
+              child: Text(lx('${quoted.length - 1} more quotes in Shipments', 'و${quoted.length - 1} عروض أخرى في الشحنات', 'شپمنٹس میں ${quoted.length - 1} مزید کوٹیشنز'),
                   style: TextStyle(fontSize: 13, color: W.muted))),
       ],
       secondary: t('Decline'),
@@ -249,7 +247,7 @@ class _ShipmentsState extends State<_Shipments> {
         return RefreshIndicator(
           onRefresh: reload,
           child: ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 28), children: [
-            CalmHeader(overline: L.isAr ? '${open.length} مفتوحة' : '${open.length} open', title: t('Shipments')),
+            CalmHeader(overline: lx('${open.length} open', '${open.length} مفتوحة', '${open.length} کھلی'), title: t('Shipments')),
             if (list.isEmpty) Padding(padding: const EdgeInsets.all(20), child: Text(t('No shipments yet'), style: TextStyle(color: W.muted))),
             if (open.isNotEmpty) ...[
               SectionTitle(t('Open')),
@@ -321,7 +319,7 @@ class _InvoicesState extends State<_Invoices> {
         return RefreshIndicator(
           onRefresh: reload,
           child: ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 28), children: [
-            CalmHeader(overline: toPay.isEmpty ? t('All paid') : (L.isAr ? 'المستحق ${omr(owed)}' : '${omr(owed)} to pay'), title: t('Invoices')),
+            CalmHeader(overline: toPay.isEmpty ? t('All paid') : (lx('${omr(owed)} to pay', 'المستحق ${omr(owed)}', '${omr(owed)} ادا کرنا ہے')), title: t('Invoices')),
             if (toPay.isNotEmpty) ...[
               SectionTitle(t('To pay')),
               Group(children: [

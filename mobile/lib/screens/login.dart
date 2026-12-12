@@ -101,7 +101,7 @@ class _LoginScreenState extends State<LoginScreen> {
             const Spacer(),
             TextButton(
               onPressed: () => setState(L.toggle),
-              child: Text(L.isAr ? 'English' : 'العربية', style: const TextStyle(color: Colors.white)),
+              child: Text(L.nextName, style: const TextStyle(color: Colors.white)),
             ),
           ]),
           const SizedBox(height: 20),

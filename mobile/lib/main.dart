@@ -41,7 +41,7 @@ class WaslApp extends StatelessWidget {
             return child!;
           },
           locale: locale,
-          supportedLocales: const [Locale('en'), Locale('ar')],
+          supportedLocales: const [Locale('en'), Locale('ar'), Locale('ur')],
           localizationsDelegates: const [
             GlobalMaterialLocalizations.delegate,
             GlobalWidgetsLocalizations.delegate,

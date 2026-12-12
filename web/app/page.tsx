@@ -1,5 +1,7 @@
 'use client';
 import Link from 'next/link';
+import LogoMorph from '../components/LogoMorph';
+import LangSwitch from '../components/LangSwitch';
 import { CSSProperties, ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { api, route } from '../lib/api';
@@ -110,10 +112,10 @@ export default function Home() {
   return (
     <div className="site">
       <header className={`site-head glass ${scrolled ? 'solid' : ''}`}>
-        <Link href="/" className="display" style={{ fontSize: 22, color: 'var(--on-brand)', display: 'flex', alignItems: 'center', gap: 10 }}><img src="/logo.png" alt="" width={36} height={36} style={{ borderRadius: 10 }} />{t('Rahelah')}</Link>
+        <Link href="/" className="display" style={{ fontSize: 22, color: 'var(--on-brand)', display: 'flex', alignItems: 'center', gap: 10 }}><LogoMorph size={40} />{t('Rahelah')}</Link>
         <nav className="site-nav" aria-label={t('Main')}>
-          <a href="#help">{t('Always there')}</a><a href="#coverage">{t('Coverage')}</a><a href="#how">{t('How it works')}</a><a href="#fleet">{t('Fleet')}</a><a href="#shippers">{t('For shippers')}</a><a href="#carriers">{t('For carriers')}</a><a href="#contact">{t('Contact us')}</a>
-          <button className="link light" onClick={toggle}>{lang === 'ar' ? 'English' : 'العربية'}</button>
+          <a href="#help">{t('Always there')}</a><a href="#coverage">{t('Coverage')}</a><a href="#how">{t('How it works')}</a><a href="#fleet">{t('Fleet')}</a><a href="#shippers">{t('For shippers')}</a><a href="#carriers">{t('For carriers')}</a><a href="#contact">{t('Contact us')}</a><Link href="/guide">{t('Guide')}</Link>
+          <LangSwitch variant="link" className="light" />
           <button className="iconbtn" onClick={() => setTheme(dark ? 'light' : 'dark')} aria-label={t(dark ? 'Light theme' : 'Dark theme')}><span className="ms" aria-hidden="true">{dark ? 'light_mode' : 'dark_mode'}</span></button>
           <Link href="/login" className="btn ghost">{t('Sign in')}</Link>
           <Link href="/signup" className="btn amber small">{t('Request a truck')}</Link>
@@ -240,7 +242,7 @@ export default function Home() {
       <footer className="site-foot">
         <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}><img src="/logo.png" alt="" width={22} height={22} style={{ borderRadius: 6 }} />© {new Date().getFullYear()} Rahelah | راحلة</span>
         <span className="sub">{t('Standard non-hazardous loads. Oversized and abnormal cargo is handled case by case with qualified partners.')}</span>
-        <span style={{ display: 'flex', gap: 16 }}><Link href="/login">{t('Sign in')}</Link><Link href="/signup">{t('Sign up')}</Link></span>
+        <span style={{ display: 'flex', gap: 16 }}><Link href="/guide">{t('Guide')}</Link><Link href="/developers">{t('Developers')}</Link><Link href="/login">{t('Sign in')}</Link><Link href="/signup">{t('Sign up')}</Link></span>
       </footer>
     </div>
   );

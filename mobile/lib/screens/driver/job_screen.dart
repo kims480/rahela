@@ -70,9 +70,7 @@ class _JobScreenState extends State<JobScreen> {
               CalmHeader(overline: '${s.cargoLabel} · ${s.weightT.toStringAsFixed(0)} t · ${s.plate ?? s.truckLabel}',
                   title: s.route, ink: Colors.white, muted: _soft),
               if (finished)
-                QuietLine(L.isAr
-                    ? 'تم التسليم. ${omr(s.acceptedQuote?.carrierCost ?? 0)} مجدولة للدفع خلال ٧ أيام.'
-                    : 'Delivered. ${omr(s.acceptedQuote?.carrierCost ?? 0)} is scheduled for payout within 7 days.', color: Colors.white)
+                QuietLine(lx('Delivered. ${omr(s.acceptedQuote?.carrierCost ?? 0)} is scheduled for payout within 7 days.', 'تم التسليم. ${omr(s.acceptedQuote?.carrierCost ?? 0)} مجدولة للدفع خلال ٧ أيام.', 'ڈیلیور ہو گیا۔ ${omr(s.acceptedQuote?.carrierCost ?? 0)} کی ادائیگی 7 دن میں شیڈول ہے۔'), color: Colors.white)
               else
                 FocusBlock(
                   color: _panel, divider: _rule, leadColor: W.amber, primaryFill: W.amber, primaryInk: W.onAmber,
@@ -113,11 +111,11 @@ class _JobScreenState extends State<JobScreen> {
   }
 
   String _hint(Shipment s) => switch (_steps[_next].$1) {
-        'AT_PICKUP' => L.isAr ? 'اضغط عند وصولك إلى ${s.pickupCity}.' : 'Tap when you reach ${s.pickupAddress}.',
-        'LOADED' => L.isAr ? 'صوّر الحمولة قبل المغادرة.' : 'Take at least one photo of the cargo before you leave.',
-        'IN_TRANSIT' => L.isAr ? 'اضغط عند المغادرة. نشارك موقعك مع العميل.' : 'Tap as you leave. Your location is shared with the shipper.',
-        'AT_DROPOFF' => L.isAr ? 'اضغط عند وصولك إلى ${s.dropCity}.' : 'Tap when you reach ${s.dropAddress}.',
-        _ => L.isAr ? 'اسم المستلم وتوقيعه يغلقان الرحلة.' : 'The receiver\'s name and signature close the job.',
+        'AT_PICKUP' => lx('Tap when you reach ${s.pickupAddress}.', 'اضغط عند وصولك إلى ${s.pickupCity}.', '${s.pickupAddress} پہنچ کر ٹیپ کریں۔'),
+        'LOADED' => lx('Take at least one photo of the cargo before you leave.', 'صوّر الحمولة قبل المغادرة.', 'روانگی سے پہلے سامان کی کم از کم ایک تصویر لیں۔'),
+        'IN_TRANSIT' => lx('Tap as you leave. Your location is shared with the shipper.', 'اضغط عند المغادرة. نشارك موقعك مع العميل.', 'روانہ ہوتے وقت ٹیپ کریں۔ آپ کی لوکیشن شپر کے ساتھ شیئر ہوتی ہے۔'),
+        'AT_DROPOFF' => lx('Tap when you reach ${s.dropAddress}.', 'اضغط عند وصولك إلى ${s.dropCity}.', '${s.dropAddress} پہنچ کر ٹیپ کریں۔'),
+        _ => lx('The receiver\'s name and signature close the job.', 'اسم المستلم وتوقيعه يغلقان الرحلة.', 'وصول کنندہ کا نام اور دستخط جاب مکمل کرتے ہیں۔'),
       };
 
   List<Widget> _stepInputs() {

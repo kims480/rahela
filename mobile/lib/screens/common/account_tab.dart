@@ -1,3 +1,4 @@
+import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -24,7 +25,7 @@ class AccountTab extends StatelessWidget {
             sentence: s.user?['hasPassword'] == true ? '${t('Password on')}${s.user?['username'] != null ? ' · ${s.user!['username']}' : ''}' : t('Add a username and password'),
             onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SecurityScreen())),
             trailingWidget: Icon(Icons.chevron_right, color: W.muted)),
-        Row2(icon: Icons.translate, title: t('Language'), sentence: L.isAr ? 'العربية' : 'English', onTap: L.toggle,
+        Row2(icon: Icons.translate, title: t('Language'), sentence: L.name, onTap: L.toggle,
             trailingWidget: Icon(Icons.chevron_right, color: W.muted)),
         Row2(icon: W.dark ? Icons.dark_mode_outlined : Icons.light_mode_outlined, title: t('Appearance'),
             sentence: t(switch (themeMode.value) { ThemeMode.light => 'Light', ThemeMode.dark => 'Dark', _ => 'Same as phone' }),
@@ -33,6 +34,8 @@ class AccountTab extends StatelessWidget {
       ]),
       const SizedBox(height: 16),
       Group(children: [
+        Row2(icon: Icons.menu_book_outlined, title: t('Guide'), sentence: t('Short animated walkthroughs of every workflow'),
+            onTap: () => openGuide(s.user?['role'] as String?), trailingWidget: Icon(Icons.open_in_new, color: W.muted, size: 20)),
         Row2(icon: Icons.feedback_outlined, title: t('Feedback and problems'), sentence: t('Tell us about a problem or an idea'),
             onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const FeedbackScreen())),
             trailingWidget: Icon(Icons.chevron_right, color: W.muted)),
@@ -188,3 +191,12 @@ Widget statGrid(List<Widget> stats) => LayoutBuilder(builder: (c, box) {
       return Wrap(spacing: 10, runSpacing: 10, children: [for (final s in stats) SizedBox(width: w, child: s)]);
     });
 
+
+
+/// Opens the animated Guide on the website, in the app's language, at the guide for this role.
+Future<void> openGuide(String? role) async {
+  const site = 'https://rahela.dandywaves.com';
+  final staff = role == 'DISPATCHER' || role == 'ADMIN';
+  final g = switch (role) { 'DRIVER' => 'driver-job', 'CARRIER_ADMIN' => 'carrier-assign', 'DISPATCHER' => 'dispatch-quote', 'ADMIN' => 'admin-overview', _ => 'shipper-request' };
+  await launchUrl(Uri.parse('$site/${staff ? 'ops/guide' : 'guide'}?g=$g&lang=${L.code}'), mode: LaunchMode.externalApplication);
+}

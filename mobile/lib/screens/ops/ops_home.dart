@@ -49,12 +49,11 @@ class _Overview extends StatelessWidget {
         return RefreshIndicator(
           onRefresh: reload,
           child: ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 28), children: [
-            CalmHeader(overline: dateTitle(), title: L.isAr ? 'مرحباً $first' : 'Hello $first', actions: [
+            CalmHeader(overline: dateTitle(), title: lx('Hello $first', 'مرحباً $first', 'السلام علیکم $first'), actions: [
               HeaderIcon(Icons.notifications_none_rounded, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const NotificationsScreen()))),
             ]),
             Padding(padding: const EdgeInsets.fromLTRB(6, 0, 6, 12), child: Text(
-              L.isAr ? '${now['moving'] ?? 0} شحنة في الطريق، ${now['waitingQuote'] ?? 0} بانتظار التسعير، ${now['awaitingShipper'] ?? 0} بانتظار موافقة الشاحن.'
-                  : '${now['moving'] ?? 0} loads on the road, ${now['waitingQuote'] ?? 0} waiting for a quote, ${now['awaitingShipper'] ?? 0} waiting for the shipper.',
+              lx('${now['moving'] ?? 0} loads on the road, ${now['waitingQuote'] ?? 0} waiting for a quote, ${now['awaitingShipper'] ?? 0} waiting for the shipper.', '${now['moving'] ?? 0} شحنة في الطريق، ${now['waitingQuote'] ?? 0} بانتظار التسعير، ${now['awaitingShipper'] ?? 0} بانتظار موافقة الشاحن.', '${now['moving'] ?? 0} لوڈ راستے میں، ${now['waitingQuote'] ?? 0} کوٹیشن کے منتظر، ${now['awaitingShipper'] ?? 0} شپر کی منظوری کے منتظر۔'),
               style: TextStyle(fontSize: 15, color: W.muted))),
             statGrid([
               Stat(t('Delivered this month'), '${k['completedJobsThisMonth'] ?? 0}'),
@@ -62,7 +61,7 @@ class _Overview extends StatelessWidget {
               Stat(t('Quote acceptance'), pct(k['quoteAcceptanceRate'])),
               Stat(t('Contribution per job'), k['contributionPerJob'] == null ? '—' : omr(num0(k['contributionPerJob']))),
               Stat(t('Open receivables'), omr(num0(k['openReceivables']))),
-              Stat(t('Active shippers'), '${k['activeShippers'] ?? 0}', note: L.isAr ? '${now['carriers'] ?? 0} ناقل معتمد' : '${now['carriers'] ?? 0} approved carriers'),
+              Stat(t('Active shippers'), '${k['activeShippers'] ?? 0}', note: lx('${now['carriers'] ?? 0} approved carriers', '${now['carriers'] ?? 0} ناقل معتمد', '${now['carriers'] ?? 0} منظور شدہ کیریئرز')),
             ]),
             SectionTitle(t('Lanes on the Oman map')),
             ClipRRect(borderRadius: BorderRadius.circular(20), child: SizedBox(height: 260, child: LanesMap(lanes))),
@@ -70,7 +69,7 @@ class _Overview extends StatelessWidget {
             Group(children: [
               for (final l in lanes.take(5))
                 Row2(icon: Icons.route_outlined, iconColor: W.navy, title: '${t('${l['from']}')} → ${t('${l['to']}')}',
-                    sentence: L.isAr ? '${l['jobs']} شحنة' : '${l['jobs']} jobs', trailing: omr(num0(l['gmv']))),
+                    sentence: lx('${l['jobs']} jobs', '${l['jobs']} شحنة', '${l['jobs']} جابز'), trailing: omr(num0(l['gmv']))),
             ]),
             if (months.isNotEmpty) ...[
               SectionTitle(t('Gross value by month')),
@@ -251,14 +250,14 @@ class _ApprovalsState extends State<_Approvals> {
         return RefreshIndicator(
           onRefresh: reload,
           child: ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 28), children: [
-            CalmHeader(overline: L.isAr ? '${pendingCos.length + docs.length} بانتظار المراجعة' : '${pendingCos.length + docs.length} waiting for review', title: t('Approvals')),
+            CalmHeader(overline: lx('${pendingCos.length + docs.length} waiting for review', '${pendingCos.length + docs.length} بانتظار المراجعة', '${pendingCos.length + docs.length} جائزے کے منتظر'), title: t('Approvals')),
             if (pendingCos.isEmpty && docs.isEmpty) QuietLine(t('Everything is reviewed')),
             if (pendingCos.isNotEmpty) ...[
               SectionTitle(t('Carrier applications')),
               Group(children: [
                 for (final c in pendingCos)
                   Row2(icon: Icons.apartment_outlined, iconColor: W.navy, title: '${c['name']}',
-                      sentence: '${c['city'] ?? ''} · ${L.isAr ? '${(c['documents'] as List).length} مستندات' : '${(c['documents'] as List).length} documents'}',
+                      sentence: '${c['city'] ?? ''} · ${lx('${(c['documents'] as List).length} documents', '${(c['documents'] as List).length} مستندات', '${(c['documents'] as List).length} دستاویزات')}',
                       trailingWidget: actions('/ops/carriers/${c['id']}/verify', '${c['name']}')),
               ]),
             ],
@@ -304,7 +303,7 @@ class _FeedbackListState extends State<FeedbackList> {
         return RefreshIndicator(
           onRefresh: reload,
           child: ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 28), children: [
-            CalmHeader(overline: L.isAr ? '${rows.where((f) => f['status'] == 'NEW').length} جديد' : '${rows.where((f) => f['status'] == 'NEW').length} new', title: t('Feedback')),
+            CalmHeader(overline: lx('${rows.where((f) => f['status'] == 'NEW').length} new', '${rows.where((f) => f['status'] == 'NEW').length} جديد', '${rows.where((f) => f['status'] == 'NEW').length} نئی'), title: t('Feedback')),
             if (rows.isEmpty) QuietLine(t('Nothing reported')),
             Group(children: [
               for (final f in rows.take(60))

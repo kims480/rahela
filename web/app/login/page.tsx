@@ -1,5 +1,7 @@
 'use client';
 import Link from 'next/link';
+import LogoMorph from '../../components/LogoMorph';
+import LangSwitch from '../../components/LangSwitch';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { useOtp } from '../../components/OtpForm';
@@ -53,8 +55,8 @@ export default function Login() {
   return (
     <div className="login">
       <form className="box" onSubmit={submit}>
-        <Link href="/" className="display" style={{ fontSize: 22, color: 'var(--md-on-surface)', display: 'flex', alignItems: 'center', gap: 10 }}><img src="/logo.png" alt="" width={40} height={40} style={{ borderRadius: 12 }} />{t('Rahelah')}</Link>
-        <button type="button" className="link" style={{ position: 'absolute', insetInlineEnd: 20, top: 22 }} onClick={toggle}>{lang === 'ar' ? 'English' : 'العربية'}</button>
+        <Link href="/" className="display" style={{ fontSize: 22, color: 'var(--md-on-surface)', display: 'flex', alignItems: 'center', gap: 10 }}><LogoMorph size={44} />{t('Rahelah')}</Link>
+        <div style={{ position: 'absolute', insetInlineEnd: 20, top: 16 }}><LangSwitch variant="link" /></div>
         <h2 style={{ fontSize: 22 }}>{t(mode === 'reset' ? 'Reset your password' : 'Sign in')}</h2>
         {mode === 'reset'
           ? <span className="sub">{t('We\'ll send a code to your mobile number, then you choose a new password.')}</span>

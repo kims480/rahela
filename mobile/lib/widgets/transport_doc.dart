@@ -52,7 +52,8 @@ class Consignment {
 
 const packageUnits = ['pallets', 'bundles', 'bags', 'boxes', 'pieces', 'vehicles', 'containers', 'drums', 'loose'];
 const _unitAr = {'pallets': 'طبليات', 'bundles': 'حزم', 'bags': 'أكياس', 'boxes': 'صناديق', 'pieces': 'قطع', 'vehicles': 'مركبات', 'containers': 'حاويات', 'drums': 'براميل', 'loose': 'سائبة'};
-String unitLabel(String u) => L.isAr ? (_unitAr[u] ?? u) : u;
+const _unitUr = {'pallets': 'پیلیٹس', 'bundles': 'بنڈلز', 'bags': 'تھیلے', 'boxes': 'ڈبے', 'pieces': 'عدد', 'vehicles': 'گاڑیاں', 'containers': 'کنٹینرز', 'drums': 'ڈرم', 'loose': 'کھلا سامان'};
+String unitLabel(String u) => L.isAr ? (_unitAr[u] ?? u) : L.isUr ? (_unitUr[u] ?? u) : u;
 
 /// The form, used on the request screen and to complete a draft document.
 class ConsignmentFields extends StatefulWidget {
@@ -149,7 +150,7 @@ class _TransportDocSectionState extends State<TransportDocSection> {
           Row2(icon: issued ? Icons.verified_outlined : Icons.edit_note_outlined, iconColor: issued ? calmGreen : W.navy,
               title: issued ? '${t('Transport document')} ${d['number']}' : t('Transport document · draft'),
               sentence: issued
-                  ? (L.isAr ? 'صدرت ${whenLabel(DateTime.tryParse('${d['issuedAt']}'))} · ${d['copies']} أصول' : 'Issued ${whenLabel(DateTime.tryParse('${d['issuedAt']}'))} · ${d['copies']} originals')
+                  ? (lx('Issued ${whenLabel(DateTime.tryParse('${d['issuedAt']}'))} · ${d['copies']} originals', 'صدرت ${whenLabel(DateTime.tryParse('${d['issuedAt']}'))} · ${d['copies']} أصول', 'جاری ${whenLabel(DateTime.tryParse('${d['issuedAt']}'))} · ${d['copies']} اصل نقول'))
                   : missing.isEmpty ? t('Issued automatically when the cargo is loaded') : '${t('Missing')}: ${missing.map(t).join(', ')}',
               trailingWidget: !issued && widget.canEdit ? TextButton(onPressed: () => _edit(d), child: Text(t('Complete'))) : null),
           Row2(icon: Icons.person_pin_circle_outlined, title: '${rec['name'] ?? '—'}', sentence: '${rec['address'] ?? ''}${rec['phone'] != null ? ' · ${rec['phone']}' : ''}'),
