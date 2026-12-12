@@ -1587,4 +1587,9 @@ export const UR: Record<string, string> = {
   'past the due date': 'مقررہ تاریخ گزر چکی',
   'within 45 days': '45 دنوں میں',
   'Needs action': 'کارروائی درکار',
+  "Your truck, anywhere in Oman": "آپ کا ٹرک، عمان میں کہیں بھی",
+  "Fixed price, live tracking and a dispatcher on call day and night.": "مقررہ قیمت، لائیو ٹریکنگ اور دن رات دستیاب ڈسپیچر۔",
+  "Dispatch desk": "ڈسپیچ ڈیسک",
+  "Days to payout": "ادائیگی کے دن",
+  "Digital proof": "ڈیجیٹل ثبوت",
 };

@@ -1542,4 +1542,9 @@ export const AR: Record<string, string> = {
   'past the due date': 'تجاوزت تاريخ الاستحقاق',
   'within 45 days': 'خلال 45 يومًا',
   'Needs action': 'تحتاج إجراء',
+  'Your truck, anywhere in Oman': 'شاحنتك، في أي مكان في عُمان',
+  'Fixed price, live tracking and a dispatcher on call day and night.': 'سعر ثابت، وتتبع مباشر، ومنسق جاهز ليلاً ونهاراً.',
+  'Dispatch desk': 'مكتب التنسيق',
+  'Days to payout': 'أيام حتى الدفع',
+  'Digital proof': 'إثبات رقمي',
 };
