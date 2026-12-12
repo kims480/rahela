@@ -47,12 +47,37 @@ enum ShipmentStatus {
   QUOTED
   BOOKED
   ASSIGNED
+  /// Driver has set off towards the pickup (blueprint: en_route_to_pickup).
+  EN_ROUTE
   AT_PICKUP
   LOADED
   IN_TRANSIT
   AT_DROPOFF
   DELIVERED
   CANCELLED
+  /// Operations could not find a carrier; can be reopened or cancelled.
+  NO_CARRIER
+  /// Pickup time passed more than a day ago without a booking.
+  EXPIRED
+  /// Delivered, but a damage, shortage or refusal case is open; the carrier payout is on hold.
+  DISPUTED
+}
+
+enum IncidentType {
+  BREAKDOWN
+  ACCIDENT
+  DELAY
+  DAMAGE
+  SHORTAGE
+  REFUSED
+  OTHER
+}
+
+enum IncidentStatus {
+  OPEN
+  IN_REVIEW
+  RESOLVED
+  REJECTED
 }
 
 enum QuoteStatus {
@@ -140,6 +165,9 @@ model User {
   broadcastMessages   BroadcastMessage[]
   refreshTokens       RefreshToken[]
   mfa                 MfaFactor?
+  incidentsRaised     Incident[]         @relation("IncidentRaisedBy")
+  incidentsOwned      Incident[]         @relation("IncidentOwner")
+  incidentUpdates     IncidentUpdate[]
 
   // Foreign keys and list filters used by the portals (review 11 Dec 2026).
   @@index([companyId])
@@ -280,6 +308,7 @@ model Shipment {
   pod                 ProofOfDelivery?
   invoice             Invoice?
   payout              Payout?
+  incidents           Incident[]
 
   @@index([status])
   @@index([shipperId])
@@ -325,6 +354,8 @@ model ShipmentEvent {
   lat        Float?
   lng        Float?
   photoUrls  String[]
+  /// Extra meaning for events that keep the status, e.g. DRIVER_DECLINED, INCIDENT.
+  kind       String?
   actorId    String?
   actor      User?          @relation(fields: [actorId], references: [id])
   at         DateTime       @default(now())
@@ -453,6 +484,8 @@ model MessageLog {
   phone      String
   channel    String
   kind       String
+  /// Shipment reference for shipment updates, used to cost messages per job.
+  ref        String?
   provider   String
   status     String
   providerId String?
@@ -460,6 +493,7 @@ model MessageLog {
   createdAt  DateTime @default(now())
 
   @@index([phone, createdAt])
+  @@index([ref])
 }
 
 /// Integration settings managed from the admin console. Secrets are encrypted.
@@ -868,4 +902,51 @@ model MfaFactor {
   /// SHA-256 of unused one-time recovery codes.
   recovery      String[]  @default([])
   updatedAt     DateTime  @updatedAt
+}
+
+/// A problem on a job: breakdown, accident, delay, or a damage / shortage / refusal dispute.
+/// Payment, job and incident each keep their own state; a dispute after delivery holds the carrier payout.
+model Incident {
+  id           String           @id @default(cuid())
+  ref          String           @unique
+  shipmentId   String
+  shipment     Shipment         @relation(fields: [shipmentId], references: [id])
+  type         IncidentType
+  /// LOW, MEDIUM or HIGH
+  severity     String           @default("MEDIUM")
+  status       IncidentStatus   @default(OPEN)
+  /// Damage, shortage or refusal raised at or after delivery: holds the payout until resolved.
+  dispute      Boolean          @default(false)
+  description  String
+  photoUrls    String[]
+  lat          Float?
+  lng          Float?
+  raisedById   String?
+  raisedBy     User?            @relation("IncidentRaisedBy", fields: [raisedById], references: [id])
+  raisedByRole String
+  ownerId      String?
+  owner        User?            @relation("IncidentOwner", fields: [ownerId], references: [id])
+  /// NO_FAULT, CARRIER, SHIPPER, SHARED or THIRD_PARTY. Recorded only; no automatic deductions.
+  outcome      String?
+  resolution   String?
+  resolvedAt   DateTime?
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+  updates      IncidentUpdate[]
+
+  @@index([status, severity])
+  @@index([shipmentId])
+}
+
+model IncidentUpdate {
+  id         String          @id @default(cuid())
+  incidentId String
+  incident   Incident        @relation(fields: [incidentId], references: [id])
+  authorId   String?
+  author     User?           @relation(fields: [authorId], references: [id])
+  status     IncidentStatus?
+  note       String
+  at         DateTime        @default(now())
+
+  @@index([incidentId, at])
 }

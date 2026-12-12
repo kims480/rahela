@@ -11,8 +11,11 @@ import { PromotionsService } from '../marketing/promotions';
 import { InvoiceDocService } from '../admin/invoice-doc.service';
 import { CacheService } from '../common/cache.service';
 import { PrismaService } from '../common/prisma.service';
-import { AssignDto, OpsCreateShipmentDto, SendQuoteDto } from '../shipments/dto';
-import { ShipmentsService, shipmentInclude } from '../shipments/shipments.service';
+import { AssignDto, IncidentUpdateDto, OpsCreateShipmentDto, ReasonDto, SendQuoteDto } from '../shipments/dto';
+import { IncidentsService } from '../shipments/incidents.service';
+import { ComplianceService } from '../compliance/compliance.service';
+import { InsightsService } from './insights';
+import { ACTIVE_STATUSES, DONE_STATUSES, ShipmentsService, shipmentInclude } from '../shipments/shipments.service';
 
 class StaffDto {
   @IsString() @MinLength(2) @MaxLength(80) name: string;
@@ -35,15 +38,16 @@ class VerifyDto {
   @IsOptional() @IsString() note?: string;
 }
 
-const ACTIVE: ShipmentStatus[] = ['ASSIGNED', 'AT_PICKUP', 'LOADED', 'IN_TRANSIT', 'AT_DROPOFF'];
+const ACTIVE: ShipmentStatus[] = ACTIVE_STATUSES;
 
-export const OPS_CACHE = ['ops:reports', 'ops:dashboard', 'ops:kpis'];
+export const OPS_CACHE = ['ops:reports', 'ops:dashboard', 'ops:kpis', 'ops:attention'];
 
 /** Operations console endpoints (dispatchers and admins). */
 @Roles(Role.DISPATCHER)
 @Controller('ops')
 export class OpsController {
-  constructor(private prisma: PrismaService, private svc: ShipmentsService, private audit: AuditService, private payments: PaymentsService, private cache: CacheService, private promos: PromotionsService) {}
+  constructor(private prisma: PrismaService, private svc: ShipmentsService, private audit: AuditService, private payments: PaymentsService, private cache: CacheService, private promos: PromotionsService,
+    private incidents: IncidentsService, private compliance: ComplianceService, private insights: InsightsService) {}
 
   @Get('shipments')
   shipments(@Query('status') status?: string, @Query('view') view?: 'queue' | 'live' | 'all' | 'board') {
@@ -51,7 +55,7 @@ export class OpsController {
       // Dispatch board: everything open, plus deliveries from the last 14 days.
       const since = new Date(Date.now() - 14 * 86_400_000);
       return this.prisma.shipment.findMany({
-        where: { OR: [{ status: { notIn: ['DELIVERED', 'CANCELLED'] as ShipmentStatus[] } }, { status: 'DELIVERED', updatedAt: { gte: since } }] },
+        where: { OR: [{ status: { notIn: ['DELIVERED', 'CANCELLED', 'EXPIRED'] as ShipmentStatus[] } }, { status: 'DELIVERED', updatedAt: { gte: since } }] },
         include: shipmentInclude, orderBy: { pickupAt: 'asc' }, take: 300,
       });
     }
@@ -94,6 +98,50 @@ export class OpsController {
   @Post('shipments/:id/quote')
   quote(@Param('id') id: string, @CurrentUser() u: AuthUser, @Body() dto: SendQuoteDto) {
     return this.svc.sendQuote(id, u, dto);
+  }
+
+  /** Who can take this job: drivers and trucks of the booked carrier, or every approved carrier before booking. */
+  @Get('shipments/:id/eligibility')
+  async eligibility(@Param('id') id: string) {
+    const s = await this.prisma.shipment.findUniqueOrThrow({ where: { id } });
+    if (s.carrierId) return this.compliance.fleetEligibility(s.carrierId, s.truckType);
+    const carriers = await this.prisma.company.findMany({ where: { type: 'CARRIER', status: 'APPROVED' }, orderBy: { name: 'asc' }, select: { id: true, name: true } });
+    return { carriers: await Promise.all(carriers.map(async (c) => {
+      const r = await this.compliance.check({ carrierId: c.id });
+      return { ...c, eligible: !r.blocks.length, blocks: r.blocks, warnings: r.warnings };
+    })) };
+  }
+
+  @Post('shipments/:id/no-carrier')
+  noCarrier(@Param('id') id: string, @CurrentUser() u: AuthUser, @Body() dto: ReasonDto) {
+    return this.svc.noCarrier(id, u, dto.reason);
+  }
+
+  @Post('shipments/:id/reopen')
+  reopen(@Param('id') id: string, @CurrentUser() u: AuthUser) {
+    return this.svc.reopen(id, u);
+  }
+
+  /** Needs action: everything operations should do next, most urgent first. */
+  @Get('attention')
+  attention() { return this.insights.attention(); }
+
+  /** Contribution per completed job after gateway, messaging, incident and ops costs. */
+  @Get('margins')
+  margins(@Query('days') days?: string) {
+    const d = Math.min(366, Math.max(1, Number(days) || 30));
+    return this.insights.margins(d);
+  }
+
+  @Get('incidents')
+  incidentList(@Query('filter') filter?: 'open' | 'all' | 'disputes') { return this.incidents.list(filter ?? 'open'); }
+
+  @Get('incidents/:id')
+  incident(@Param('id') id: string) { return this.incidents.one(id); }
+
+  @Post('incidents/:id')
+  updateIncident(@Param('id') id: string, @CurrentUser() u: AuthUser, @Body() dto: IncidentUpdateDto) {
+    return this.incidents.update(id, u, dto);
   }
 
   @Post('shipments/:id/assign')
@@ -196,7 +244,7 @@ export class OpsController {
   private async reportsLive() {
     const since = new Date(new Date().getFullYear(), new Date().getMonth() - 5, 1);
     const rows = await this.prisma.shipment.findMany({
-      where: { status: 'DELIVERED', updatedAt: { gte: since } },
+      where: { status: { in: DONE_STATUSES }, updatedAt: { gte: since } },
       include: { quotes: { where: { status: 'ACCEPTED' } } },
     });
     const months = new Map<string, { month: string; jobs: number; gmv: number; revenue: number; contribution: number }>();
@@ -260,17 +308,17 @@ export class OpsController {
       const k = d.toISOString().slice(0, 10);
       daily.set(k, { date: k, requests: 0, delivered: 0 });
     }
-    const ORDER = ['REQUESTED', 'QUOTED', 'BOOKED', 'ASSIGNED', 'AT_PICKUP', 'LOADED', 'IN_TRANSIT', 'AT_DROPOFF', 'DELIVERED'];
+    const ORDER = ['REQUESTED', 'QUOTED', 'BOOKED', 'ASSIGNED', 'EN_ROUTE', 'AT_PICKUP', 'LOADED', 'IN_TRANSIT', 'AT_DROPOFF', 'DELIVERED'];
     const funnel = { requested: 0, quoted: 0, booked: 0, delivered: 0 };
     for (const s of recent) {
       const a = daily.get(s.createdAt.toISOString().slice(0, 10)); if (a) a.requests++;
-      if (s.status === 'DELIVERED') { const b = daily.get(s.updatedAt.toISOString().slice(0, 10)); if (b) b.delivered++; }
+      if (s.status === 'DELIVERED' || s.status === 'DISPUTED') { const b = daily.get(s.updatedAt.toISOString().slice(0, 10)); if (b) b.delivered++; }
       if (s.createdAt >= since30) {
-        const i = ORDER.indexOf(s.status);
+        const i = ORDER.indexOf(s.status === 'DISPUTED' ? 'DELIVERED' : s.status);
         funnel.requested++;
         if (i >= 1) funnel.quoted++;
         if (i >= 2) funnel.booked++;
-        if (i >= 8) funnel.delivered++;
+        if (i >= 9) funnel.delivered++;
       }
     }
     const lanes = reports.lanes.map((l) => { const [from, to] = l.lane.split(' → '); return { from, to, jobs: l.jobs, gmv: Math.round(l.gmv * 1000) / 1000 }; });
@@ -292,7 +340,7 @@ export class OpsController {
     const now = new Date();
     const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
     const delivered = await this.prisma.shipment.findMany({
-      where: { status: 'DELIVERED', updatedAt: { gte: monthStart } },
+      where: { status: { in: DONE_STATUSES }, updatedAt: { gte: monthStart } },
       include: { quotes: { where: { status: 'ACCEPTED' } }, events: true },
     });
     let onTime = 0, contribution = 0;
@@ -300,8 +348,10 @@ export class OpsController {
       const q = s.quotes[0];
       const arrived = s.events.find((e) => e.status === 'AT_PICKUP');
       if (q && arrived && arrived.at <= q.arrivalTo) onTime++;
-      if (q) contribution += Number(q.price) - Number(q.carrierCost) - 5;
     }
+    // Contribution uses the same costs as Finance > Margin per job.
+    const days = Math.max(1, Math.ceil((now.getTime() - monthStart.getTime()) / 86_400_000));
+    contribution = (await this.insights.margins(days, now)).totals.contribution;
     const [quotesSent, quotesAccepted, openInvoices, activeShippers, queue, live, needsQuote, toAssign] = await Promise.all([
       this.prisma.quote.count({ where: { createdAt: { gte: monthStart } } }),
       this.prisma.quote.count({ where: { createdAt: { gte: monthStart }, status: 'ACCEPTED' } }),

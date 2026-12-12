@@ -6,7 +6,8 @@ import { AuditService } from '../common/audit.service';
 import { AuthUser, CurrentUser, Roles } from '../common/auth';
 import { PrismaService } from '../common/prisma.service';
 import { AssignDto } from '../shipments/dto';
-import { ShipmentsService, shipmentInclude } from '../shipments/shipments.service';
+import { ACTIVE_STATUSES, DONE_STATUSES, ShipmentsService, shipmentInclude } from '../shipments/shipments.service';
+import { ComplianceService } from '../compliance/compliance.service';
 import { SessionsService } from '../auth/sessions.service';
 
 class VehicleDto {
@@ -31,13 +32,13 @@ class DocumentDto {
   @IsOptional() @IsString() userId?: string;
 }
 
-const ACTIVE: ShipmentStatus[] = ['ASSIGNED', 'AT_PICKUP', 'LOADED', 'IN_TRANSIT', 'AT_DROPOFF'];
+const ACTIVE: ShipmentStatus[] = ACTIVE_STATUSES;
 
 /** Carrier web portal: fleet, drivers, documents, jobs and payouts for the carrier company admin. */
 @Roles(Role.CARRIER_ADMIN)
 @Controller('carrier')
 export class CarrierController {
-  constructor(private prisma: PrismaService, private svc: ShipmentsService, private audit: AuditService, private sessions: SessionsService) {}
+  constructor(private prisma: PrismaService, private svc: ShipmentsService, private audit: AuditService, private sessions: SessionsService, private compliance: ComplianceService) {}
 
   @Get('overview')
   async overview(@CurrentUser() u: AuthUser) {
@@ -46,7 +47,7 @@ export class CarrierController {
       this.prisma.company.findUniqueOrThrow({ where: { id: cid } }),
       this.prisma.shipment.count({ where: { carrierId: cid, status: 'BOOKED', driverId: null } }),
       this.prisma.shipment.count({ where: { carrierId: cid, status: { in: ACTIVE } } }),
-      this.prisma.shipment.count({ where: { carrierId: cid, status: 'DELIVERED' } }),
+      this.prisma.shipment.count({ where: { carrierId: cid, status: { in: DONE_STATUSES } } }),
       this.prisma.payout.aggregate({ _sum: { amount: true }, where: { carrierId: cid, status: 'SCHEDULED' } }),
       this.prisma.document.findMany({ where: { companyId: cid } }),
     ]);
@@ -64,10 +65,18 @@ export class CarrierController {
     const cid = u.companyId!;
     const where =
       view === 'offers' ? { carrierId: cid, status: ShipmentStatus.BOOKED, driverId: null }
-      : view === 'done' ? { carrierId: cid, status: { in: [ShipmentStatus.DELIVERED, ShipmentStatus.CANCELLED] } }
+      : view === 'done' ? { carrierId: cid, status: { in: [ShipmentStatus.DELIVERED, ShipmentStatus.DISPUTED, ShipmentStatus.CANCELLED] } }
       : { carrierId: cid, status: { in: ACTIVE } };
     return this.prisma.shipment.findMany({ where, include: { ...shipmentInclude, invoice: false, payout: true }, orderBy: { pickupAt: view === 'done' ? 'desc' : 'asc' }, take: 100 })
       .then((rows) => rows.map((s) => ({ ...s, quotes: s.quotes.filter((q) => q.status === 'ACCEPTED').map((q) => ({ carrierCost: q.carrierCost, arrivalFrom: q.arrivalFrom, arrivalTo: q.arrivalTo })) })));
+  }
+
+  /** Drivers and trucks with what blocks each of them, for the assign picker. */
+  @Get('jobs/:id/eligibility')
+  async eligibility(@Param('id') id: string, @CurrentUser() u: AuthUser) {
+    const s = await this.prisma.shipment.findUniqueOrThrow({ where: { id } });
+    if (!s.carrierId || s.carrierId !== u.companyId) throw new ForbiddenException();
+    return this.compliance.fleetEligibility(s.carrierId, s.truckType);
   }
 
   @Post('jobs/:id/assign')

@@ -10,6 +10,23 @@ const DAY = 86_400_000;
 const REMIND = [60, 30, 7, 0];
 export const OPERATING_CARD = 'OPERATING_CARD';
 
+export const DOC_LABEL: Record<string, string> = {
+  CR: 'Commercial registration', NAQL_CARD: 'Naql card', VEHICLE_REG: 'Vehicle registration (Mulkiya)', INSURANCE: 'Insurance',
+  DRIVER_LICENSE: 'Driving licence', ID: 'ID card', OPERATING_CARD: 'Operating card',
+};
+type Doc = { kind: string; expiresAt: Date | null; status: string; createdAt: Date };
+/** Newest document of a list (a renewal replaces the older copy). */
+const newest = <T extends Doc>(docs: T[]) => docs.slice().sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())[0];
+/** "Insurance expired 3 Dec 2026" for every kind whose newest copy is past its date. */
+function expiredDocs(docs: Doc[], now: Date) {
+  const kinds = [...new Set(docs.map((d) => d.kind))];
+  return kinds.flatMap((k) => {
+    const d = newest(docs.filter((x) => x.kind === k));
+    if (!d?.expiresAt || d.status === 'REJECTED' || d.expiresAt >= now) return [];
+    return [`${DOC_LABEL[k] ?? k} expired ${d.expiresAt.toISOString().slice(0, 10)}`];
+  });
+}
+
 type Live = { text: string; textAr?: string; tone: 'ok' | 'warn' | 'bad' | 'muted'; status?: Status };
 
 /**
@@ -73,12 +90,89 @@ export class ComplianceService implements OnModuleInit, OnModuleDestroy {
     return out;
   }
 
-  /** Throws when enforcement is on Block and a record is missing or expired. */
+  /**
+   * Eligibility for a quote, an assignment or the start of a trip (blueprint: re-check before quote, assignment and trip).
+   * - blocks: a credential past its expiry date, a rejected or suspended record, an inactive truck or driver.
+   *   These stop only the element they belong to (one truck or one driver), never a compliant fleet, whatever the
+   *   MTCIT mode, unless an admin switched MTCIT checks Off.
+   * - Missing or unreviewed records follow the MTCIT mode: Block refuses, Warn only reports them.
+   */
+  async check(ids: { carrierId?: string | null; vehicleId?: string | null; driverId?: string | null }, now = new Date()) {
+    const mode = await this.mode();
+    const hard: string[] = [];
+    const soft: string[] = [];
+    const isHard = (x: string) => / expired| ended|rejected/i.test(x);
+    const split = (who: string, list: string[]) => list.forEach((x) => (isHard(x) ? hard : soft).push(`${who}: ${x}`));
+    if (ids.carrierId) {
+      const c = await this.prisma.company.findUnique({ where: { id: ids.carrierId }, include: { documents: { where: { vehicleId: null, userId: null } } } });
+      if (c) {
+        if (c.status !== 'APPROVED') hard.push(`${c.name}: Carrier is ${c.status.toLowerCase()}`);
+        split(c.name, [...this.carrierIssues(c, now), ...expiredDocs(c.documents, now)]);
+      }
+    }
+    if (ids.vehicleId) {
+      const v = await this.prisma.vehicle.findUnique({ where: { id: ids.vehicleId }, include: { documents: true } });
+      if (v) {
+        if (!v.active) hard.push(`${v.plate}: Vehicle is switched off`);
+        const card = newest(v.documents.filter((d) => d.kind === OPERATING_CARD));
+        split(v.plate, [...this.vehicleIssues(card, now), ...expiredDocs(v.documents.filter((d) => d.kind !== OPERATING_CARD), now)]);
+      }
+    }
+    if (ids.driverId) {
+      const d = await this.prisma.user.findUnique({ where: { id: ids.driverId }, include: { documents: true } });
+      if (d) {
+        if (!d.active) hard.push(`${d.name}: Driver account is switched off`);
+        split(d.name, [...this.driverIssues(d), ...expiredDocs(d.documents, now)]);
+      }
+    }
+    if (mode === 'off') return { blocks: [] as string[], warnings: [] as string[], mode };
+    return mode === 'block' ? { blocks: [...hard, ...soft], warnings: [] as string[], mode } : { blocks: hard, warnings: soft, mode };
+  }
+
+  /** Throws when a record blocks the work; returns the warnings otherwise. */
   async enforce(ids: { carrierId?: string | null; vehicleId?: string | null; driverId?: string | null }) {
-    if ((await this.mode()) !== 'block') return [];
-    const list = await this.issues(ids);
-    if (list.length) throw new BadRequestException(`MTCIT requirements not met: ${list.join('; ')}`);
-    return list;
+    const r = await this.check(ids);
+    if (r.blocks.length) throw new BadRequestException(`MTCIT requirements not met: ${r.blocks.join('; ')}`);
+    return r.warnings;
+  }
+
+  /** Drivers and trucks of a carrier, each with what blocks it, for the assignment pickers. */
+  async fleetEligibility(carrierId: string, truckType?: string) {
+    const [vehicles, drivers, carrier] = await Promise.all([
+      this.prisma.vehicle.findMany({ where: { carrierId }, orderBy: { plate: 'asc' } }),
+      this.prisma.user.findMany({ where: { companyId: carrierId, role: Role.DRIVER }, orderBy: { name: 'asc' } }),
+      this.check({ carrierId }),
+    ]);
+    const vs = await Promise.all(vehicles.map(async (v) => {
+      const r = await this.check({ vehicleId: v.id });
+      const blocks = [...r.blocks];
+      if (truckType && v.truckType !== truckType) blocks.unshift(`${v.plate}: ${v.truckType} does not match the requested ${truckType}`);
+      return { id: v.id, plate: v.plate, truckType: v.truckType, capacityT: v.capacityT, eligible: !blocks.length, blocks, warnings: r.warnings };
+    }));
+    const ds = await Promise.all(drivers.map(async (d) => {
+      const r = await this.check({ driverId: d.id });
+      return { id: d.id, name: d.name, phone: d.phone, eligible: !r.blocks.length, blocks: r.blocks, warnings: r.warnings };
+    }));
+    return { carrier: { eligible: !carrier.blocks.length, blocks: carrier.blocks, warnings: carrier.warnings }, vehicles: vs, drivers: ds, mode: carrier.mode };
+  }
+
+  /** Credentials expiring within `days` (or already expired) on active carriers, trucks and drivers: feeds Needs action. */
+  async expiring(days = 30, now = new Date()) {
+    const until = new Date(now.getTime() + days * DAY);
+    const docs = await this.prisma.document.findMany({
+      where: { expiresAt: { not: null, lte: until }, status: { not: 'REJECTED' } },
+      include: { company: { select: { id: true, name: true, status: true, type: true } }, vehicle: { select: { id: true, plate: true, active: true } }, user: { select: { id: true, name: true, active: true } } },
+      orderBy: { expiresAt: 'asc' },
+    });
+    // Only the newest document of each kind per owner counts: a renewed card hides the old one.
+    const all = await this.prisma.document.findMany({ where: { kind: { in: [...new Set(docs.map((d) => d.kind))] } }, select: { id: true, kind: true, companyId: true, vehicleId: true, userId: true, createdAt: true } });
+    const owner = (d: { kind: string; companyId: string | null; vehicleId: string | null; userId: string | null }) => `${d.kind}|${d.vehicleId ?? ''}|${d.userId ?? ''}|${d.vehicleId || d.userId ? '' : d.companyId ?? ''}`;
+    const latest = new Map<string, { id: string; createdAt: Date }>();
+    for (const d of all) { const k = owner(d); const cur = latest.get(k); if (!cur || d.createdAt > cur.createdAt) latest.set(k, d); }
+    return docs.filter((d) => latest.get(owner(d))?.id === d.id)
+      .filter((d) => d.vehicle ? d.vehicle.active : d.user ? d.user.active : d.company?.type === 'CARRIER' && d.company.status === 'APPROVED')
+      .map((d) => ({ id: d.id, kind: d.kind, label: DOC_LABEL[d.kind] ?? d.kind, expiresAt: d.expiresAt!, expired: d.expiresAt! < now,
+        owner: d.vehicle?.plate ?? d.user?.name ?? d.company?.name ?? '-', carrierId: d.companyId }));
   }
 
   async providers() {
@@ -163,7 +257,7 @@ export class ComplianceService implements OnModuleInit, OnModuleDestroy {
       this.prisma.shipment.count({ where: { waybillNo: { not: null } } }),
       this.prisma.shipment.count({ where: { waybillIssuedAt: { gte: monthStart } } }),
       this.prisma.shipment.count({ where: { waybillIssuedAt: { gte: yearStart } } }),
-      this.prisma.shipment.count({ where: { waybillNo: null, status: { in: ['LOADED', 'IN_TRANSIT', 'AT_DROPOFF', 'DELIVERED'] } } }),
+      this.prisma.shipment.count({ where: { waybillNo: null, status: { in: ['LOADED', 'IN_TRANSIT', 'AT_DROPOFF', 'DELIVERED', 'DISPUTED'] } } }),
       this.prisma.shipment.count({ where: { hazardous: true, waybillNo: { not: null } } }),
       this.prisma.shipment.aggregate({ where: { rating: { not: null } }, _count: true, _avg: { rating: true } }),
       this.prisma.feedback.count({ where: { status: { in: ['NEW', 'TRIAGED'] } } }),

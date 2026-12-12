@@ -36,6 +36,8 @@ import { SettingsService } from './settings/settings.service';
 import { PaymentProvider, PaymentsController, PaymentsService } from './payments/payments';
 import { ShipmentsController } from './shipments/shipments.controller';
 import { ShipmentsService } from './shipments/shipments.service';
+import { IncidentsService } from './shipments/incidents.service';
+import { InsightsService } from './ops/insights';
 import { MarketingController, MarketingPublicController } from './marketing/marketing.controller';
 import { PromotionsService } from './marketing/promotions';
 import { SocialService } from './marketing/social.service';
@@ -46,6 +48,6 @@ import { SocialService } from './marketing/social.service';
     JwtModule.register({ global: true, secret: process.env.JWT_SECRET ?? 'dev-secret', signOptions: { expiresIn: '30d' } }),
   ],
   controllers: [MarketingController, MarketingPublicController, AuthController, ShipmentsController, OpsController, InvoicesController, PaymentsController, DriverController, CarrierController, NotificationsController, PublicController, FilesController, SettingsController, AdminController, DataController, FeedbackController, ApiClientsController, GovController, McpController, WaybillController, ComplianceController],
-  providers: [SessionsService, PromotionsService, SocialService, CacheService, WaybillService, ComplianceService, FeedbackService, InvoiceDocService, ApiKeyService, ApiKeyGuard, ApiCallLogger, GovService, MessageQueue, MailService, ShipmentsService, AuditService, NotificationsService, MessagingService, SettingsService, PaymentProvider, PaymentsService, { provide: APP_GUARD, useClass: RateLimitGuard }, { provide: APP_GUARD, useClass: AuthGuard }, { provide: APP_INTERCEPTOR, useClass: SignFileLinks }],
+  providers: [IncidentsService, InsightsService, SessionsService, PromotionsService, SocialService, CacheService, WaybillService, ComplianceService, FeedbackService, InvoiceDocService, ApiKeyService, ApiKeyGuard, ApiCallLogger, GovService, MessageQueue, MailService, ShipmentsService, AuditService, NotificationsService, MessagingService, SettingsService, PaymentProvider, PaymentsService, { provide: APP_GUARD, useClass: RateLimitGuard }, { provide: APP_GUARD, useClass: AuthGuard }, { provide: APP_INTERCEPTOR, useClass: SignFileLinks }],
 })
 export class AppModule {}

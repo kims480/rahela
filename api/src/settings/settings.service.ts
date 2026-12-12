@@ -133,9 +133,21 @@ export const GROUPS: Group[] = [
     id: 'mtcit', title: 'MTCIT compliance', ready: true,
     description: 'Ministerial Decision 114/2021. Choose how expired or missing carrier licences, contracts, vehicle operating cards and driver training are handled when quoting and assigning.',
     fields: [
-      { key: 'MTCIT_ENFORCEMENT', label: 'Expired or missing provider records', type: 'select', options: [['warn', 'Warn only (show on MTCIT > Policies)'], ['block', 'Block quotes and assignments'], ['off', 'Off']] },
+      { key: 'MTCIT_ENFORCEMENT', label: 'Missing or unreviewed provider records', type: 'select', help: 'Expired licences, cards, registrations and insurance always block that truck, driver or carrier, unless this is Off.', options: [['warn', 'Warn only (show on MTCIT > Policies)'], ['block', 'Block quotes and assignments'], ['off', 'Off (no checks at all)']] },
       { key: 'MTCIT_DOC_FEE', label: 'Government fee per transport document (OMR)', type: 'text', placeholder: '1.000' },
       { key: 'HOSTING_IN_OMAN', label: 'Production data hosted in Oman', type: 'select', options: [['no', 'No'], ['yes', 'Yes, approved Oman data centre']] },
+    ],
+  },
+  {
+    id: 'economics', title: 'Unit economics', ready: true,
+    description: 'Costs used for the margin per job in Finance. These are planning assumptions until the gateway and messaging contracts are signed.',
+    fields: [
+      { key: 'GATEWAY_FEE_PERCENT', label: 'Payment gateway fee (% of amount paid)', type: 'text', placeholder: '2.5' },
+      { key: 'GATEWAY_FEE_FIXED', label: 'Payment gateway fixed fee per payment (OMR)', type: 'text', placeholder: '0.100' },
+      { key: 'COST_SMS', label: 'Cost per SMS (OMR)', type: 'text', placeholder: '0.015' },
+      { key: 'COST_WHATSAPP', label: 'Cost per WhatsApp message (OMR)', type: 'text', placeholder: '0.010' },
+      { key: 'COST_PER_INCIDENT', label: 'Handling cost per incident (OMR)', type: 'text', placeholder: '2.000', help: 'Staff time on calls, photos and follow-up.' },
+      { key: 'OPS_COST_PER_JOB', label: 'Operations and support cost per job (OMR)', type: 'text', placeholder: '5.000', help: 'Dispatcher time, calls and tools for an ordinary job.' },
     ],
   },
   {
@@ -173,7 +185,7 @@ export const GROUPS: Group[] = [
 
 export const FIELDS = new Map(GROUPS.flatMap((g) => g.fields.map((f) => [f.key, f] as const)));
 const DEFAULTS: Record<string, string> = {
-  MESSAGING_CHANNELS: 'whatsapp,sms', SMSGW_METHOD: 'POST', SMTP_PORT: '587', COMPANY_LEGAL_NAME: 'Rahelah', COMPANY_ADDRESS: 'Muscat, Sultanate of Oman', GITHUB_ISSUES: 'off', NAQL_MODE: 'off', MTCIT_ENFORCEMENT: 'warn', MTCIT_DOC_FEE: '1.000', HOSTING_IN_OMAN: 'no', GITHUB_REPO: 'kims480/rahela', GITHUB_LABELS: 'bug,from-app', META_GRAPH_VERSION: 'v21.0', OTP_DEV_MODE: 'false', PAYMENT_PROVIDER: 'demo', THAWANI_ENV: 'uat', SOCIAL_MODE: 'demo', SITE_URL: 'https://rahela.dandywaves.com', SOCIAL_GRAPH_VERSION: 'v26.0', TIKTOK_PRIVACY: 'PUBLIC_TO_EVERYONE', SNAP_POST_AS: 'story', STAFF_MFA: 'optional',
+  MESSAGING_CHANNELS: 'whatsapp,sms', SMSGW_METHOD: 'POST', SMTP_PORT: '587', COMPANY_LEGAL_NAME: 'Rahelah', COMPANY_ADDRESS: 'Muscat, Sultanate of Oman', GITHUB_ISSUES: 'off', NAQL_MODE: 'off', MTCIT_ENFORCEMENT: 'warn', MTCIT_DOC_FEE: '1.000', HOSTING_IN_OMAN: 'no', GITHUB_REPO: 'kims480/rahela', GITHUB_LABELS: 'bug,from-app', META_GRAPH_VERSION: 'v21.0', OTP_DEV_MODE: 'false', PAYMENT_PROVIDER: 'demo', THAWANI_ENV: 'uat', SOCIAL_MODE: 'demo', SITE_URL: 'https://rahela.dandywaves.com', SOCIAL_GRAPH_VERSION: 'v26.0', TIKTOK_PRIVACY: 'PUBLIC_TO_EVERYONE', SNAP_POST_AS: 'story', STAFF_MFA: 'optional', GATEWAY_FEE_PERCENT: '2.5', GATEWAY_FEE_FIXED: '0.100', COST_SMS: '0.015', COST_WHATSAPP: '0.010', COST_PER_INCIDENT: '2.000', OPS_COST_PER_JOB: '5.000',
 };
 
 @Injectable()
