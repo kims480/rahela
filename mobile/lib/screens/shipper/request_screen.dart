@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
 import '../../api/models.dart';
@@ -9,6 +8,7 @@ import '../../theme.dart';
 import '../../widgets/calm.dart';
 import '../../widgets/common.dart';
 import '../../widgets/dash.dart';
+import '../../widgets/photo_picker.dart';
 import '../../widgets/transport_doc.dart';
 
 /// Cities with their service level, per the strategy's geographic rule.
@@ -214,11 +214,12 @@ class _RequestScreenState extends State<RequestScreen> {
   }
 
   Future<void> _addPhoto(dynamic api) async {
-    final img = await ImagePicker().pickImage(source: ImageSource.camera, maxWidth: 1600, imageQuality: 75);
-    if (img == null) return;
+    final img = await pickPhoto(context);
+    if (img == null || !mounted) return;
     setState(() => _busy = true);
     try {
-      _photos.add(await api.upload(await img.readAsBytes(), img.name, 'image/jpeg'));
+      final bytes = await img.readAsBytes();
+      _photos.add(await api.upload(bytes, img.name, photoMime(bytes)));
     } catch (e) {
       if (mounted) showError(context, e);
     } finally {

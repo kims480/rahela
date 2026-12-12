@@ -10,6 +10,7 @@ import '../../theme.dart';
 import '../../widgets/calm.dart';
 import '../../widgets/common.dart';
 import '../../widgets/dash.dart';
+import '../../widgets/photo_picker.dart';
 import '../common/account_tab.dart';
 import '../notifications_screen.dart';
 
@@ -559,7 +560,7 @@ class _DocumentsState extends State<_Documents> {
             icon: Icon(file == null ? Icons.photo_camera_outlined : Icons.check_circle, color: file == null ? null : calmGreen),
             label: Text(file == null ? t('Photograph the document') : t('Photo added')),
             onPressed: () async {
-              final f = await ImagePicker().pickImage(source: ImageSource.camera, maxWidth: 2000, imageQuality: 80);
+              final f = await pickPhoto(c, maxWidth: 2000, quality: 80);
               if (f != null) set(() => file = f);
             }),
           const SizedBox(height: 16),
@@ -569,7 +570,8 @@ class _DocumentsState extends State<_Documents> {
     );
     if (ok != true || file == null || !mounted) return;
     try {
-      final url = await api.upload(await file!.readAsBytes(), file!.name, 'image/jpeg');
+      final bytes = await file!.readAsBytes();
+      final url = await api.upload(bytes, file!.name, photoMime(bytes));
       await api.post('/carrier/documents', {
         'kind': kind, 'fileUrl': url,
         if (no.text.trim().isNotEmpty) 'number': no.text.trim(),
