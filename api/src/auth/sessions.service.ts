@@ -36,7 +36,8 @@ export class SessionsService {
   }
 
   private access(user: SessionUser, sid: string, ttl: number, enroll = false) {
-    const payload: AuthUser = { sub: user.id, role: user.role, companyId: user.companyId, name: user.name, sid, ...(enroll ? { enroll: true } : {}) };
+    // ims: issue time in ms, so "sign out everywhere" can tell tokens from the same second apart.
+    const payload: AuthUser & { ims: number } = { sub: user.id, role: user.role, companyId: user.companyId, name: user.name, sid, ims: Date.now(), ...(enroll ? { enroll: true } : {}) };
     return this.jwt.sign(payload, { expiresIn: ttl });
   }
 

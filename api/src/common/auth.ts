@@ -41,7 +41,7 @@ export class AuthGuard implements CanActivate {
     const req = ctx.switchToHttp().getRequest();
     const header: string | undefined = req.headers.authorization;
     if (!header?.startsWith('Bearer ')) throw new UnauthorizedException();
-    let user: AuthUser & { iat?: number; mfa?: string };
+    let user: AuthUser & { iat?: number; ims?: number; mfa?: string };
     try {
       user = this.jwt.verify(header.slice(7));
     } catch {
@@ -51,7 +51,7 @@ export class AuthGuard implements CanActivate {
     // Signed out (this device, or everywhere) within the token's 15 minutes.
     if (user.sid && (await this.cache.get(`rv:${user.sid}`))) throw new UnauthorizedException('Signed out');
     const allOut = await this.cache.get<number>(`rvu:${user.sub}`);
-    if (allOut && (user.iat ?? 0) * 1000 + 1000 <= allOut) throw new UnauthorizedException('Signed out');
+    if (allOut && (user.ims ?? (user.iat ?? 0) * 1000) < allOut) throw new UnauthorizedException('Signed out');
     req.user = user;
     if (user.enroll && !this.reflector.getAllAndOverride<boolean>(ENROLL_KEY, targets)) {
       throw new ForbiddenException({ statusCode: 403, code: 'MFA_SETUP_REQUIRED', message: 'Add an authenticator app to continue.' });
