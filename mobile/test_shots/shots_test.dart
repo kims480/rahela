@@ -15,6 +15,8 @@ import 'package:wasl_mobile/i18n.dart';
 import 'package:wasl_mobile/main.dart';
 import 'package:wasl_mobile/session.dart';
 import 'package:wasl_mobile/theme.dart';
+import 'package:wasl_mobile/screens/driver/driver_home.dart';
+import 'package:wasl_mobile/widgets/location_explainer.dart';
 
 import '../test/fake_backend.dart';
 
@@ -108,6 +110,8 @@ final flows = <String, (String role, Flow flow)>{
   }),
   'login': ('', (tester, tag) async {
     await shot(tester, '$tag-login');
+    await tap(tester, find.text(t('New business? Create an account')));
+    await shot(tester, '$tag-signup');
   }),
   'ops': ('ADMIN', (tester, tag) async {
     await shot(tester, '$tag-ops-home');
@@ -165,6 +169,9 @@ final flows = <String, (String role, Flow flow)>{
   }),
   'driver': ('DRIVER', (tester, tag) async {
     await shot(tester, '$tag-driver-home');
+    explainLocation(tester.element(find.byType(DriverHome)));
+    await shot(tester, '$tag-driver-location');
+    await back(tester);
     await tester.drag(find.byType(Scrollable).first, const Offset(0, -700));
     await shot(tester, '$tag-driver-home2');
     await tester.drag(find.byType(Scrollable).first, const Offset(0, 1400));
