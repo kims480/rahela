@@ -209,6 +209,9 @@ Widget statGrid(List<Widget> stats) => LayoutBuilder(builder: (c, box) {
 
 
 
+/// Opens the privacy policy on the website, in the app's language.
+Future<void> openPrivacy() => launchUrl(Uri.parse('https://rahela.dandywaves.com/privacy?lang=${L.code}'), mode: LaunchMode.externalApplication);
+
 /// Opens the animated Guide on the website, in the app's language, at the guide for this role.
 Future<void> openGuide(String? role) async {
   const site = 'https://rahela.dandywaves.com';

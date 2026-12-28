@@ -223,7 +223,7 @@ export default function Home() {
       <footer className="site-foot">
         <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}><img src="/logo.png" alt="" width={22} height={22} style={{ borderRadius: 6 }} />© {new Date().getFullYear()} Rahelah | راحلة</span>
         <span className="sub">{t('Standard non-hazardous loads. Oversized and abnormal cargo is handled case by case with qualified partners.')}</span>
-        <span style={{ display: 'flex', gap: 16 }}><Link href="/guide">{t('Guide')}</Link><Link href="/developers">{t('Developers')}</Link><Link href="/login">{t('Sign in')}</Link><Link href="/signup">{t('Sign up')}</Link></span>
+        <span style={{ display: 'flex', gap: 16 }}><Link href="/guide">{t('Guide')}</Link><Link href="/developers">{t('Developers')}</Link><Link href="/privacy">{t('Privacy policy')}</Link><Link href="/login">{t('Sign in')}</Link><Link href="/signup">{t('Sign up')}</Link></span>
       </footer>
     </div>
     </>

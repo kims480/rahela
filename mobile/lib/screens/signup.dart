@@ -6,6 +6,7 @@ import '../i18n.dart';
 import '../session.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import 'common/account_tab.dart' show openPrivacy;
 
 /// Business sign-up. Shippers can book at once; carriers finish verification on the web portal.
 class SignupScreen extends StatefulWidget {
@@ -96,6 +97,7 @@ class _SignupScreenState extends State<SignupScreen> {
           ],
           const SizedBox(height: 20),
           FilledButton(style: amberButton(), onPressed: _busy ? null : _submit, child: Text(_sent ? t('Create account') : 'Send verification code')),
+          TextButton(onPressed: openPrivacy, child: Text(t('Privacy policy'))),
         ]),
       ),
     );

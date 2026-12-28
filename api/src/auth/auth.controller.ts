@@ -1,6 +1,7 @@
 import { BadRequestException, Body, Controller, Delete, Get, HttpException, HttpStatus, Param, Post, Req, UnauthorizedException } from '@nestjs/common';
 import type { Request } from 'express';
 import { SessionsService } from './sessions.service';
+import { AccountDeletionService } from './account-deletion.service';
 import { JwtService } from '@nestjs/jwt';
 import { IsBoolean, IsEmail, IsIn, IsOptional, IsString, Matches, MaxLength, MinLength, ValidateIf } from 'class-validator';
 import { asOmanPhone, hashPassword, PASSWORD_RULE, USERNAME_RULE, verifyPassword } from './password';
@@ -77,7 +78,7 @@ const DEV_CODE = '123456';
 
 @Controller('auth')
 export class AuthController {
-  constructor(private prisma: PrismaService, private jwt: JwtService, private audit: AuditService, private notify: NotificationsService, private messaging: MessagingService, private settings: SettingsService, private cache: CacheService, private sessions: SessionsService) {}
+  constructor(private prisma: PrismaService, private jwt: JwtService, private audit: AuditService, private notify: NotificationsService, private messaging: MessagingService, private settings: SettingsService, private cache: CacheService, private sessions: SessionsService, private deletion: AccountDeletionService) {}
 
   /** Demo codes (123456), switchable by admins under Settings. */
   private async devMode() {
@@ -237,6 +238,12 @@ export class AuthController {
   @Post('me/marketing')
   setMarketing(@CurrentUser() u: AuthUser, @Body() dto: MessagingPrefDto) {
     return this.prisma.user.update({ where: { id: u.sub }, data: { marketingOptIn: dto.enabled, marketingOptInAt: dto.enabled ? new Date() : null }, select: { id: true, marketingOptIn: true } });
+  }
+
+  /** Erase the signed-in user's account and personal data. Cannot be undone. */
+  @Delete('me')
+  deleteMe(@CurrentUser() u: AuthUser) {
+    return this.deletion.deleteMe(u);
   }
 
   // ---- sessions ----

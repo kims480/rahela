@@ -2,6 +2,14 @@ import 'package:flutter/widgets.dart';
 
 /// Lightweight English/Arabic strings. Add keys here as screens grow.
 const _ar = <String, String>{
+  'Privacy policy': 'سياسة الخصوصية',
+  'What we collect and why': 'ما نجمعه ولماذا',
+  'Delete my account': 'احذف حسابي',
+  'Erase your account and personal data': 'محو حسابك وبياناتك الشخصية',
+  'Delete your account?': 'حذف حسابك؟',
+  'Your name, number, documents and sign-in are erased for good. Transport documents and invoices are kept as the law requires.': 'سيُمحى اسمك ورقمك ومستنداتك وبيانات دخولك نهائياً. تُحفظ وثائق النقل والفواتير كما يتطلب القانون.',
+  'Your account is deleted.': 'تم حذف حسابك.',
+  'You still have open shipments. Finish or cancel them first, then delete your account.': 'لا تزال لديك شحنات مفتوحة. أنهِها أو ألغِها أولاً ثم احذف حسابك.',
   'Urgent quotes': 'تسعير عاجل',
   'Late pickups': 'تحميل متأخر',
   'Trucks to assign': 'شاحنات للتعيين',
@@ -484,6 +492,14 @@ const _ar = <String, String>{
 };
 /// Urdu. Machine-drafted: have a native Urdu speaker review before launch.
 const _ur = <String, String>{
+  'Privacy policy': 'رازداری کی پالیسی',
+  'What we collect and why': 'ہم کیا جمع کرتے ہیں اور کیوں',
+  'Delete my account': 'میرا اکاؤنٹ حذف کریں',
+  'Erase your account and personal data': 'اپنا اکاؤنٹ اور ذاتی معلومات مٹائیں',
+  'Delete your account?': 'اپنا اکاؤنٹ حذف کریں؟',
+  'Your name, number, documents and sign-in are erased for good. Transport documents and invoices are kept as the law requires.': 'آپ کا نام، نمبر، دستاویزات اور سائن ان ہمیشہ کے لیے مٹا دیے جائیں گے۔ ٹرانسپورٹ دستاویزات اور انوائس قانون کے مطابق محفوظ رہیں گے۔',
+  'Your account is deleted.': 'آپ کا اکاؤنٹ حذف ہو گیا۔',
+  'You still have open shipments. Finish or cancel them first, then delete your account.': 'آپ کی شپمنٹس ابھی کھلی ہیں۔ پہلے انہیں مکمل یا منسوخ کریں، پھر اکاؤنٹ حذف کریں۔',
   'Urgent quotes': 'فوری قیمتیں',
   'Late pickups': 'تاخیر سے پک اپ',
   'Trucks to assign': 'تفویض کے لیے ٹرک',

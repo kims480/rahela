@@ -42,7 +42,7 @@ Future<void> shot(WidgetTester tester, String name) async {
   await settle(tester);
   await tester.runAsync(() async {
     final b = _key.currentContext!.findRenderObject() as RenderRepaintBoundary;
-    final img = await b.toImage(pixelRatio: 2);
+    final img = await b.toImage(pixelRatio: double.parse(const String.fromEnvironment('SCALE', defaultValue: '2')));
     final png = await img.toByteData(format: ui.ImageByteFormat.png);
     Directory(out).createSync(recursive: true);
     File('$out/$name.png').writeAsBytesSync(png!.buffer.asUint8List());
@@ -98,6 +98,14 @@ Future<void> back(WidgetTester tester) async {
 }
 
 final flows = <String, (String role, Flow flow)>{
+  'account': ('SHIPPER', (tester, tag) async {
+    await tap(tester, find.text(t('Account')).last);
+    await tap(tester, find.text(t('Sign-in and security')));
+    await tester.drag(find.byType(Scrollable).last, const Offset(0, -600));
+    await shot(tester, '$tag-account-security');
+    await tap(tester, find.text(t('Delete my account')));
+    await shot(tester, '$tag-account-delete');
+  }),
   'login': ('', (tester, tag) async {
     await shot(tester, '$tag-login');
   }),

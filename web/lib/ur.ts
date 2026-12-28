@@ -1,5 +1,9 @@
 /** Urdu strings, keyed by the English text shown in the UI. Machine-drafted: have a native Urdu speaker review before launch. {name} marks a value filled in at run time. */
 export const UR: Record<string, string> = {
+  'Privacy policy': 'رازداری کی پالیسی',
+  'Delete account': 'اکاؤنٹ حذف کریں',
+  'You still have open shipments. Finish or cancel them first, then delete your account.': 'آپ کی شپمنٹس ابھی کھلی ہیں۔ پہلے انہیں مکمل یا منسوخ کریں، پھر اکاؤنٹ حذف کریں۔',
+  'Staff accounts are removed by an admin.': 'عملے کے اکاؤنٹ راحلہ کا ایڈمن ہٹاتا ہے۔',
   "Book verified trucks across Oman": "پورے عمان میں تصدیق شدہ ٹرک بک کریں",
   "Request a truck": "ٹرک کی درخواست کریں",
   "Sign in": "سائن ان",

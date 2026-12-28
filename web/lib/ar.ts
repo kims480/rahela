@@ -1,5 +1,9 @@
 /** Arabic strings, keyed by the English text shown in the UI. {name} marks a value filled in at run time. */
 export const AR: Record<string, string> = {
+  'Privacy policy': 'سياسة الخصوصية',
+  'Delete account': 'حذف الحساب',
+  'You still have open shipments. Finish or cancel them first, then delete your account.': 'لا تزال لديك شحنات مفتوحة. أنهِها أو ألغِها أولاً ثم احذف حسابك.',
+  'Staff accounts are removed by an admin.': 'يحذف مسؤول راحلة حسابات الموظفين.',
   'Book verified trucks across Oman': 'احجز شاحنات موثوقة في جميع أنحاء عُمان',
   'Request a truck': 'اطلب شاحنة', 'Sign in': 'تسجيل الدخول', 'Sign up': 'إنشاء حساب', 'Sign out': 'تسجيل الخروج',
   'For shippers': 'للشاحنين', 'For carriers': 'لشركات النقل', 'How it works': 'كيف يعمل', 'Contact us': 'تواصل معنا',

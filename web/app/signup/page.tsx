@@ -58,6 +58,7 @@ function SignupForm() {
       </>)}
       {err && <span className="err">{t(err)}</span>}
       <button className="btn primary" style={{ height: 46 }} disabled={busy}>{t(otp.sent ? 'Create account' : 'Send verification code')}</button>
+      <span className="sub"><Link href="/privacy">{t('Privacy policy')}</Link></span>
       <span className="sub">{t('Already have an account?')} <Link href="/login" style={{ fontWeight: 600 }}>{t('Sign in')}</Link></span>
     </form>
   );
