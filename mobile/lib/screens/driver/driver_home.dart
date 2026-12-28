@@ -8,6 +8,7 @@ import '../../theme.dart';
 import '../../widgets/calm.dart';
 import '../../widgets/common.dart';
 import '../../widgets/dash.dart';
+import '../../widgets/location_explainer.dart';
 import '../../widgets/simple.dart';
 import '../shipper/book_wizard.dart' show cargoIcons, cargoName;
 import 'job_screen.dart';
@@ -26,11 +27,15 @@ class DriverHome extends StatefulWidget {
 class _DriverHomeState extends State<DriverHome> {
   int _v = 0;
   bool _online = true;
-  late final LocationReporter _loc = LocationReporter(context.read<Session>().api);
+  late final LocationReporter _loc = LocationReporter(
+    context.read<Session>().api,
+    explain: () async => mounted && await explainLocation(context),
+    onChanged: () { if (mounted) setState(() {}); },
+  );
 
   @override
   void dispose() {
-    _loc.stop();
+    _loc.dispose();
     super.dispose();
   }
 
@@ -164,12 +169,12 @@ class _DriverHomeState extends State<DriverHome> {
                 if (active.isNotEmpty && _online)
                   Padding(
                     padding: const EdgeInsets.fromLTRB(6, 16, 6, 0),
-                    child: Row(children: [
+                    child: InkWell(onTap: _loc.denied ? _loc.retry : null, child: Row(children: [
                       Icon(_loc.denied ? Icons.location_off_rounded : Icons.my_location_rounded, color: _loc.denied ? simpleRed : W.muted, size: 20),
                       const SizedBox(width: 8),
                       Expanded(child: Text(_loc.denied ? t('Location is off. Allow it so the shipper can follow the truck.') : t('Your location is shared with the shipper during the job.'),
                           style: TextStyle(color: W.muted, fontSize: 13.5))),
-                    ]),
+                    ])),
                   ),
               ],
             );

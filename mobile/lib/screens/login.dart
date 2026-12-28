@@ -123,11 +123,11 @@ class _LoginScreenState extends State<LoginScreen> {
           const SizedBox(height: 14),
           const Center(child: Text('Rahelah  |  راحلة', style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w700, letterSpacing: .3))),
           const SizedBox(height: 4),
-          Center(child: Text('Freight across Oman', style: TextStyle(color: W.amber, fontSize: 13, fontWeight: FontWeight.w600))),
+          Center(child: Text(t('Freight across Oman'), style: TextStyle(color: W.amber, fontSize: 13, fontWeight: FontWeight.w600))),
           const SizedBox(height: 40),
           Text(t('Sign in'), style: const TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.w600)),
           const SizedBox(height: 6),
-          const Text('Verified freight across Oman, booked in minutes.', style: TextStyle(color: Color(0xFFB7D3C3))),
+          Text(t('Verified freight across Oman, booked in minutes.'), style: const TextStyle(color: Color(0xFFB7D3C3))),
           const SizedBox(height: 32),
           if (_mode != 'reset') _modeSwitch() else
             Text(t('Reset your password'), style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w600)),
@@ -156,7 +156,7 @@ class _LoginScreenState extends State<LoginScreen> {
               _label(t('Verification code')),
               TextField(controller: _code, keyboardType: TextInputType.number, maxLength: 6,
                   decoration: const InputDecoration(counterText: '')),
-              if (_hint != null) Text(_hint!, style: TextStyle(color: W.amber, fontSize: 12)),
+              if (_hint != null) Text(t(_hint!), style: TextStyle(color: W.amber, fontSize: 12)),
               if (_mode == 'reset') ...[
                 const SizedBox(height: 16),
                 _label(t('New password')),
@@ -193,12 +193,12 @@ class _LoginScreenState extends State<LoginScreen> {
           if (!_codeSent && _mode != 'reset')
             TextButton(
               onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SignupScreen())),
-              child: const Text('New business? Create an account', style: TextStyle(color: Colors.white)),
+              child: Text(t('New business? Create an account'), style: const TextStyle(color: Colors.white)),
             ),
           if (_codeSent && _mode == 'code')
             TextButton(
               onPressed: () => setState(() => _codeSent = false),
-              child: const Text('Change number', style: TextStyle(color: Color(0xFFB7D3C3))),
+              child: Text(t('Change number'), style: const TextStyle(color: Color(0xFFB7D3C3))),
             ),
         ]),
       )),

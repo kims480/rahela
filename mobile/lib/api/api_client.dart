@@ -11,7 +11,7 @@ import 'models.dart';
 ///   flutter run --dart-define=API_URL=https://api.example.om/api/v1
 /// Android emulator reaches the host machine on 10.0.2.2.
 /// Set at build time: --build-name is mirrored here with --dart-define=APP_VERSION.
-const appVersion = String.fromEnvironment('APP_VERSION', defaultValue: '1.13.0');
+const appVersion = String.fromEnvironment('APP_VERSION', defaultValue: '1.13.1');
 const apiUrl = String.fromEnvironment('API_URL', defaultValue: 'http://10.0.2.2:3000/api/v1');
 
 class ApiException implements Exception {
