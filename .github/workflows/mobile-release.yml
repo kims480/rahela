@@ -60,11 +60,11 @@ jobs:
             --build-name="$VERSION" --build-number="$BUILD" \
             --dart-define=API_URL="$API_URL" --dart-define=APP_VERSION="$VERSION"
           cp build/app/outputs/bundle/release/app-release.aab "../Rahelah-$VERSION.aab"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: Rahelah-${{ env.VERSION }}-play-bundle
           path: Rahelah-${{ env.VERSION }}.aab
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: Rahela-${{ env.VERSION }}-apk
           path: Rahela-${{ env.VERSION }}.apk
