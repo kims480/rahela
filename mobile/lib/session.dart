@@ -85,6 +85,11 @@ class Session extends ChangeNotifier {
 
   Future<void> register(Map<String, dynamic> body) async => _start(await api.register(body));
 
+  Future<void> deleteAccount() async {
+    await api.deleteAccount();
+    await signOut(server: false);
+  }
+
   Future<void> signOut({bool server = true}) async {
     if (server && api.token != null && api.token != 'test') await api.logout();
     api.token = null;

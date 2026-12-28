@@ -5,6 +5,7 @@ import { RateLimitGuard } from './common/rate-limit';
 import { JwtModule } from '@nestjs/jwt';
 import { AuthController } from './auth/auth.controller';
 import { SessionsService } from './auth/sessions.service';
+import { AccountDeletionService } from './auth/account-deletion.service';
 import { AuditService } from './common/audit.service';
 import { AuthGuard } from './common/auth';
 import { PrismaModule } from './common/prisma.service';
@@ -48,6 +49,6 @@ import { SocialService } from './marketing/social.service';
     JwtModule.register({ global: true, secret: process.env.JWT_SECRET ?? 'dev-secret', signOptions: { expiresIn: '30d' } }),
   ],
   controllers: [MarketingController, MarketingPublicController, AuthController, ShipmentsController, OpsController, InvoicesController, PaymentsController, DriverController, CarrierController, NotificationsController, PublicController, FilesController, SettingsController, AdminController, DataController, FeedbackController, ApiClientsController, GovController, McpController, WaybillController, ComplianceController],
-  providers: [IncidentsService, InsightsService, SessionsService, PromotionsService, SocialService, CacheService, WaybillService, ComplianceService, FeedbackService, InvoiceDocService, ApiKeyService, ApiKeyGuard, ApiCallLogger, GovService, MessageQueue, MailService, ShipmentsService, AuditService, NotificationsService, MessagingService, SettingsService, PaymentProvider, PaymentsService, { provide: APP_GUARD, useClass: RateLimitGuard }, { provide: APP_GUARD, useClass: AuthGuard }, { provide: APP_INTERCEPTOR, useClass: SignFileLinks }],
+  providers: [IncidentsService, InsightsService, SessionsService, AccountDeletionService, PromotionsService, SocialService, CacheService, WaybillService, ComplianceService, FeedbackService, InvoiceDocService, ApiKeyService, ApiKeyGuard, ApiCallLogger, GovService, MessageQueue, MailService, ShipmentsService, AuditService, NotificationsService, MessagingService, SettingsService, PaymentProvider, PaymentsService, { provide: APP_GUARD, useClass: RateLimitGuard }, { provide: APP_GUARD, useClass: AuthGuard }, { provide: APP_INTERCEPTOR, useClass: SignFileLinks }],
 })
 export class AppModule {}

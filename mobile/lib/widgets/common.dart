@@ -150,7 +150,7 @@ class KV extends StatelessWidget {
 
 void showError(BuildContext context, Object e) {
   ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-    content: Text(e is ApiException ? e.message : 'Could not reach the server. Check your connection.'),
+    content: Text(e is ApiException ? t(e.message) : 'Could not reach the server. Check your connection.'),
     behavior: SnackBarBehavior.floating,
   ));
 }

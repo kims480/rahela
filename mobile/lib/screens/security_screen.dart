@@ -6,6 +6,7 @@ import '../session.dart';
 import '../theme.dart';
 import '../widgets/calm.dart';
 import '../widgets/common.dart';
+import 'common/account_tab.dart' show confirm, openPrivacy;
 
 /// Account > Sign-in and security: username, email and password as an alternative to phone codes.
 class SecurityScreen extends StatefulWidget {
@@ -51,6 +52,28 @@ class _SecurityScreenState extends State<SecurityScreen> {
     }
   }
 
+  /// Staff accounts belong to the operations team; an admin removes them.
+  bool get _canDelete => !const ['ADMIN', 'DISPATCHER'].contains(_s.user?['role']);
+
+  Future<void> _delete() async {
+    final yes = await confirm(context, t('Delete your account?'),
+        t('Your name, number, documents and sign-in are erased for good. Transport documents and invoices are kept as the law requires.'),
+        t('Delete my account'));
+    if (!yes || !mounted) return;
+    final nav = Navigator.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _busy = true);
+    try {
+      await _s.deleteAccount();
+      nav.popUntil((r) => r.isFirst);
+      messenger.showSnackBar(SnackBar(content: Text(t('Your account is deleted.'))));
+    } catch (e) {
+      if (mounted) showError(context, e);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Widget _field(String label, TextEditingController c, {bool secret = false, TextInputType? type, String? hint, List<String>? fill}) =>
       Padding(
         padding: const EdgeInsets.only(bottom: 14),
@@ -87,6 +110,15 @@ class _SecurityScreenState extends State<SecurityScreen> {
         Text(t('At least 8 characters, with a letter and a number.'), style: TextStyle(color: W.muted, fontSize: 12.5)),
         const SizedBox(height: 22),
         FilledButton(onPressed: _busy ? null : _save, child: Text(t('Save'))),
+        const SizedBox(height: 28),
+        Group(children: [
+          Row2(icon: Icons.privacy_tip_outlined, title: t('Privacy policy'), sentence: t('What we collect and why'),
+              onTap: openPrivacy, trailingWidget: Icon(Icons.open_in_new, color: W.muted, size: 20)),
+          if (_canDelete)
+            Row2(icon: Icons.delete_outline, iconColor: Theme.of(context).colorScheme.error, title: t('Delete my account'),
+                sentence: t('Erase your account and personal data'), onTap: _busy ? null : _delete,
+                trailingWidget: Icon(Icons.chevron_right, color: W.muted)),
+        ]),
       ]),
     );
   }

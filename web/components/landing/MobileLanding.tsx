@@ -244,7 +244,7 @@ export default function MobileLanding() {
       <footer className="m-foot">
         <span className="m-foot-brand"><img src="/logo.png" alt="" width={20} height={20} />© {new Date().getFullYear()} Rahelah | راحلة</span>
         <span className="sub">{t('Standard non-hazardous loads. Oversized and abnormal cargo is handled case by case with qualified partners.')}</span>
-        <span className="m-foot-links"><Link href="/guide">{t('Guide')}</Link><Link href="/developers">{t('Developers')}</Link><Link href="/login">{t('Sign in')}</Link><Link href="/signup">{t('Sign up')}</Link></span>
+        <span className="m-foot-links"><Link href="/guide">{t('Guide')}</Link><Link href="/developers">{t('Developers')}</Link><Link href="/privacy">{t('Privacy policy')}</Link><Link href="/login">{t('Sign in')}</Link><Link href="/signup">{t('Sign up')}</Link></span>
       </footer>
 
       <div className="m-cta">
